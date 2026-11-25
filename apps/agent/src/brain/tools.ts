@@ -536,7 +536,7 @@ function codeTools(s: RunScope) {
   return {
     code_repos: tool({
       description:
-        "The GitHub repos the owner picked for code tasks, and which coding agent runs them. Code tasks only work on these repos; if the one they mean isn't here, tell them to add it in Code → Repos.",
+        "The GitHub repos the owner picked for code tasks right now, and which coding agent runs them. The owner changes this list in the app at any time, so call this again instead of trusting an earlier answer. Code tasks only work on these repos; if the one they mean isn't here, tell them to add it in Code → Repos.",
       inputSchema: z.object({}),
       execute: async () => ({
         repos: pickedRepos(s.db),
@@ -548,7 +548,10 @@ function codeTools(s: RunScope) {
       description:
         "Start a coding task on one of the owner's picked repos: a coding agent changes a copy in the sandboxed workshop, then the owner reviews the diff and approves a pull request. Describe the task fully in plain words. Nothing is pushed without that approval.",
       inputSchema: z.object({
-        repo: z.string().max(201).describe('owner/name, exactly as in code_repos'),
+        repo: z
+          .string()
+          .max(201)
+          .describe('owner/name as in code_repos (a bare name works when it is unique)'),
         task: z.string().min(5).max(4_000),
         branch: z
           .string()
@@ -562,7 +565,12 @@ function codeTools(s: RunScope) {
             started: false,
             note: 'Only the owner can start code tasks. Ask them to confirm in their own words.',
           };
-        const match = pickedRepos(s.db).find((r) => r.toLowerCase() === repo.toLowerCase());
+        // "owner/name", or just "name" when exactly one picked repo has it.
+        const want = repo.trim().toLowerCase();
+        const picked = pickedRepos(s.db);
+        const exact = picked.find((r) => r.toLowerCase() === want);
+        const byName = picked.filter((r) => r.toLowerCase().split('/')[1] === want);
+        const match = exact ?? (byName.length === 1 ? byName[0] : undefined);
         if (!match)
           return {
             started: false,
