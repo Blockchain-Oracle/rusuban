@@ -1,0 +1,90 @@
+import { streamingFetch } from './net';
+
+/**
+ * The agent API client. The agent sleeps when idle; the first request wakes it (1–2 s cold), so
+ * callers show "Waking your agent…" only after WAKING_AFTER_MS (PLAN §2.6).
+ */
+export const WAKING_AFTER_MS = 400;
+const TIMEOUT_MS = 30_000;
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
+    super(`${status} ${code}`);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface Agent {
+  url: string;
+  token: string | null;
+}
+
+let wakingListener: ((waking: boolean) => void) | undefined;
+let inFlight = 0;
+let wakingTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The app shows a "Waking your agent…" bar while any request has taken longer than 400 ms. */
+export function onWaking(fn: (waking: boolean) => void) {
+  wakingListener = fn;
+}
+
+function begin() {
+  inFlight++;
+  if (inFlight === 1) wakingTimer = setTimeout(() => wakingListener?.(true), WAKING_AFTER_MS);
+}
+function end() {
+  inFlight = Math.max(0, inFlight - 1);
+  if (inFlight === 0) {
+    clearTimeout(wakingTimer);
+    wakingListener?.(false);
+  }
+}
+
+export async function api<T>(
+  agent: Agent,
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
+  begin();
+  try {
+    const res = await fetch(`${agent.url}${path}`, {
+      method: init.method ?? (init.body ? 'POST' : 'GET'),
+      headers: {
+        ...(agent.token ? { authorization: `Bearer ${agent.token}` } : {}),
+        ...(init.body ? { 'content-type': 'application/json' } : {}),
+      },
+      body: init.body ? JSON.stringify(init.body) : undefined,
+      signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (res.status === 204) return undefined as T;
+    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');
+    return data;
+  } finally {
+    end();
+  }
+}
+
+/** Streaming GET (live feed); the caller reads the body. */
+export function openStream(agent: Agent, path: string, signal: AbortSignal) {
+  return streamingFetch(`${agent.url}${path}`, {
+    headers: { authorization: `Bearer ${agent.token}`, accept: 'text/event-stream' },
+    signal,
+  });
+}
+
+/** Normalises what people paste: scheme added, trailing slash and path removed. */
+export function normaliseAgentUrl(input: string): string | null {
+  const raw = input.trim();
+  if (!raw) return null;
+  try {
+    const u = new URL(raw.includes('://') ? raw : `https://${raw}`);
+    if (u.protocol !== 'https:' && u.hostname !== 'localhost') return null;
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return null;
+  }
+}

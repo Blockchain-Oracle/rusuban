@@ -1,0 +1,134 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+import { openStream } from './api';
+import { queryClient } from './query';
+import { useSession } from './session';
+
+/**
+ * The global live feed (PLAN §2.5): one SSE connection while the app is in the foreground,
+ * replaying from the last seq it saw, patching the query cache per event type. It closes when the
+ * app is backgrounded (§2.8.10), so the Sprite can sleep.
+ */
+
+interface SseEvent {
+  id?: string;
+  event?: string;
+  data?: string;
+}
+
+function parseBlock(block: string): SseEvent | null {
+  if (!block.trim() || block.startsWith(':')) return null;
+  const ev: SseEvent = {};
+  for (const line of block.split('\n')) {
+    const i = line.indexOf(':');
+    if (i <= 0) continue;
+    const key = line.slice(0, i);
+    const value = line.slice(i + 1).replace(/^ /, '');
+    if (key === 'id' || key === 'event') ev[key] = value;
+    else if (key === 'data') ev.data = ev.data ? `${ev.data}\n${value}` : value;
+  }
+  return ev;
+}
+
+type Row = { id: string; [k: string]: unknown };
+
+function apply(event: string, payload: unknown) {
+  switch (event) {
+    case 'approval': {
+      const a = payload as Row & { status: string };
+      queryClient.setQueryData(['approval', a.id], a);
+      queryClient.setQueryData<{ items: Row[] }>(['approvals', 'pending'], (old) => {
+        const items = (old?.items ?? []).filter((x) => x.id !== a.id);
+        return { items: a.status === 'pending' ? [a, ...items] : items };
+      });
+      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      break;
+    }
+    case 'activity':
+      void queryClient.invalidateQueries({ queryKey: ['activity'] });
+      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      break;
+    case 'run':
+    case 'message': {
+      const p = payload as { conversationId?: string };
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      if (p.conversationId)
+        void queryClient.invalidateQueries({ queryKey: ['messages', p.conversationId] });
+      break;
+    }
+    case 'ready':
+      if ((payload as { reset?: boolean }).reset) void queryClient.invalidateQueries();
+      break;
+  }
+}
+
+const RETRY_MS = [1_000, 3_000, 10_000, 30_000];
+
+export function useLiveFeed() {
+  const { agent, status } = useSession();
+  useEffect(() => {
+    if (status !== 'paired' || !agent?.token) return;
+    let lastSeq = 0;
+    let attempt = 0;
+    let controller: AbortController | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let active = AppState.currentState === 'active';
+
+    const connect = async () => {
+      if (!active) return;
+      controller = new AbortController();
+      try {
+        const res = await openStream(agent, `/api/stream?after=${lastSeq}`, controller.signal);
+        if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
+        attempt = 0;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let cut = buffer.indexOf('\n\n');
+          while (cut >= 0) {
+            const ev = parseBlock(buffer.slice(0, cut));
+            buffer = buffer.slice(cut + 2);
+            if (ev?.event) {
+              if (ev.id) lastSeq = Math.max(lastSeq, Number(ev.id));
+              try {
+                apply(ev.event, ev.data ? JSON.parse(ev.data) : {});
+              } catch {
+                // a malformed event never stops the feed
+              }
+            }
+            cut = buffer.indexOf('\n\n');
+          }
+        }
+      } catch {
+        // dropped, asleep or offline: retry below
+      }
+      if (active && !controller?.signal.aborted) {
+        timer = setTimeout(connect, RETRY_MS[Math.min(attempt++, RETRY_MS.length - 1)]);
+      }
+    };
+
+    void connect();
+    const sub = AppState.addEventListener('change', (state) => {
+      const nowActive = state === 'active';
+      if (nowActive === active) return;
+      active = nowActive;
+      if (active) {
+        void queryClient.invalidateQueries();
+        void connect();
+      } else {
+        clearTimeout(timer);
+        controller?.abort();
+      }
+    });
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      controller?.abort();
+      sub.remove();
+    };
+  }, [agent, status]);
+}

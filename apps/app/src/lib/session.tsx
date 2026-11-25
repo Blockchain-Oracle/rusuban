@@ -1,0 +1,116 @@
+import { Redirect } from 'expo-router';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { Platform, View } from 'react-native';
+import { type Agent, ApiError, api, normaliseAgentUrl } from './api';
+import { secure } from './storage';
+
+/**
+ * Who this device is to the agent (PLAN §2.7, C16): an agent URL and a device token from a
+ * 6-digit pairing code. Viewer mode has an agent URL and no token (it only reads /public).
+ */
+
+const KEY_URL = 'rusuban.agentUrl';
+const KEY_TOKEN = 'rusuban.token';
+
+export interface DeviceView {
+  id: string;
+  name: string;
+  platform: string;
+  role: 'owner' | 'viewer';
+}
+
+type Status = 'loading' | 'unpaired' | 'paired';
+
+interface SessionValue {
+  status: Status;
+  agent: Agent | null;
+  device: DeviceView | null;
+  pair: (input: { url: string; code: string; name: string }) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading');
+  const [agent, setAgent] = useState<Agent | null>(null);
+  const [device, setDevice] = useState<DeviceView | null>(null);
+
+  const signOut = useCallback(async () => {
+    await Promise.all([secure.remove(KEY_URL), secure.remove(KEY_TOKEN)]);
+    setAgent(null);
+    setDevice(null);
+    setStatus('unpaired');
+  }, []);
+
+  useEffect(() => {
+    void (async () => {
+      const [url, token] = await Promise.all([secure.get(KEY_URL), secure.get(KEY_TOKEN)]);
+      if (!url || !token) return setStatus('unpaired');
+      const saved = { url, token };
+      setAgent(saved);
+      setStatus('paired');
+      try {
+        const me = await api<{ device: DeviceView }>(saved, '/api/whoami');
+        setDevice(me.device);
+      } catch (err) {
+        // Revoked or unknown token: back to pairing. Offline or asleep: keep the cached session.
+        if (err instanceof ApiError && err.status === 401) await signOut();
+      }
+    })();
+  }, [signOut]);
+
+  const pair = useCallback(async (input: { url: string; code: string; name: string }) => {
+    const url = normaliseAgentUrl(input.url);
+    if (!url) throw new ApiError(400, 'bad_url');
+    const res = await api<{ token: string; device: DeviceView }>({ url, token: null }, '/pair', {
+      body: {
+        code: input.code,
+        name: input.name,
+        platform: Platform.OS === 'web' ? 'web' : Platform.OS,
+      },
+    });
+    await Promise.all([secure.set(KEY_URL, url), secure.set(KEY_TOKEN, res.token)]);
+    setAgent({ url, token: res.token });
+    setDevice(res.device);
+    setStatus('paired');
+  }, []);
+
+  const value = useMemo(
+    () => ({ status, agent, device, pair, signOut }),
+    [status, agent, device, pair, signOut],
+  );
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionValue {
+  const value = useContext(SessionContext);
+  if (!value) throw new Error('useSession outside SessionProvider');
+  return value;
+}
+
+/**
+ * Renders its screen only once the saved session has loaded and is paired; a cold deep link
+ * (push tap, reload) would otherwise run before the token is read.
+ */
+export function RequirePaired({ children }: { children: ReactNode }) {
+  const { status } = useSession();
+  if (status === 'loading') return <View className="flex-1 bg-canvas" />;
+  if (status === 'unpaired') return <Redirect href="/welcome" />;
+  return <>{children}</>;
+}
+
+/** The paired agent; screens under (tabs) only render when paired. */
+export function useAgent(): Agent {
+  const { agent } = useSession();
+  if (!agent) throw new Error('not paired');
+  return agent;
+}

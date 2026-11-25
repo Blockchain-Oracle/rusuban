@@ -1,0 +1,107 @@
+import '@/global.css';
+import {
+  Figtree_400Regular,
+  Figtree_500Medium,
+  Figtree_600SemiBold,
+  useFonts,
+} from '@expo-google-fonts/figtree';
+import { PortalHost } from '@rn-primitives/portal';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useColorScheme } from 'nativewind';
+import { useEffect, useState } from 'react';
+import { Platform, useColorScheme as useSystemScheme, View } from 'react-native';
+import { Text } from '@/components/ui/text';
+import { onWaking } from '@/lib/api';
+import { useLiveFeed } from '@/lib/live';
+import { routePushTaps } from '@/lib/push';
+import { QueryProvider } from '@/lib/query';
+import { SessionProvider } from '@/lib/session';
+
+SplashScreen.preventAutoHideAsync();
+
+/** A push deep link to /approval/<id> keeps the tabs behind the sheet (PLAN §6). */
+export const unstable_settings = { anchor: '(tabs)' };
+
+const brandNav = (dark: boolean) => {
+  const base = dark ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: dark ? '#1E79FD' : '#097BFF',
+      background: dark ? '#0E0E0F' : '#F8F8F8',
+      card: dark ? '#18181A' : '#FFFFFF',
+      text: dark ? '#FFFFFF' : '#000000',
+      border: dark ? '#2A2A2D' : '#ECECEC',
+    },
+  };
+};
+
+function WakingBar() {
+  const [waking, setWaking] = useState(false);
+  useEffect(() => onWaking(setWaking), []);
+  if (!waking) return null;
+  return (
+    <View className="absolute inset-x-0 top-0 z-50 items-center bg-primary py-1">
+      <Text className="font-sans-medium text-[12px] text-primary-ink">Waking your agent…</Text>
+    </View>
+  );
+}
+
+function Shell() {
+  useLiveFeed();
+  useEffect(() => routePushTaps(), []);
+  const system = useSystemScheme();
+  const { setColorScheme } = useColorScheme();
+  useEffect(() => setColorScheme('system'), [setColorScheme]);
+  const dark = system === 'dark';
+  return (
+    <ThemeProvider value={brandNav(dark)}>
+      <StatusBar style={dark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="welcome" />
+        <Stack.Screen name="connect" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="viewer" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="chat/[id]"
+          options={{ headerShown: Platform.OS !== 'web', title: 'Chat', headerBackTitle: 'Chats' }}
+        />
+        <Stack.Screen
+          name="approval/[id]"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.6, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
+      </Stack>
+      <WakingBar />
+      <PortalHost />
+    </ThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  const [loaded] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold });
+  useEffect(() => {
+    if (loaded) void SplashScreen.hideAsync();
+  }, [loaded]);
+  if (!loaded) return null;
+  return (
+    <QueryProvider>
+      <SessionProvider>
+        <Shell />
+      </SessionProvider>
+    </QueryProvider>
+  );
+}

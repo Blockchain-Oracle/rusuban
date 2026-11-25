@@ -1,0 +1,245 @@
+import { useChat } from '@ai-sdk/react';
+import { useQuery } from '@tanstack/react-query';
+import { DefaultChatTransport, type UIMessage } from 'ai';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowUp, ChevronLeft, Square } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ApprovalCard } from '@/components/approval-card';
+import { DottedCanvas } from '@/components/canvas';
+import { Text } from '@/components/ui/text';
+import { ApiError, api } from '@/lib/api';
+import { useApproval } from '@/lib/approvals';
+import { cn } from '@/lib/cn';
+import { streamingFetch } from '@/lib/net';
+import { RequirePaired, useAgent } from '@/lib/session';
+
+interface Row {
+  id: string;
+  role: 'user' | 'assistant';
+  parts: UIMessage['parts'];
+  metadata?: Record<string, unknown> | null;
+}
+
+const toUi = (rows: Row[]): UIMessage[] =>
+  rows.map((m) => ({
+    id: m.id,
+    role: m.role,
+    parts: m.parts,
+    ...(m.metadata ? { metadata: m.metadata } : {}),
+  }));
+
+const READ_LABEL: Record<string, string> = {
+  gmail_search: 'Searched Gmail',
+  gmail_read_thread: 'Read an email thread',
+  find_contact: 'Looked up a contact',
+  calendar_events: 'Checked your calendar',
+};
+
+/** One conversation (surfaces §3). History lives on the agent; the stream resumes on reopen. */
+export default function ChatThreadScreen() {
+  return (
+    <RequirePaired>
+      <ChatThread />
+    </RequirePaired>
+  );
+}
+
+/** Server-side history for one conversation (404 = not created yet). */
+function useHistory(id: string) {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['messages', id],
+    queryFn: async () => {
+      try {
+        return await api<{ items: Row[] }>(agent, `/api/conversations/${id}/messages`);
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return { items: [] as Row[] };
+        throw err;
+      }
+    },
+  });
+}
+
+function ChatThread() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const history = useHistory(id);
+  if (!history.data) return <DottedCanvas />;
+  return <Thread id={id} initial={toUi(history.data.items)} />;
+}
+
+function Thread({ id, initial }: { id: string; initial: UIMessage[] }) {
+  const agent = useAgent();
+  const transport = useMemo(
+    () =>
+      new DefaultChatTransport({
+        api: `${agent.url}/api/chat`,
+        headers: { authorization: `Bearer ${agent.token}` },
+        fetch: streamingFetch,
+      }),
+    [agent],
+  );
+  const chat = useChat({ id, transport, messages: initial, resume: true });
+  const history = useHistory(id);
+  const busy = chat.status === 'submitted' || chat.status === 'streaming';
+  // Lines the agent adds outside a run (an outcome: "Done: Send an email.") arrive by refetch.
+  useEffect(() => {
+    if (!busy && history.data && history.data.items.length > chat.messages.length) {
+      chat.setMessages(toUi(history.data.items));
+    }
+  }, [history.data, busy, chat]);
+  const [text, setText] = useState('');
+  const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
+
+  const send = () => {
+    const t = text.trim();
+    if (!t || busy) return;
+    setText('');
+    void chat.sendMessage({ text: t });
+  };
+
+  return (
+    <DottedCanvas>
+      <SafeAreaView
+        edges={Platform.OS === 'web' ? ['top', 'bottom'] : ['bottom']}
+        className="flex-1"
+      >
+        {Platform.OS === 'web' ? (
+          <Pressable
+            onPress={() => router.back()}
+            className="flex-row items-center gap-1 px-5 pt-4"
+          >
+            <ChevronLeft size={18} color="#A3A3A3" />
+            <Text className="text-[14px] text-muted">Chats</Text>
+          </Pressable>
+        ) : null}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={90}
+          className="flex-1"
+        >
+          <ScrollView
+            ref={scroll as never}
+            onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+            contentContainerClassName="mx-auto w-full max-w-[820px] gap-4 px-5 py-6"
+          >
+            {chat.messages.length === 0 ? (
+              <Text className="py-10 text-center text-[15px] text-muted">
+                Ask anything. It reads your Gmail and Calendar, and asks before it sends or changes
+                anything.
+              </Text>
+            ) : null}
+            {chat.messages.map((m) => (
+              <Message key={m.id} message={m} />
+            ))}
+            {busy ? <Text className="text-[14px] text-muted">Working…</Text> : null}
+            {chat.error ? (
+              <Text className="text-[14px] text-danger">That didn't go through. Try again.</Text>
+            ) : null}
+          </ScrollView>
+          <View className="mx-auto w-full max-w-[820px] px-5 pb-4">
+            <View className="flex-row items-end gap-2 rounded-card border border-line bg-surface p-2 pl-4">
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                placeholder="Ask your agent…"
+                placeholderTextColor="#A3A3A3"
+                multiline
+                submitBehavior="submit"
+                onSubmitEditing={send}
+                // Web: Enter sends, Shift+Enter adds a line (RN Web ignores submitBehavior on multiline).
+                onKeyPress={(e) => {
+                  const ev = e.nativeEvent as unknown as { key: string; shiftKey?: boolean };
+                  if (Platform.OS === 'web' && ev.key === 'Enter' && !ev.shiftKey) {
+                    (e as unknown as { preventDefault: () => void }).preventDefault();
+                    send();
+                  }
+                }}
+                className="max-h-36 flex-1 py-2 font-sans text-[16px] text-ink"
+              />
+              <Pressable
+                onPress={busy ? () => void chat.stop() : send}
+                className={cn(
+                  'h-10 w-10 items-center justify-center rounded-xl',
+                  text.trim() || busy ? 'bg-primary' : 'bg-tab-card',
+                )}
+              >
+                {busy ? (
+                  <Square size={16} color="#FFFFFF" />
+                ) : (
+                  <ArrowUp size={18} color={text.trim() ? '#FFFFFF' : '#A3A3A3'} />
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </DottedCanvas>
+  );
+}
+
+function Message({ message: m }: { message: UIMessage }) {
+  const meta = (m.metadata ?? {}) as { kind?: string };
+  if (meta.kind === 'event') {
+    const data = (m.parts[0] as { data?: { title?: string; status?: string } } | undefined)?.data;
+    return (
+      <View className="self-center rounded-full bg-tab-card px-3 py-1">
+        <Text className="text-[12px] text-muted">
+          {data?.title ?? 'Update'} · {data?.status?.replace('_', ' ')}
+        </Text>
+      </View>
+    );
+  }
+  if (m.role === 'user') {
+    const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    return (
+      <View className="max-w-[85%] self-end rounded-card rounded-br-md bg-primary px-4 py-3">
+        <Text selectable className="text-[15px] leading-6 text-primary-ink">
+          {text}
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <View className="max-w-[92%] gap-2 self-start">
+      {m.parts.map((p, i) => {
+        const key = `${m.id}-${i}`;
+        if (p.type === 'text') {
+          return p.text.trim() ? (
+            <Text key={key} selectable className="text-[15px] leading-6 text-ink">
+              {p.text}
+            </Text>
+          ) : null;
+        }
+        if (p.type.startsWith('tool-')) {
+          const name = p.type.slice(5);
+          const part = p as { state?: string; output?: { approvalId?: string } };
+          if (name.startsWith('propose_') && part.output?.approvalId) {
+            return <InlineApproval key={key} id={part.output.approvalId} />;
+          }
+          return (
+            <Text key={key} className="text-[13px] text-muted">
+              {READ_LABEL[name] ?? 'Working'}
+              {part.state === 'output-available' ? '' : '…'}
+            </Text>
+          );
+        }
+        return null;
+      })}
+    </View>
+  );
+}
+
+function InlineApproval({ id }: { id: string }) {
+  const q = useApproval(id);
+  if (!q.data) return <View className="h-24 rounded-card border border-line bg-surface" />;
+  return <ApprovalCard approval={q.data} compact />;
+}

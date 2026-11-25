@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Space-separated RGB so Tailwind can apply opacity (bg-primary/10). */
+@layer base {
+  :root {
+    --canvas: 248 248 248;
+    --page: 221 221 221;
+    --surface: 255 255 255;
+    --tab-card: 239 243 244;
+    --ink: 0 0 0;
+    --muted: 163 163 163;
+    --line: 236 236 236;
+    --primary: 9 123 255;
+    --primary-ink: 255 255 255;
+    --cyan: 30 199 250;
+    --orange: 252 156 6;
+    --orange-end: 253 201 58;
+    --note: 255 245 114;
+    --danger: 255 74 42;
+    --success: 43 182 115;
+    --night: 0 0 0;
+  }
+  .dark:root {
+    --canvas: 14 14 15;
+    --page: 5 5 5;
+    --surface: 24 24 26;
+    --tab-card: 31 32 34;
+    --ink: 255 255 255;
+    --muted: 138 138 142;
+    --line: 42 42 45;
+    --primary: 30 121 253;
+    --primary-ink: 255 255 255;
+    --cyan: 30 199 250;
+    --orange: 252 156 6;
+    --orange-end: 253 201 58;
+    --note: 255 245 114;
+    --danger: 255 90 61;
+    --success: 52 199 126;
+    --night: 0 0 0;
+  }
+}
+
+/* The ChronoTask dotted canvas (web only; native draws it with an SVG pattern). */
+.dotted-canvas {
+  background-color: rgb(var(--canvas));
+  background-image: radial-gradient(rgb(var(--muted) / 0.28) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
