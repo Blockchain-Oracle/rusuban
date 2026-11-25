@@ -26,7 +26,8 @@ const TEXT_FOR_JEV = 3_000;
 const QUESTIONS = {
   needs_owner: {
     type: 'noul' as const,
-    instructions: 'Does `item` need the owner to personally reply, decide, pay, attend or act?',
+    instructions:
+      'Does `item` need the owner to personally reply, decide, pay, attend or act (more than reading an automated notice, code or receipt)?',
   },
   bucket: {
     type: 'choice' as const,
@@ -34,7 +35,8 @@ const QUESTIONS = {
     criteria: {
       needs_you: 'The owner must act or decide soon',
       can_wait: 'Worth reading later; no action needed now',
-      ignore: 'Promotion, newsletter, receipt or automated notice',
+      ignore:
+        'Promotion, newsletter, receipt, sign-in or verification code, or other automated notice',
     },
   },
   bucket_fits: {
@@ -89,12 +91,31 @@ async function whyLine(model: LanguageModel, item: Item): Promise<string | null>
   }
 }
 
+/**
+ * Code rules may only ever say "can wait" (PLAN S04). One-time codes belong to a sign-in the
+ * owner is doing right now and expire in minutes, so they never become a needs-you item.
+ */
+const ONE_TIME_CODE =
+  /\b(verification|registration|sign[- ]?in|login|one[- ]time|security|confirmation) code\b|\byour code is\b|\bOTP\b/i;
+export const codeSaysCanWait = (i: Pick<Item, 'title' | 'preview'>) =>
+  ONE_TIME_CODE.test(`${i.title} ${i.preview ?? ''}`) || /\b\d{4,8} is your\b/i.test(i.title);
+
 async function triageOne(
   ctx: WorkerContext,
   gw: GatewayClient,
   fast: LanguageModel | null,
   item: Item,
 ) {
+  if (codeSaysCanWait(item)) {
+    const row = ctx.db
+      .update(items)
+      .set({ bucket: 'can_wait', triage: { rule: 'one-time code' }, triagedAt: clock.now() })
+      .where(eq(items.id, item.id))
+      .returning()
+      .get();
+    if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+    return;
+  }
   const detail = item.detail as { text?: string; needsAnswer?: boolean; start?: string };
   const answers = await jevAsk(
     gw,

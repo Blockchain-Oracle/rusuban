@@ -100,3 +100,16 @@ test('sender parsing keeps the name and lowercases the address', () => {
     address: 'ops@example.com',
   });
 });
+
+test('one-time codes are a code rule for "can wait", never needs-you', async () => {
+  const { codeSaysCanWait } = await import('../src/modules/items/triage.ts');
+  assert.equal(
+    codeSaysCanWait({
+      title: '52229 is your Fonbnk Merchant Dashboard registration code',
+      preview: null,
+    }),
+    true,
+  );
+  assert.equal(codeSaysCanWait({ title: 'Your verification code', preview: '' }), true);
+  assert.equal(codeSaysCanWait({ title: 'Can we move Thursday?', preview: 'Dana here' }), false);
+});
