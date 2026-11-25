@@ -43,6 +43,13 @@
       "when": 1795636924943,
       "tag": "0005_s06_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1795641004758,
+      "tag": "0006_s07_web",
+      "breakpoints": true
     }
   ]
 }

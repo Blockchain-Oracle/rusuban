@@ -16,6 +16,7 @@ import { type AppEnv, clientIp, type Deps } from './context.ts';
 import { itemRoutes } from './items.ts';
 import { moneyRoutes } from './money.ts';
 import { deviceView } from './pair.ts';
+import { watcherRoutes } from './watchers.ts';
 
 /** Bearer device token on every /api route (PLAN §2.7). */
 const auth =
@@ -192,6 +193,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', itemRoutes(deps));
   app.route('/', moneyRoutes(deps));
   app.route('/', callRoutes(deps));
+  app.route('/', watcherRoutes(deps));
 
   return app;
 }

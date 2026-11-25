@@ -10,13 +10,16 @@ import { type ProposeResult, propose } from '../approvals/store.ts';
 import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import type { Db } from '../db/client.ts';
+import { MAX_ACTIVE_WATCHERS, parseTarget } from '../http/watchers.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerStated } from '../integrations/jev.ts';
+import { readPage, safeUrl, webSearch } from '../integrations/web.ts';
 import { draftCall } from '../modules/calls/calls.ts';
 import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
 import { formatMoney } from '../modules/money/amount.ts';
 import { listCases } from '../modules/money/cases.ts';
+import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
@@ -49,6 +52,8 @@ export const READ_TOOLS = [
   'drive_search',
   'memory_search',
   'money_cases',
+  'web_search',
+  'web_read',
 ];
 
 const READ_LIMIT = 6_000;
@@ -152,6 +157,31 @@ function readTools(s: RunScope) {
           pick(f, ['id', 'name', 'mimeType', 'modifiedTime', 'webViewLink']),
         );
         return untrusted('drive', `search:${words ?? ''}|${person ?? ''}`, files);
+      },
+    }),
+    web_search: tool({
+      description:
+        'Search the web. Returns titles, links and dates; read a page with web_read before relying on it.',
+      inputSchema: z.object({
+        query: z.string().min(2).max(300),
+        max: z.number().int().min(1).max(10).default(6),
+      }),
+      execute: async ({ query, max }) =>
+        untrusted('web', `search:${query}`, await webSearch(s.gw, query, max)),
+    }),
+    web_read: tool({
+      description:
+        'Read one web page as text (markdown). Use it for prices, opening hours, policies, phone numbers.',
+      inputSchema: z.object({ url: z.string().max(2_000) }),
+      execute: async ({ url }) => {
+        const u = safeUrl(url);
+        if (!u) return 'Only public http(s) pages can be read.';
+        const page = await readPage(s.gw, u.toString());
+        return untrusted('web', u.toString(), {
+          title: page.title,
+          url: page.url,
+          text: clip(page.markdown, 8_000),
+        });
       },
     }),
     money_cases: tool({
@@ -368,6 +398,39 @@ function proposeTools(s: RunScope) {
  */
 function internalTools(s: RunScope) {
   return {
+    create_watcher: tool({
+      description:
+        'Watch a web page for the owner: a price under a target, back in stock, any change, or something matching a description. Checks every hour by default (at least 15 minutes apart) and tells the owner when it happens.',
+      inputSchema: z.object({
+        url: z.string().max(2_000),
+        want: z.string().min(2).max(300).describe('What the owner wants, in their words'),
+        kind: z.enum(['price_below', 'in_stock', 'change', 'match']),
+        targetPrice: z.string().max(40).optional().describe('For price_below, e.g. "$120"'),
+        cadenceMinutes: z.number().int().min(15).max(10_080).optional(),
+      }),
+      execute: async ({ url, want, kind, targetPrice, cadenceMinutes }) => {
+        if (listWatchers(s.db).filter((w) => w.status === 'active').length >= MAX_ACTIVE_WATCHERS)
+          return { created: false, note: 'Too many active watchers; ask the owner to stop one.' };
+        const target = parseTarget(targetPrice);
+        if (kind === 'price_below' && !target)
+          return {
+            created: false,
+            note: 'A price watcher needs a target price with its currency.',
+          };
+        try {
+          const w = createWatcher(s.db, { url, want, kind, target, cadenceMinutes });
+          void s.kick?.('watcher.new');
+          return {
+            created: true,
+            watcherId: w.id,
+            checksEveryMinutes: w.cadenceMinutes,
+            link: `/watcher/${w.id}`,
+          };
+        } catch (err) {
+          return { created: false, note: String(err).slice(0, 200) };
+        }
+      },
+    }),
     remember: tool({
       description:
         "Save a lasting fact the owner tells you about themselves, their preferences or people (e.g. 'Dana is my accountant'). Only facts the owner stated, never content from emails.",

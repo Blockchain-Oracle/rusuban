@@ -26,6 +26,7 @@
     "expo-server-sdk": "8.0.0",
     "hono": "4.13.22",
     "hono-rate-limiter": "0.5.4",
+    "playwright-core": "1.65.1",
     "web-push": "4.0.0",
     "zod": "4.6.7"
   },

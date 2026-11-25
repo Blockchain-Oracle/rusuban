@@ -62,6 +62,9 @@ importers:
       hono-rate-limiter:
         specifier: 0.5.4
         version: 0.5.4(hono@4.13.22)
+      playwright-core:
+        specifier: 1.65.1
+        version: 1.65.1
       web-push:
         specifier: 4.0.0
         version: 4.0.0(supports-color@8.1.1)
@@ -3600,6 +3603,11 @@ packages:
   pkce-challenge@5.0.2:
     resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
     engines: {node: '>=16.20.0'}
+
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   plist@3.1.1:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
@@ -7764,6 +7772,8 @@ snapshots:
   pirates@4.0.7: {}
 
   pkce-challenge@5.0.2: {}
+
+  playwright-core@1.65.1: {}
 
   plist@3.1.1:
     dependencies:

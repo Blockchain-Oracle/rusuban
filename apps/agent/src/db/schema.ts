@@ -384,7 +384,7 @@ export const rules = sqliteTable(
 
 // ── S04: needs-you items, briefs, memory (PLAN §2.2, S04) ────────────────────
 
-export type ItemSource = 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack';
+export type ItemSource = 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack' | 'watcher';
 export type ItemBucket = 'pending' | 'needs_you' | 'can_wait' | 'ignore';
 export type ItemStatus = 'open' | 'done' | 'hidden' | 'snoozed';
 
@@ -579,4 +579,94 @@ export const calls = sqliteTable(
     index('calls_status_idx').on(t.status, t.updatedAt),
     index('calls_case_idx').on(t.caseId),
   ],
+);
+
+// ── S07: watchers and web errands (PLAN C8, S07) ──────────────────────────────
+
+export type WatcherKind = 'price_below' | 'in_stock' | 'change' | 'match';
+
+export const watchers = sqliteTable(
+  'watchers',
+  {
+    id: text('id').primaryKey(),
+    url: text('url').notNull(),
+    domain: text('domain').notNull(),
+    /** What the owner wants, in their words ("under $120 in size M"). */
+    want: text('want').notNull(),
+    kind: text('kind').$type<WatcherKind>().notNull(),
+    targetMinor: integer('target_minor'),
+    currency: text('currency'),
+    cadenceMinutes: integer('cadence_minutes').notNull(),
+    status: text('status').$type<'active' | 'paused' | 'done'>().notNull().default('active'),
+    title: text('title'),
+    lastHash: text('last_hash'),
+    lastCheckedAt: integer('last_checked_at'),
+    /** The last reading: price (minor units), in stock, matched, as code validated them. */
+    lastValue: text('last_value', { mode: 'json' }).$type<Record<string, unknown>>(),
+    lastError: text('last_error'),
+    hitCount: integer('hit_count').notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [index('watchers_status_idx').on(t.status)],
+);
+
+export const watcherHits = sqliteTable(
+  'watcher_hits',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    watcherId: text('watcher_id').notNull(),
+    summary: text('summary').notNull(),
+    value: text('value', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    at: integer('at').notNull().default(nowMs),
+  },
+  (t) => [index('watcher_hits_watcher_idx').on(t.watcherId, t.at)],
+);
+
+export type ErrandStatus =
+  | 'awaiting_ok'
+  | 'not_started'
+  | 'running'
+  | 'waiting_card'
+  | 'owner_driving'
+  | 'needs_you'
+  | 'done'
+  | 'failed'
+  | 'stopped';
+
+export interface ErrandPlan {
+  goal: string;
+  startUrl: string;
+  /** Sites the browser may visit (host names; subdomains included). */
+  domains: string[];
+  /** What it may do without asking again, e.g. search, filter, add_to_cart. */
+  allowed: string[];
+  budgetMinor: number | null;
+  currency: string | null;
+  shopping: boolean;
+}
+
+export const errands = sqliteTable(
+  'errands',
+  {
+    id: text('id').primaryKey(),
+    plan: text('plan', { mode: 'json' }).$type<ErrandPlan>().notNull(),
+    status: text('status').$type<ErrandStatus>().notNull().default('awaiting_ok'),
+    approvalId: text('approval_id'),
+    conversationId: text('conversation_id'),
+    /** Browserbase session while one is open (released at the end, always). */
+    sessionId: text('session_id'),
+    steps: text('steps', { mode: 'json' })
+      .$type<{ at: number; text: string }[]>()
+      .notNull()
+      .default([]),
+    result: text('result'),
+    cartTotalMinor: integer('cart_total_minor'),
+    error: text('error'),
+    startedAt: integer('started_at'),
+    endedAt: integer('ended_at'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [index('errands_status_idx').on(t.status, t.updatedAt)],
 );

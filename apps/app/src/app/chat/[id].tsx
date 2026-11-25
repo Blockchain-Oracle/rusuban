@@ -50,6 +50,9 @@ const READ_LABEL: Record<string, string> = {
   calendar_events: 'Checked your calendar',
   drive_search: 'Searched Drive',
   money_cases: 'Checked money owed to you',
+  web_search: 'Searched the web',
+  web_read: 'Read a page',
+  create_watcher: 'Set up a watcher',
   memory_search: 'Checked what it remembers',
   remember: 'Remembered that',
 };
