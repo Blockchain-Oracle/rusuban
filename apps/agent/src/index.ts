@@ -11,7 +11,7 @@ import { createWorker, recoverAtBoot } from './core/worker.ts';
 import { dbFile, openDb } from './db/client.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
-import { recheckCases, wireCases } from './modules/money/cases.ts';
+import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.ts';
 import { ensureMoneyTimers } from './modules/money/scan.ts';
 
 const config = loadConfig();
@@ -30,6 +30,7 @@ ensureBriefTimer(db, config.OWNER_TIMEZONE);
 const codeRuled = sweepCodeRules(db);
 ensureMoneyTimers(db);
 const casesRechecked = recheckCases(db);
+const casesReconciled = reconcileCases(db);
 wireCases(db);
 vapidKeys(db);
 recordActivity(db, {
@@ -40,6 +41,7 @@ recordActivity(db, {
     ...recovered,
     codeRuled,
     casesRechecked,
+    casesReconciled,
     tickConfigured: Boolean(config.QSTASH_CURRENT_SIGNING_KEY),
   },
 });

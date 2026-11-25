@@ -14,6 +14,8 @@ import { composioExecute } from '../integrations/composio.ts';
 import { ownerStated } from '../integrations/jev.ts';
 import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
+import { formatMoney } from '../modules/money/amount.ts';
+import { listCases } from '../modules/money/cases.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
@@ -45,6 +47,7 @@ export const READ_TOOLS = [
   'calendar_events',
   'drive_search',
   'memory_search',
+  'money_cases',
 ];
 
 const READ_LIMIT = 6_000;
@@ -148,6 +151,28 @@ function readTools(s: RunScope) {
           pick(f, ['id', 'name', 'mimeType', 'modifiedTime', 'webViewLink']),
         );
         return untrusted('drive', `search:${words ?? ''}|${person ?? ''}`, files);
+      },
+    }),
+    money_cases: tool({
+      description:
+        "List the owner's money-back cases (refunds owed, price rises, trials about to bill, double charges, delay claims): merchant, amount, stage, next check.",
+      inputSchema: z.object({ which: z.enum(['open', 'closed', 'all']).default('open') }),
+      execute: async ({ which }) => {
+        const rows = listCases(s.db, which).map((c) => ({
+          id: c.id,
+          merchant: c.merchant,
+          kind: c.kind,
+          amount:
+            c.amountMinor !== null && c.currency
+              ? formatMoney({ minor: c.amountMinor, currency: c.currency })
+              : null,
+          stage: c.stage,
+          summary: c.summary,
+          nextCheck: c.nextChaseAt ? new Date(c.nextChaseAt).toISOString() : null,
+          link: `/case/${c.id}`,
+        }));
+        // Merchant names and summaries came from emails: data, like any read.
+        return untrusted('money', `cases:${which}`, rows);
       },
     }),
     memory_search: tool({

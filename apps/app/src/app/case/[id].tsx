@@ -7,6 +7,7 @@ import { ApprovalCard } from '@/components/approval-card';
 import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
+import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import {
@@ -178,7 +179,13 @@ function Detail({
         ) : null}
       </View>
       {act.isError ? (
-        <Text className="text-[13px] text-danger">That didn't work. Try again.</Text>
+        <Text className="text-[13px] text-danger">
+          {act.error instanceof ApiError && act.error.code === 'currency_mismatch'
+            ? `Enter it in ${c.currency}, the case's currency.`
+            : act.error instanceof ApiError && act.error.code === 'bad_amount'
+              ? 'Enter an amount with its currency, like $18.'
+              : "That didn't work. Try again."}
+        </Text>
       ) : null}
 
       {resolving && open ? (
@@ -188,9 +195,10 @@ function Detail({
             <TextInput
               value={amount}
               onChangeText={setAmount}
-              placeholder={amountText ?? 'e.g. 18'}
+              placeholder={c.currency ? (amountText ?? 'e.g. 18') : 'e.g. $18 or 18 EUR'}
               placeholderTextColor="#A3A3A3"
-              keyboardType="decimal-pad"
+              // Unknown currency: the full keyboard, so a symbol or code can be typed.
+              keyboardType={c.currency ? 'decimal-pad' : 'default'}
               className="flex-1 rounded-xl border border-line px-3 py-2.5 font-sans text-[16px] text-ink"
             />
             <Pressable

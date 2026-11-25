@@ -55,6 +55,9 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
     const value = raw ? parseNumber(raw.match(/\d[\d,.\s]*\d|\d/)?.[0] ?? '') : null;
     const currency = (raw ? currencyOf(raw, row.currency) : null) ?? row.currency;
     if (raw && (value === null || !currency)) return c.json({ error: 'bad_amount' }, 400);
+    // What came back is counted in the case's own currency; a different one would corrupt totals.
+    if (row.currency && currency && currency !== row.currency)
+      return c.json({ error: 'currency_mismatch', currency: row.currency }, 400);
     const money = value !== null && currency ? { minor: toMinor(value, currency), currency } : null;
     return c.json(resolveCase(db, row.id, money));
   });
@@ -77,12 +80,14 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
     const gw = await gateway(db, log);
     if (!gw) return c.json({ error: 'gateway_unavailable' }, 503);
     const brain = await loadBrain(db, config, log);
-    const ok = await draftMessage(
+    const result = await draftMessage(
       { db, config, gw, fast: brain?.fast ?? null, log },
       row,
-      row.stage === 'sent' ? 'chase' : 'claim',
+      row.sentAt ? 'chase' : 'claim',
     );
-    return ok ? c.json(getCase(db, row.id)) : c.json({ error: 'not_drafted' }, 422);
+    return result === 'drafted'
+      ? c.json(getCase(db, row.id))
+      : c.json({ error: result }, result === 'busy' ? 409 : 422);
   });
 
   /** "Scan my inbox": the scanner runs on the next drain, which this request starts. */

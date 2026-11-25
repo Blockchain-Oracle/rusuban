@@ -101,7 +101,7 @@ test('a case follows its cards: sent → chase day 3 → day 7 → suggest a cal
   settled(card('a4'), 'denied');
   assert.equal(getCase(env.db, 'c1')?.stage, 'sent', 'a declined chase leaves the claim sent');
 
-  assert.equal(noteReply(env.db, 't1', 'Bolt', Date.now() + 1000)?.stage, 'replied');
+  assert.equal(noteReply(env.db, 'c1', 'Bolt', Date.now() + 1000)?.stage, 'replied');
   assert.deepEqual(moneySummary(env.db).open, { USD: 1800 });
   resolveCase(env.db, 'c1', { minor: 1800, currency: 'USD' });
   const s = moneySummary(env.db);
@@ -219,4 +219,46 @@ test('a case follows an edited claim, and dismissing inside the undo window canc
   assert.equal(env.db.select().from(outbox).get()?.status, 'cancelled', 'nothing goes out');
   assert.equal(getApproval(env.db, e.approval.id)?.status, 'cancelled');
   assert.equal(getCase(env.db, 'c1')?.approvalId, null);
+});
+
+test('amounts: a number must stand alone, and the email’s own currency wins', () => {
+  assert.equal(validateAmount('$18', 'Your refund of €180 is processed'), null, '18 is not 180');
+  assert.equal(
+    validateAmount('$18', 'Your refund of €18 is processed'),
+    null,
+    'the email says euros',
+  );
+  assert.deepEqual(validateAmount('18', 'Your refund of €18 is processed', 'USD'), {
+    minor: 1_800,
+    currency: 'EUR',
+  });
+  assert.deepEqual(validateAmount('¥1,000', '返金 ¥1,000'), { minor: 1_000, currency: 'JPY' });
+});
+
+test('an older card never undoes newer news: a reply stays, a resolved case stays resolved', async () => {
+  const { setup } = await import('./helpers.ts');
+  const { cases } = await import('../src/db/schema.ts');
+  const { applyCardOutcome, getCase, reconcileCases } = await import(
+    '../src/modules/money/cases.ts'
+  );
+  const env = setup();
+  const base = { kind: 'refund_owed' as const, merchant: 'Bolt', summary: 's', messageId: 'm' };
+  env.db
+    .insert(cases)
+    .values([
+      { ...base, id: 'r', threadId: 't1', stage: 'replied', sentAt: 1, approvalId: 'chase1' },
+      { ...base, id: 'z', threadId: 't2', stage: 'resolved', sentAt: 1, approvalId: 'chase2' },
+    ])
+    .run();
+  const card = (id: string, jobId: string) => ({ id, jobId }) as never;
+  applyCardOutcome(env.db, card('chase1', 'r'), 'not_run');
+  assert.equal(getCase(env.db, 'r')?.stage, 'replied', 'a failed chase keeps the reply');
+  applyCardOutcome(env.db, card('chase2', 'z'), 'done');
+  assert.equal(
+    getCase(env.db, 'z')?.stage,
+    'resolved',
+    'a late send never reopens a resolved case',
+  );
+  assert.equal(getCase(env.db, 'z')?.approvalId, null);
+  assert.equal(reconcileCases(env.db), 0, 'nothing left to repair');
 });

@@ -48,6 +48,7 @@ const READ_LABEL: Record<string, string> = {
   find_contact: 'Looked up a contact',
   calendar_events: 'Checked your calendar',
   drive_search: 'Searched Drive',
+  money_cases: 'Checked money owed to you',
   memory_search: 'Checked what it remembers',
   remember: 'Remembered that',
 };

@@ -18,12 +18,17 @@ import { jevAsk } from '../../integrations/jev.ts';
 import { splitSender } from '../items/sources.ts';
 import { validateAmount } from './amount.ts';
 import {
+  addCaseEvent,
   type CaseDeps,
+  type CaseEmail,
   caseByThread,
+  caseTimeline,
   draftMessage,
   getCase,
+  listCases,
   noteReply,
   openCase,
+  saveEvidence,
   worthACase,
 } from './cases.ts';
 
@@ -153,8 +158,51 @@ function check(
 ) {
   db.insert(moneyChecks)
     .values({ messageId, threadId, verdict, caseId: caseId ?? null, at: clock.now() })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: moneyChecks.messageId,
+      set: { verdict, caseId: caseId ?? null, at: clock.now() },
+    })
     .run();
+}
+
+/**
+ * A message that couldn't be judged (Jev or the model failed, or no model was connected) is not
+ * a "no": it waits as `retry:<n>` and is fetched again on the next scans, up to three tries.
+ */
+const RETRY_LIMIT = 3;
+const RETRIES_PER_SCAN = 10;
+
+function markRetry(db: Db, m: { messageId: string; threadId?: string }, previous?: string) {
+  const n = Number(previous?.startsWith('retry:') ? previous.slice(6) : 0) + 1;
+  check(db, m.messageId, m.threadId ?? null, n >= RETRY_LIMIT ? 'failed' : `retry:${n}`);
+}
+
+async function retryLater(deps: CaseDeps, gw: GatewayClient, owner: string | null) {
+  const due = deps.db
+    .select()
+    .from(moneyChecks)
+    .where(sql`${moneyChecks.verdict} like 'retry:%'`)
+    .limit(RETRIES_PER_SCAN)
+    .all();
+  for (const row of due) {
+    try {
+      const m = await composioExecute<GmailMessage>(gw, deps.config, {
+        slug: 'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID',
+        toolkit: 'gmail',
+        retries: 1,
+        args: { message_id: row.messageId, format: 'full' },
+      });
+      if (!m?.messageId) throw new Error('message not returned');
+      await consider(deps, gw, owner, m);
+    } catch (err) {
+      deps.log(`[money] retry ${row.messageId}: ${String(err)}`);
+      markRetry(
+        deps.db,
+        { messageId: row.messageId, threadId: row.threadId ?? undefined },
+        row.verdict,
+      );
+    }
+  }
 }
 
 async function looked(db: Db, ids: string[]): Promise<Set<string>> {
@@ -205,6 +253,7 @@ export async function scanPage(ctx: WorkerContext): Promise<number> {
   const todo = messages.filter((m) => !seen.has(m.messageId));
   const deps: CaseDeps = { db, config, gw, fast: brain?.fast ?? null, log };
 
+  await retryLater(deps, gw, owner);
   const queue = [...todo];
   await Promise.all(
     Array.from({ length: Math.min(CONCURRENCY, queue.length) }, async () => {
@@ -216,6 +265,7 @@ export async function scanPage(ctx: WorkerContext): Promise<number> {
           await consider(deps, gw, owner, m);
         } catch (err) {
           log(`[money] ${m.messageId}: ${String(err)}`);
+          markRetry(db, m);
         }
       }
     }),
@@ -241,8 +291,8 @@ async function consider(
   const from = splitSender(m.sender);
   const threadId = m.threadId ?? null;
   if (owner && from.address === owner) return check(db, m.messageId, threadId, 'own_mail');
-  if (threadId && caseByThread(db, threadId))
-    return check(db, m.messageId, threadId, 'case_thread');
+  const inCase = threadId ? caseByThread(db, threadId) : undefined;
+  if (inCase) return check(db, m.messageId, threadId, 'case_thread', inCase.id);
   const text = String(m.messageText || m.preview?.body || '');
   const email = { from: m.sender ?? from.address, subject: m.subject ?? '(no subject)', text };
   const answers = await jevAsk(
@@ -256,7 +306,9 @@ async function consider(
     fits: answers.kind_fits?.noul ?? null,
     settled: answers.already_settled?.noul ?? null,
   });
-  if (!kind || !threadId || !deps.fast) return check(db, m.messageId, threadId, 'not_money');
+  if (!kind || !threadId) return check(db, m.messageId, threadId, 'not_money');
+  // A real candidate but no model to read it right now: try again later, never call it "no".
+  if (!deps.fast) throw new Error('no fast model connected');
 
   const x = await extract(deps.fast, email);
   const money = validateAmount(x.amount, text, x.currency);
@@ -292,29 +344,33 @@ onTimer('case.chase', async (timer, ctx) => {
   const gw = await gateway(ctx.db, ctx.log);
   if (!gw) return clock.now() + MS.hour;
   const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
-  await draftMessage(
+  const result = await draftMessage(
     { db: ctx.db, config: ctx.config, gw, fast: brain?.fast ?? null, log: ctx.log },
     c,
     'chase',
   );
+  // No model right now, or a draft already running: the chase is not lost, it comes back.
+  if (result === 'no_model' || result === 'busy') return clock.now() + MS.hour;
   return undefined;
 });
 
 /**
- * Merchant replies: a new Gmail item in a case thread after the claim went out moves the case to
- * "replied" (one query per drain, only over threads with a sent claim).
+ * Merchant replies: a new Gmail item, after the claim went out, in any thread the case knows
+ * (the one it replies in, and every other email folded into it — kept in money_checks). One
+ * query per drain.
  */
 onDrain('money.replies', async ({ db }) => {
   const since = getSetting<number>(db, 'money.replies.after') ?? 0;
   const rows = db
     .select({
-      threadId: items.threadId,
+      caseId: cases.id,
       sender: items.sender,
       at: items.occurredAt,
       created: items.createdAt,
     })
     .from(items)
-    .innerJoin(cases, eq(cases.threadId, items.threadId))
+    .innerJoin(moneyChecks, eq(moneyChecks.threadId, items.threadId))
+    .innerJoin(cases, eq(cases.id, moneyChecks.caseId))
     .where(
       and(
         eq(items.source, 'gmail'),
@@ -328,9 +384,44 @@ onDrain('money.replies', async ({ db }) => {
   let n = 0;
   for (const r of rows) {
     newest = Math.max(newest, r.created);
-    if (r.threadId && noteReply(db, r.threadId, r.sender ?? 'They', r.at)) n++;
+    if (noteReply(db, r.caseId, r.sender ?? 'They', r.at)) n++;
   }
   if (newest > since) setSetting(db, 'money.replies.after', newest);
+  return n;
+});
+
+/**
+ * Evidence that didn't reach Box (Box was down, or not connected yet) is retried on later drains,
+ * at most three times per case; each failure shows on the case's timeline.
+ */
+onDrain('money.evidence', async (ctx) => {
+  const missing = listCases(ctx.db, 'open').filter(
+    (c) =>
+      !c.boxFolderId &&
+      caseTimeline(ctx.db, c.id).filter((e) => e.kind === 'evidence_failed').length < 3,
+  );
+  if (!missing.length) return 0;
+  const gw = await gateway(ctx.db, ctx.log);
+  if (!gw?.has('box')) return 0;
+  const deps: CaseDeps = { db: ctx.db, config: ctx.config, gw, fast: null, log: ctx.log };
+  let n = 0;
+  for (const c of missing.slice(0, 2)) {
+    const found = caseTimeline(ctx.db, c.id).find((e) => e.kind === 'found');
+    const email = (found?.detail as { email?: CaseEmail } | undefined)?.email;
+    if (!email) continue;
+    try {
+      await saveEvidence(deps, c, email);
+      n++;
+    } catch (err) {
+      ctx.log(`[money] evidence retry ${c.id}: ${String(err)}`);
+      addCaseEvent(
+        ctx.db,
+        c.id,
+        'evidence_failed',
+        "Couldn't save the email to Box; will try again.",
+      );
+    }
+  }
   return n;
 });
 
