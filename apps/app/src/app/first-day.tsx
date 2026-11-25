@@ -18,6 +18,7 @@ import {
   useNeedsYou,
   useNextEvents,
 } from '@/lib/items';
+import { headline } from '@/lib/money';
 import { RequirePaired } from '@/lib/session';
 import { secure } from '@/lib/storage';
 
@@ -94,6 +95,11 @@ function FirstDay() {
                     ? ` on your calendar today, first "${today[0]?.title}"`
                     : ' on your calendar today'}
                 </Line>
+                {brief.data?.live.money?.openCount ? (
+                  <Line strong={headline(brief.data.live.money.open).main}>
+                    {` owed to you across ${brief.data.live.money.openCount} case${brief.data.live.money.openCount === 1 ? '' : 's'}`}
+                  </Line>
+                ) : null}
                 {reading ? (
                   <Line strong={`${reading}`}> more still being read; this list fills in live</Line>
                 ) : null}

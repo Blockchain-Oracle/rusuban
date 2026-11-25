@@ -28,6 +28,7 @@ export interface Brief {
     canWait: number;
     today: { id: string; title: string; start: string; end?: string }[];
     couldntCheck: { source: string; reason: string }[];
+    money?: { openCount: number; open: Record<string, number> };
   };
   time: string;
   timezone: string;

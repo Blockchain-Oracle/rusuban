@@ -7,7 +7,18 @@ import { ensureTimer } from '../../core/timers.ts';
 import { onDrain, onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { briefs } from '../../db/schema.ts';
+import { formatMoney } from '../money/amount.ts';
+import { moneySummary } from '../money/cases.ts';
 import { openItems, pollStatuses, upcomingEvents } from './store.ts';
+
+/** "₦7,353 + $1 owed to you" for the brief push. */
+function moneyLine(open: Record<string, number>): string {
+  const parts = Object.entries(open)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([currency, minor]) => formatMoney({ minor, currency }));
+  return parts.length ? `${parts.join(' + ')} owed to you` : 'money cases open';
+}
 
 /**
  * The morning brief (PLAN C1): Needs you · Can wait · Today · "Couldn't check X", at the owner's
@@ -80,6 +91,8 @@ export interface BriefBody {
   canWait: number;
   today: { id: string; title: string; start: string; end?: string }[];
   couldntCheck: { source: string; reason: string }[];
+  /** Open money-back cases and what they add up to, per currency (minor units). */
+  money: { openCount: number; open: Record<string, number> };
 }
 
 export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
@@ -104,7 +117,14 @@ export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
       source: label,
       reason: status[key]?.ok ? 'not checked in the last 3 hours' : 'it failed when last checked',
     }));
-  return { needsYou: needs.map((i) => i.id), canWait, today, couldntCheck };
+  const { openCount, open } = moneySummary(db);
+  return {
+    needsYou: needs.map((i) => i.id),
+    canWait,
+    today,
+    couldntCheck,
+    money: { openCount, open },
+  };
 }
 
 export function briefTimeAndZone(db: Db, fallbackTz: string) {
@@ -147,6 +167,7 @@ onTimer('brief.daily', async (_t, { db, config }) => {
           : 'Nothing needs you this morning',
         body: [
           body.today.length ? `${body.today.length} on your calendar today` : 'Calendar is clear',
+          body.money.openCount ? moneyLine(body.money.open) : '',
           body.couldntCheck.length
             ? `couldn't check ${body.couldntCheck.map((c) => c.source).join(', ')}`
             : '',
