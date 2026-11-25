@@ -16,6 +16,7 @@ import {
   jobInfo,
   jobMetaSchema,
   jobResult,
+  pruneUploads,
   recoverJobs,
   startJob,
 } from './jobs.ts';
@@ -203,6 +204,7 @@ app.get('/jobs/:id/events', async (c) => {
 });
 
 const recovered = await recoverJobs(paths);
+await pruneUploads(paths);
 await mkdir(paths.codexHome, { recursive: true, mode: 0o700 });
 serve({ fetch: app.fetch, port: config.PORT }, (info) => {
   log(

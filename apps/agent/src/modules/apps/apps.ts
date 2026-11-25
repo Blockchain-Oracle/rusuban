@@ -6,7 +6,7 @@ import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind } from '../../approvals/kinds.ts';
 import { onReplaced, onSettled } from '../../approvals/settled.ts';
-import { propose } from '../../approvals/store.ts';
+import { propose, withdrawApproval } from '../../approvals/store.ts';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
@@ -89,6 +89,8 @@ export function createApp(
     const app = getApp(db, input.appId);
     if (!app) return { ok: false, error: 'No such mini-app.' };
     if (app.status === 'building') return { ok: false, error: 'It is already being built.' };
+    // The page is about to change: a publish card for the old build must never be approved.
+    if (app.approvalId) withdrawApproval(db, app.approvalId, 'A new build replaces this page.');
     const row = updateApp(db, app.id, {
       want: input.want,
       scopes,
@@ -194,7 +196,7 @@ export async function buildApp(
     );
     const r = await jobResult(config, jobId);
     const page = r?.files.find((f) => f.path === 'index.html' && f.contentB64);
-    if (!r || r.status !== 'done' || !page?.contentB64) {
+    if (r?.status !== 'done' || !page?.contentB64) {
       updateApp(db, id, {
         status: app.publishedVersion ? 'published' : 'failed',
         error:
@@ -234,6 +236,13 @@ export async function buildApp(
   }
 }
 
+/** The owner's words behind a build: the latest change they asked for, else the request. */
+function basisFor(want: string): string {
+  const change = want.split('\n\nChange: ').at(-1) ?? want;
+  const text = change === want ? `Mini-app: ${want}` : `Change: ${change}`;
+  return text.length > 300 ? `${text.slice(0, 299)}…` : text;
+}
+
 export async function proposePublish(
   db: Db,
   config: Config,
@@ -264,7 +273,7 @@ export async function proposePublish(
     jobId: app.id,
     kind: 'app.publish',
     args,
-    basis: `Mini-app: ${app.want.slice(0, 200)}`,
+    basis: basisFor(app.want),
     ownerMessageAt: 0,
     gate: verdict,
   });

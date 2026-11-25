@@ -40,6 +40,8 @@ function apply(event: string, payload: unknown) {
       void queryClient.invalidateQueries({ queryKey: ['case'] });
       void queryClient.invalidateQueries({ queryKey: ['errand'] });
       void queryClient.invalidateQueries({ queryKey: ['call'] });
+      void queryClient.invalidateQueries({ queryKey: ['code-task'] });
+      void queryClient.invalidateQueries({ queryKey: ['mini-app'] });
       queryClient.setQueryData<{ items: Row[] }>(['approvals', 'pending'], (old) => {
         const items = (old?.items ?? []).filter((x) => x.id !== a.id);
         return { items: a.status === 'pending' ? [a, ...items] : items };
@@ -61,6 +63,51 @@ function apply(event: string, payload: unknown) {
       const e = payload as { id?: string };
       if (e.id) void queryClient.invalidateQueries({ queryKey: ['errand', e.id] });
       void queryClient.invalidateQueries({ queryKey: ['errands'] });
+      break;
+    }
+    case 'code_task': {
+      // Steps arrive often: patch the cached task in place; refetch the detail (diff, files,
+      // card) only when its status moves.
+      const t = payload as Row & { status: string };
+      let moved = false;
+      queryClient.setQueryData<{ task: Row & { status: string } }>(['code-task', t.id], (old) => {
+        if (!old) return old;
+        moved = old.task.status !== t.status;
+        return { ...old, task: { ...old.task, ...t } };
+      });
+      if (moved) void queryClient.invalidateQueries({ queryKey: ['code-task', t.id] });
+      queryClient.setQueryData<{ items: Row[] }>(['code-tasks'], (old) =>
+        old
+          ? {
+              items: old.items.some((x) => x.id === t.id)
+                ? old.items.map((x) => (x.id === t.id ? { ...x, ...t } : x))
+                : [t, ...old.items],
+            }
+          : old,
+      );
+      break;
+    }
+    case 'mini_app': {
+      const a = payload as Row & { status: string; draftHash?: string | null };
+      let moved = false;
+      queryClient.setQueriesData<{ app: Row & { status: string; draftHash?: string | null } }>(
+        { queryKey: ['mini-app', a.id] },
+        (old) => {
+          if (!old) return old;
+          if (old.app.status !== a.status || old.app.draftHash !== a.draftHash) moved = true;
+          return { ...old, app: { ...old.app, ...a } };
+        },
+      );
+      if (moved) void queryClient.invalidateQueries({ queryKey: ['mini-app', a.id] });
+      queryClient.setQueryData<{ items: Row[] }>(['mini-apps'], (old) =>
+        old
+          ? {
+              items: old.items.some((x) => x.id === a.id)
+                ? old.items.map((x) => (x.id === a.id ? { ...x, ...a } : x))
+                : [a, ...old.items],
+            }
+          : old,
+      );
       break;
     }
     case 'watcher': {

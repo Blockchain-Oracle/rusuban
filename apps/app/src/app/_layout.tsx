@@ -50,13 +50,36 @@ function WakingBar() {
   );
 }
 
+/**
+ * The web follows the browser's own light/dark setting. NativeWind's "system" scheme removes the
+ * `.dark` class on <html> that the dark tokens hang off (global.css), so on the web the browser's
+ * media query is read here and NativeWind is given the resolved scheme, which sets the class.
+ */
+function useWebDark(): boolean {
+  const [query] = useState(() =>
+    Platform.OS === 'web' ? window.matchMedia('(prefers-color-scheme: dark)') : null,
+  );
+  const [dark, setDark] = useState(query?.matches ?? false);
+  useEffect(() => {
+    if (!query) return;
+    const on = (e: MediaQueryListEvent) => setDark(e.matches);
+    query.addEventListener('change', on);
+    return () => query.removeEventListener('change', on);
+  }, [query]);
+  return dark;
+}
+
 function Shell() {
   useLiveFeed();
   useEffect(() => routePushTaps(), []);
   const system = useSystemScheme();
   const { setColorScheme } = useColorScheme();
-  useEffect(() => setColorScheme('system'), [setColorScheme]);
-  const dark = system === 'dark';
+  const webDark = useWebDark();
+  useEffect(
+    () => setColorScheme(Platform.OS === 'web' ? (webDark ? 'dark' : 'light') : 'system'),
+    [setColorScheme, webDark],
+  );
+  const dark = Platform.OS === 'web' ? webDark : system === 'dark';
   return (
     <ThemeProvider value={brandNav(dark)}>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -145,6 +168,71 @@ function Shell() {
               : {
                   presentation: 'formSheet',
                   sheetAllowedDetents: [0.6, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
+        <Stack.Screen
+          name="code/setup"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
+        <Stack.Screen
+          name="code/new"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.75, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
+        <Stack.Screen
+          name="code/[id]"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.6, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
+        <Stack.Screen
+          name="mini-app/new"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.75, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
+        <Stack.Screen
+          name="mini-app/[id]"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [1],
                   sheetGrabberVisible: true,
                   sheetCornerRadius: 28,
                 }

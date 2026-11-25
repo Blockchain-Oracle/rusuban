@@ -20,6 +20,7 @@ import { domainAllowed } from './modules/errands/errands.ts';
  *   node --env-file=agent.env server.mjs flush-ledger   (mirror new activity to Box now)
  *   node --env-file=agent.env server.mjs brain-check    (one streamed agent turn with a tool)
  *   node --env-file=agent.env server.mjs run-now <timer> (e.g. poll.box: due now, runs on the next drain)
+ *   node --env-file=agent.env server.mjs workshop-check (signed status of the workshop Sprite)
  */
 export async function runCli(db: Db, config: Config, args: string[]): Promise<number> {
   const [command, ...rest] = args;
@@ -86,6 +87,111 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     const agentId = await callerAgent(gw);
     console.log(`caller agent: ${agentName()} → ${agentId}`);
     return number ? 0 : 1;
+  }
+  // The workshop (S08): signed status, the coding agents it can run, and whether Codex is
+  // signed in. No job is started.
+  if (command === 'workshop-check') {
+    const { workshopStatus, workshopConfigured } = await import('./integrations/workshop.ts');
+    if (!workshopConfigured(config)) {
+      console.error('WORKSHOP_URL / WORKSHOP_SECRET missing: run the installer step "workshop".');
+      return 1;
+    }
+    const s = await workshopStatus(config);
+    const codex = s.engines.codex;
+    console.log(`workshop ${s.version}${s.busy ? ` (busy: ${s.busy})` : ''}`);
+    console.log(
+      `codex  ${codex.installed ? codex.version : 'not installed'} · ChatGPT ${codex.chatgpt.signedIn ? `signed in (${codex.chatgpt.plan ?? 'plan ?'})` : 'not signed in'} · API key via connector ${codex.apiKey ? 'yes' : 'no'}`,
+    );
+    console.log(
+      `claude ${s.engines.claude.installed ? s.engines.claude.version : 'not installed'} · API key via connector ${s.engines.claude.apiKey ? 'yes' : 'no'}`,
+    );
+    console.log(`login  ${s.login.state}`);
+    return 0;
+  }
+  // A full workshop job on a throwaway repo made here (no GitHub, no card): upload, run, follow
+  // the steps, read the result back through the same checks the code tasks use.
+  if (command === 'workshop-job') {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const w = await import('./integrations/workshop.ts');
+    const auth = rest.includes('--chatgpt') ? 'chatgpt' : 'api_key';
+    const dir = mkdtempSync(join(tmpdir(), 'rusuban-check-'));
+    const repo = join(dir, 'demo-repo');
+    execFileSync('mkdir', ['-p', repo]);
+    writeFileSync(
+      join(repo, 'package.json'),
+      JSON.stringify({ name: 'demo', type: 'module', scripts: { test: 'node --test' } }, null, 2),
+    );
+    writeFileSync(
+      join(repo, 'server.js'),
+      "import { createServer } from 'node:http';\nexport const app = (req, res) => { res.writeHead(404); res.end('not found'); };\nif (process.argv[1] === new URL(import.meta.url).pathname) createServer(app).listen(3000);\n",
+    );
+    execFileSync('tar', ['-czf', join(dir, 'repo.tgz'), '-C', dir, 'demo-repo']);
+    const id = `check-${Date.now().toString(36)}`;
+    const upload = await w.uploadRepo(config, readFileSync(join(dir, 'repo.tgz')));
+    rmSync(dir, { recursive: true, force: true });
+    await w.startJob(config, {
+      id,
+      kind: 'code',
+      engine: 'codex',
+      auth,
+      label: 'demo/demo-repo',
+      task: 'Add a GET /health route to server.js that answers 200 with JSON {"ok":true}, and a node:test test for it in health.test.js. Run the tests.',
+      model: null,
+      upload,
+      schema: null,
+      sample: null,
+      baseHtml: null,
+    });
+    console.log(`job ${id} started (${auth})`);
+    let seq = 0;
+    const ctrl = new AbortController();
+    await w.followJob(
+      config,
+      id,
+      0,
+      (e) => {
+        seq = e.seq;
+        const text =
+          e.type === 'command'
+            ? `${e.state} ${e.command?.slice(0, 100)}${e.state === 'done' ? ` → ${e.exitCode}` : ''}`
+            : (e.text ?? e.status ?? e.error ?? '');
+        console.log(
+          `  ${String(e.seq).padStart(3)} ${e.type.padEnd(8)} ${String(text).replace(/\s+/g, ' ').slice(0, 140)}`,
+        );
+      },
+      ctrl.signal,
+    );
+    const r = await w.jobResult(config, id);
+    console.log(
+      `result: ${r?.status} ${r?.error ?? ''} · ${r?.stat ? `${r.stat.files} files +${r.stat.additions} -${r.stat.deletions}` : ''} · tests: ${r?.tests ? `${r.tests.command.slice(0, 60)} → ${r.tests.exitCode}` : 'none'} · last seq ${seq}`,
+    );
+    for (const f of r?.files ?? []) console.log(`  ${f.status.padEnd(8)} ${f.mode} ${f.path}`);
+    return r?.status === 'done' ? 0 : 1;
+  }
+  // The GitHub half of a code task, read-only: repo, head commit, tarball, upload to the
+  // workshop (stored by hash; no job, no branch, no pull request).
+  if (command === 'code-fetch-check') {
+    const repo = rest[0];
+    const gh = await import('./integrations/github.ts');
+    const w = await import('./integrations/workshop.ts');
+    const { WORKSHOP } = await import('@rusuban/shared');
+    if (!repo || !gh.REPO_NAME.test(repo)) {
+      console.error('usage: code-fetch-check owner/name');
+      return 1;
+    }
+    const gw = await gateway(db, console.log);
+    if (!gw) return 1;
+    const r = await gh.getRepo(gw, repo);
+    const head = await gh.headCommit(gw, repo, r.defaultBranch);
+    const t0 = Date.now();
+    const tar = await gh.downloadTarball(gw, repo, head.sha, WORKSHOP.maxRepoBytes);
+    console.log(`${r.fullName} ${r.private ? 'private' : 'public'} · ${r.defaultBranch} @ ${head.sha.slice(0, 7)} · tarball ${Math.round(tar.length / 1024)} KB in ${Date.now() - t0} ms`);
+    const sha = await w.uploadRepo(config, tar);
+    console.log(`uploaded to the workshop as ${sha.slice(0, 12)}…`);
+    return 0;
   }
   if (command === 'browser-check') {
     // Read-only: opens the demo shop, reads one button from the DOM, tries a blocked site, and

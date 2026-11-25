@@ -375,7 +375,7 @@ export async function raiseCard(
   id: string,
 ): Promise<string | null> {
   const t = getTask(db, id);
-  if (!t || t.status !== 'ready' || !t.baseSha) return null;
+  if (t?.status !== 'ready' || !t.baseSha) return null;
   const rows = db.select().from(codeFiles).where(eq(codeFiles.taskId, id)).all();
   const title = prTitle(t.task);
   const r = { tests: t.tests } as JobResult;

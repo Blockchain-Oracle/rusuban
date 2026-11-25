@@ -24,38 +24,63 @@ export function workshopConfigured(config: Config): boolean {
   return Boolean(config.WORKSHOP_URL && config.WORKSHOP_SECRET);
 }
 
+/** Proxy answers while the workshop Sprite is still waking; the request never reached it. */
+const WAKING = new Set([502, 503, 504]);
+
 async function call(
   config: Config,
   method: 'GET' | 'POST' | 'PUT',
   path: string,
   body?: string | Uint8Array,
-  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+  opts: { timeoutMs?: number; signal?: AbortSignal; retries?: number } = {},
 ): Promise<Response> {
   if (!config.WORKSHOP_URL || !config.WORKSHOP_SECRET)
     throw new WorkshopError(503, 'The workshop is not set up yet (installer step "workshop").');
   const payload = body ?? '';
-  const timeout = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
-  const res = await fetch(`${config.WORKSHOP_URL}${path}`, {
-    method,
-    headers: {
-      ...signRequest(config.WORKSHOP_SECRET, method, path, payload),
-      ...(typeof body === 'string' ? { 'content-type': 'application/json' } : {}),
-      ...(body instanceof Uint8Array ? { 'content-type': 'application/octet-stream' } : {}),
-    },
-    body: method === 'GET' ? undefined : payload,
-    signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
-  });
-  if (!res.ok) {
+  for (let attempt = 0; ; attempt++) {
+    const timeout = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
+    let res: Response;
+    try {
+      // Signed per attempt: a signature is good for one request only.
+      res = await fetch(`${config.WORKSHOP_URL}${path}`, {
+        method,
+        headers: {
+          ...signRequest(config.WORKSHOP_SECRET, method, path, payload),
+          ...(typeof body === 'string' ? { 'content-type': 'application/json' } : {}),
+          ...(body instanceof Uint8Array ? { 'content-type': 'application/octet-stream' } : {}),
+        },
+        body: method === 'GET' ? undefined : payload,
+        signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout,
+      });
+    } catch (err) {
+      if (attempt < (opts.retries ?? 0) && !opts.signal?.aborted) {
+        await new Promise((r) => setTimeout(r, 2_000 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+    if (res.ok) return res;
+    if (WAKING.has(res.status) && attempt < (opts.retries ?? 0)) {
+      await res.body?.cancel();
+      await new Promise((r) => setTimeout(r, 2_000 * (attempt + 1)));
+      continue;
+    }
     const text = await res.text().catch(() => '');
     let message = text.slice(0, 300);
     try {
       message = (JSON.parse(text) as { error?: string }).error ?? message;
     } catch {
-      // plain text
+      // the proxy's own HTML page: keep it out of the owner's view
+      if (/^\s*</.test(text)) message = '';
     }
-    throw new WorkshopError(res.status, message || `HTTP ${res.status}`);
+    throw new WorkshopError(
+      res.status,
+      message ||
+        (WAKING.has(res.status)
+          ? 'The workshop did not answer (it may be waking).'
+          : `HTTP ${res.status}`),
+    );
   }
-  return res;
 }
 
 async function json<T>(
@@ -65,7 +90,9 @@ async function json<T>(
   body?: string | Uint8Array,
   timeoutMs?: number,
 ): Promise<T> {
-  const res = await call(config, method, path, body, { timeoutMs });
+  // Every workshop call is safe to repeat: reads, uploads stored by hash, jobs started by id
+  // (a repeat answers "already exists"), and sign-in state.
+  const res = await call(config, method, path, body, { timeoutMs, retries: 3 });
   return (await res.json()) as T;
 }
 

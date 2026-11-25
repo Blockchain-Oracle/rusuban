@@ -23,7 +23,7 @@ export function LogoTile({
   return (
     <View
       className={cn(
-        'items-center justify-center rounded-tile border border-line bg-surface',
+        'items-center justify-center rounded-tile border border-line bg-white',
         className,
       )}
       style={{ width: size, height: size }}

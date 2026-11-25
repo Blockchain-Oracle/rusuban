@@ -82,6 +82,9 @@ export function codeRoutes({ db, config, log }: Deps) {
       repos: pickedRepos(db),
     };
     if (!base.configured) return c.json({ ...base, workshop: null, workshopError: 'not_set_up' });
+    // Lists only need the choice and the repos; asking the workshop would wake its Sprite.
+    if (c.req.query('light') === '1')
+      return c.json({ ...base, workshop: null, workshopError: null });
     try {
       return c.json({ ...base, workshop: await workshopStatus(config), workshopError: null });
     } catch (err) {

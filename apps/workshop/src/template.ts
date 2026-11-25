@@ -17,10 +17,14 @@ Hard rules (the page is served with a strict Content-Security-Policy; anything e
   your own checks only. Never paste sample values into the page as if they were real.
 - Render text with textContent, never innerHTML with data values (the data is someone's mail,
   merchants and names).
-- Keep the template's design tokens and helpers (rb.money, rb.date, rb.bars, rb.spark). Light and
-  dark mode both work through the CSS variables.
+- Keep the template's design tokens and helpers (rb.money, rb.date, rb.bars, rb.spark), and keep
+  its \`:root\` block and its \`prefers-color-scheme: dark\` block exactly as they are. Every
+  colour in the page comes from those variables (var(--canvas), var(--surface), var(--ink),
+  var(--muted), var(--line), var(--primary), var(--orange), var(--danger)): never hard-code a
+  background or text colour, so the page matches the Rusuban app in light and in dark mode.
 
-Design: calm and dense like a good dashboard. Large rounded cards on the light canvas, one big
+Design: calm and dense like a good dashboard. Large rounded white cards (var(--surface)) on the
+light grey canvas (var(--canvas)), one big
 number per card where it matters, muted labels, the blue accent for primary data, orange for
 money owed or warnings. Few words. Make it look finished: empty states, sensible sorting,
 formatted money and dates.

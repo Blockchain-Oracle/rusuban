@@ -331,7 +331,7 @@ export const appShareKind: ActionKind<ShareArgs> = {
       .from(shareLinks)
       .where(eq(shareLinks.id, String(p.shareId)))
       .get();
-    if (!link || link.status !== 'pending') return 'the share link is gone';
+    if (link?.status !== 'pending') return 'the share link is gone';
     if (link.snapshotHash !== p.snapshotHash) return 'the data changed after the card';
     const app = db
       .select()

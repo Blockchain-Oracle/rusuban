@@ -1,14 +1,33 @@
 import { router } from 'expo-router';
-import { Eye, Globe, Phone, Plus, RefreshCw } from 'lucide-react-native';
+import {
+  Eye,
+  GitPullRequest,
+  Globe,
+  LayoutDashboard,
+  Phone,
+  Plus,
+  RefreshCw,
+  Settings2,
+} from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
+import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { CALL_STATUS, callIsLive, useCalls } from '@/lib/calls';
 import { cn } from '@/lib/cn';
+import {
+  APP_STATUS,
+  CODE_STATUS,
+  codeIsLive,
+  ENGINE_LABEL,
+  useCodeBasics,
+  useCodeTasks,
+  useMiniApps,
+} from '@/lib/code';
 import { timeAgo } from '@/lib/format';
 import {
   type Case,
@@ -52,7 +71,7 @@ export default function JobsScreen() {
           <Text className="font-sans-medium text-[32px] leading-10 text-muted">
             Jobs,{' '}
             <Text className="font-sans-medium text-[32px] leading-10 text-ink">
-              money, errands and calls
+              money, errands, calls and code
             </Text>
           </Text>
 
@@ -102,12 +121,152 @@ export default function JobsScreen() {
               </Text>
             ) : null}
           </View>
+          <CodeSection />
+          <MiniAppsSection />
           <ErrandsSection />
           <WatchersSection />
           <CallsSection />
         </ScrollView>
       </SafeAreaView>
     </DottedCanvas>
+  );
+}
+
+/** Code tasks (C9): the coding agent, its repos, and every task with its diff size or PR. */
+function CodeSection() {
+  const basics = useCodeBasics();
+  const q = useCodeTasks();
+  const items = q.data?.items ?? [];
+  const b = basics.data;
+  const ready = Boolean(b?.configured && b.repos.length);
+  return (
+    <View className="gap-1 rounded-card border border-line bg-surface p-2">
+      <View className="flex-row items-center justify-between gap-2 px-3 pb-1 pt-3">
+        <Text className="font-sans-medium text-[15px] text-ink">Code</Text>
+        <View className="flex-row items-center gap-2">
+          {b ? (
+            <Pressable
+              onPress={() => router.push('/code/setup')}
+              className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
+            >
+              <Settings2 size={13} color="#A3A3A3" />
+              <Text className="text-[13px] text-muted">
+                {ENGINE_LABEL[b.choice.engine]} · {b.repos.length} repo
+                {b.repos.length === 1 ? '' : 's'}
+              </Text>
+            </Pressable>
+          ) : null}
+          {ready ? (
+            <Pressable
+              onPress={() => router.push('/code/new')}
+              className="flex-row items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 active:opacity-80"
+            >
+              <Plus size={13} color="#FFFFFF" />
+              <Text className="text-[13px] text-primary-ink">New task</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+      {b && !ready ? (
+        <Pressable
+          onPress={() => router.push('/code/setup')}
+          className="mx-1 flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70"
+        >
+          <LogoTile slug="github" name="GitHub" size={40} />
+          <Text className="flex-1 text-[14px] leading-5 text-muted">
+            {b.configured
+              ? 'Pick the repos it may work on and sign in your coding agent. Then ask from your phone: “add a /health route to my API”.'
+              : 'Set up the workshop with the installer to run code tasks.'}
+          </Text>
+        </Pressable>
+      ) : null}
+      {items.slice(0, 20).map((t) => (
+        <Pressable
+          key={t.id}
+          onPress={() => router.push({ pathname: '/code/[id]', params: { id: t.id } })}
+          className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70"
+        >
+          <LogoTile slug="github" name="GitHub" size={40} />
+          <View className="flex-1 gap-0.5">
+            <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+              {t.task}
+            </Text>
+            <Text className="text-[14px] text-muted" numberOfLines={1}>
+              {t.repo} · {CODE_STATUS[t.status]}
+            </Text>
+          </View>
+          <View className="items-end gap-1">
+            {codeIsLive(t) ? (
+              <ActivityIndicator size="small" color="#097BFF" />
+            ) : t.status === 'pr_open' ? (
+              <View className="flex-row items-center gap-1">
+                <GitPullRequest size={13} color="#2BB673" />
+                <Text className="text-[13px] text-ink">#{t.prNumber}</Text>
+              </View>
+            ) : t.stat ? (
+              <Text className="text-[13px]">
+                <Text className="text-[13px] text-success">+{t.stat.additions}</Text>{' '}
+                <Text className="text-[13px] text-danger">−{t.stat.deletions}</Text>
+              </Text>
+            ) : null}
+            <Text className="text-[12px] text-muted">{timeAgo(t.createdAt)}</Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Mini-apps (C10): small read-only pages built from your own data. */
+function MiniAppsSection() {
+  const q = useMiniApps();
+  const items = q.data?.items ?? [];
+  return (
+    <View className="gap-2 rounded-card border border-line bg-surface p-2">
+      <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
+        <Text className="font-sans-medium text-[15px] text-ink">Mini-apps</Text>
+        <Pressable
+          onPress={() => router.push('/mini-app/new')}
+          className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
+        >
+          <Plus size={13} color="#A3A3A3" />
+          <Text className="text-[13px] text-muted">New mini-app</Text>
+        </Pressable>
+      </View>
+      {items.length ? (
+        <View className="flex-row flex-wrap gap-2 px-1 pb-1">
+          {items.map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => router.push({ pathname: '/mini-app/[id]', params: { id: a.id } })}
+              className="min-w-[150px] flex-1 basis-[45%] gap-3 rounded-tile bg-tab-card p-4 active:opacity-80"
+            >
+              <View className="h-10 w-10 items-center justify-center rounded-tile bg-orange/15">
+                {a.status === 'building' ? (
+                  <ActivityIndicator size="small" color="#FC9C06" />
+                ) : (
+                  <LayoutDashboard size={18} color="#FC9C06" />
+                )}
+              </View>
+              <View className="gap-0.5">
+                <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+                  {a.title}
+                </Text>
+                <Text className="text-[12px] text-muted">
+                  {APP_STATUS[a.status]}
+                  {a.publishedVersion ? ` · v${a.publishedVersion}` : ''}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      ) : q.data ? (
+        <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
+          A dashboard or tracker from your own data, built on request and run sandboxed. Try: “make
+          me a dashboard of money recovered this month”.
+        </Text>
+      ) : null}
+    </View>
   );
 }
 

@@ -144,6 +144,13 @@ export async function gateways(): Promise<Gateways> {
   return gwCache.value;
 }
 
+/**
+ * A command that runs checks (tests, a type check, a linter), so the card can say how the
+ * change was checked. A file name like health.test.js alone doesn't count.
+ */
+const TEST_RUNNER =
+  /\b(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|typecheck|lint|check)\b|node\s+--test\b|npx\s+(?:tsc|vitest|jest)\b|vitest\b|jest\b|pytest\b|go\s+test\b|cargo\s+test\b|tsc\b)/;
+
 // ── Prompts ────────────────────────────────────────────────────────────────
 
 function codePrompt(meta: JobMeta): string {
@@ -322,10 +329,7 @@ async function runJob(ctx: JobContext, job: Job): Promise<void> {
           exitCode: exitCode ?? null,
           output: output ?? null,
         });
-        if (
-          state === 'done' &&
-          /\b(test|tests|vitest|jest|pytest|mocha|tsc|typecheck|lint|check)\b/i.test(command)
-        )
+        if (state === 'done' && TEST_RUNNER.test(command))
           tests = { command, exitCode: exitCode ?? null, output: redact(output ?? '', secrets) };
       },
       files: (changes) => say({ type: 'files', changes }),
@@ -546,7 +550,18 @@ export async function recoverJobs(paths: Paths): Promise<number> {
   return n;
 }
 
+/** Uploads no job claimed within an hour (the agent stopped, or the job was refused). */
+const UPLOAD_TTL_MS = 60 * 60_000;
+
+export async function pruneUploads(paths: Paths): Promise<void> {
+  for (const name of await readdir(paths.uploads).catch(() => [] as string[])) {
+    const at = (await stat(join(paths.uploads, name)).catch(() => null))?.mtimeMs ?? 0;
+    if (Date.now() - at > UPLOAD_TTL_MS) await rm(join(paths.uploads, name), { force: true });
+  }
+}
+
 async function prune(paths: Paths): Promise<void> {
+  await pruneUploads(paths);
   const ids = await readdir(paths.jobs).catch(() => [] as string[]);
   const dated = await Promise.all(
     ids.map(async (id) => ({
