@@ -891,7 +891,8 @@ async function deployAgent(state: State, root: string): Promise<void> {
     return;
   }
 
-  const version = `s02-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
+  // A build stamp, not a stage name: it names the checkpoint and shows in Activity on boot.
+  const version = `v${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
   const envText = [
     `PORT=${SPRITE.httpPort}`,
     'NODE_ENV=production',

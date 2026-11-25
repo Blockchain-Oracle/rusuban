@@ -9,10 +9,11 @@ import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
 import { onDrain, type WorkerContext } from '../../core/worker.ts';
+import type { Db } from '../../db/client.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
 import { remember } from '../memory/memory.ts';
-import { bumpTriageAttempt, type Item, pendingTriage } from './store.ts';
+import { bumpTriageAttempt, type Item, openItems, pendingTriage } from './store.ts';
 
 /**
  * Triage (PLAN S04): one Jev request per item with all its questions (they run in parallel inside
@@ -99,6 +100,23 @@ const ONE_TIME_CODE =
   /\b(verification|registration|sign[- ]?in|login|one[- ]time|security|confirmation) code\b|\byour code is\b|\bOTP\b/i;
 export const codeSaysCanWait = (i: Pick<Item, 'title' | 'preview'>) =>
   ONE_TIME_CODE.test(`${i.title} ${i.preview ?? ''}`) || /\b\d{4,8} is your\b/i.test(i.title);
+
+/** Re-applies the code rules to open needs-you items, so a new rule also fixes old rows (boot). */
+export function sweepCodeRules(db: Db): number {
+  let moved = 0;
+  for (const item of openItems(db, 'needs_you', 500)) {
+    if (!codeSaysCanWait(item)) continue;
+    const row = db
+      .update(items)
+      .set({ bucket: 'can_wait', triage: { rule: 'one-time code' } })
+      .where(eq(items.id, item.id))
+      .returning()
+      .get();
+    if (row) appendEvent(db, GLOBAL_STREAM, 'item', row);
+    moved++;
+  }
+  return moved;
+}
 
 async function triageOne(
   ctx: WorkerContext,

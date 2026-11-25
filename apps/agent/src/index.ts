@@ -10,6 +10,7 @@ import { ensureSystemTimers } from './core/system.ts';
 import { createWorker, recoverAtBoot } from './core/worker.ts';
 import { dbFile, openDb } from './db/client.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
+import { sweepCodeRules } from './modules/items/triage.ts';
 
 const config = loadConfig();
 const db = openDb(dbFile(config.DATA_DIR));
@@ -24,12 +25,13 @@ const { conversations: cut, ...recovered } = recoverAtBoot(db);
 recoverConversations(db, cut);
 ensureSystemTimers(db);
 ensureBriefTimer(db, config.OWNER_TIMEZONE);
+const codeRuled = sweepCodeRules(db);
 vapidKeys(db);
 recordActivity(db, {
   kind: 'boot',
   title: `Started ${config.RUSUBAN_VERSION}`,
   startedBy: 'system',
-  detail: { ...recovered, tickConfigured: Boolean(config.QSTASH_CURRENT_SIGNING_KEY) },
+  detail: { ...recovered, codeRuled, tickConfigured: Boolean(config.QSTASH_CURRENT_SIGNING_KEY) },
 });
 
 const worker = createWorker({ db, config, log });

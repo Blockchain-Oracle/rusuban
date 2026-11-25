@@ -97,11 +97,34 @@ export function useItemAction() {
   });
 }
 
-/** What "Reply / Start" says to the agent: plain words plus the ids it needs to read the thread. */
+/** Mail from a machine (alerts, receipts, notices): nobody reads a reply, so the action is "Ask". */
+const AUTOMATED =
+  /^(no-?reply|do-?not-?reply|notifications?|notify|alerts?|security|accounts?|mailer-daemon|billing|updates?|info|news(letter)?)([+.@_-]|$)/i;
+export const canReply = (i: Item) =>
+  (i.source === 'gmail' || i.source === 'agentmail') &&
+  !!i.senderAddress &&
+  !AUTOMATED.test(i.senderAddress) &&
+  !/noreply|no-reply/i.test(i.senderAddress);
+
+/** Repeats of the same notice (three "Security alert"s from Google) show as one row. */
+export function groupItems(list: Item[]): Item[][] {
+  const groups = new Map<string, Item[]>();
+  for (const i of list) {
+    const key = `${i.source}|${i.senderAddress ?? i.sender ?? ''}|${i.title.trim().toLowerCase()}`;
+    const g = groups.get(key);
+    if (g) g.push(i);
+    else groups.set(key, [i]);
+  }
+  return [...groups.values()];
+}
+
+/** What "Reply / Ask" says to the agent: plain words plus the ids it needs to read the thread. */
 export function startPrompt(i: Item): string {
   const who = i.sender ? `${i.sender}${i.senderAddress ? ` <${i.senderAddress}>` : ''}` : 'this';
-  if (i.source === 'gmail' && i.threadId)
+  if (i.source === 'gmail' && i.threadId && canReply(i))
     return `Help me reply to the email from ${who}: "${i.title}" (Gmail thread ${i.threadId}).`;
+  if (i.source === 'gmail' && i.threadId)
+    return `Read the email from ${who}: "${i.title}" (Gmail thread ${i.threadId}) and tell me what I need to do.`;
   if (i.source === 'calendar')
     return `Help me with the calendar invite "${i.title}" (event ${i.externalId}).`;
   return `Help me with "${i.title}" from ${who}.`;

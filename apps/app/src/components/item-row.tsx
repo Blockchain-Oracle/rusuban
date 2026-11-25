@@ -1,15 +1,24 @@
+import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
-import { Check, Clock3, EyeOff } from 'lucide-react-native';
+import { Check, Clock3, ExternalLink, EyeOff } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { timeAgo } from '@/lib/format';
-import { type Item, SOURCE_LOGO, startPrompt, useItemAction } from '@/lib/items';
+import { canReply, type Item, SOURCE_LOGO, startPrompt, useItemAction } from '@/lib/items';
 
-/** One needs-you item (surfaces §2): logo, sender, why, and Start / Snooze / Hide / Done. */
-export function ItemRow({ item }: { item: Item }) {
+/**
+ * One needs-you row (surfaces §2): logo, sender, why, and the actions that fit the item.
+ * Mail from a person gets Reply; notices get Ask. Repeats of one notice arrive as a group and
+ * every action applies to the whole group.
+ */
+export function ItemRow({ group }: { group: Item[] }) {
   const act = useItemAction();
+  const item = group[0] as Item;
   const logo = SOURCE_LOGO[item.source];
+  const all = (a: { action: 'hide' | 'done' } | { action: 'snooze'; hours: number }) => {
+    for (const i of group) act.mutate({ id: i.id, ...a });
+  };
   const start = () =>
     router.push({
       pathname: '/chat/[id]',
@@ -26,33 +35,31 @@ export function ItemRow({ item }: { item: Item }) {
             </Text>
             <Text className="text-[12px] text-muted">{timeAgo(item.occurredAt)}</Text>
           </View>
-          <Text className="text-[14px] text-ink" numberOfLines={1}>
-            {item.title}
-          </Text>
+          <View className="flex-row items-center gap-2">
+            <Text className="shrink text-[14px] text-ink" numberOfLines={1}>
+              {item.title}
+            </Text>
+            {group.length > 1 ? (
+              <View className="rounded-md bg-tab-card px-1.5 py-0.5">
+                <Text className="font-sans-medium text-[11px] text-muted">×{group.length}</Text>
+              </View>
+            ) : null}
+          </View>
           {item.why ? <Text className="text-[14px] leading-5 text-muted">{item.why}</Text> : null}
         </View>
       </View>
       <View className="flex-row flex-wrap gap-2 pl-12">
         <Pressable onPress={start} className="rounded-lg bg-primary px-3 py-1.5 active:opacity-80">
           <Text className="font-sans-medium text-[13px] text-primary-ink">
-            {item.source === 'gmail' ? 'Reply' : 'Start'}
+            {canReply(item) ? 'Reply' : 'Ask'}
           </Text>
         </Pressable>
-        <Chip
-          icon={Clock3}
-          label="Tomorrow"
-          onPress={() => act.mutate({ id: item.id, action: 'snooze', hours: 24 })}
-        />
-        <Chip
-          icon={EyeOff}
-          label="Hide 30 d"
-          onPress={() => act.mutate({ id: item.id, action: 'hide' })}
-        />
-        <Chip
-          icon={Check}
-          label="Done"
-          onPress={() => act.mutate({ id: item.id, action: 'done' })}
-        />
+        {item.url ? (
+          <Chip icon={ExternalLink} label="Open" onPress={() => void openURL(item.url as string)} />
+        ) : null}
+        <Chip icon={Clock3} label="Tomorrow" onPress={() => all({ action: 'snooze', hours: 24 })} />
+        <Chip icon={EyeOff} label="Hide 30 d" onPress={() => all({ action: 'hide' })} />
+        <Chip icon={Check} label="Done" onPress={() => all({ action: 'done' })} />
       </View>
     </View>
   );

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { AlertTriangle, ArrowRight, CalendarDays, Sparkles } from 'lucide-react-native';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgentPill } from '@/components/agent-pill';
 import { DottedCanvas } from '@/components/canvas';
@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
 import { greeting, timeAgo } from '@/lib/format';
-import { useBrief, useNeedsYou, useNextEvents } from '@/lib/items';
+import { groupItems, useBrief, useNeedsYou, useNextEvents } from '@/lib/items';
 import { useAgent } from '@/lib/session';
 
 interface ActivityRow {
@@ -57,6 +57,7 @@ export default function Home() {
   const waiting = pending.data?.items ?? [];
   const next = waiting[0];
   const items = needs.data?.items ?? [];
+  const groups = groupItems(items);
   const couldnt = brief.data?.live.couldntCheck ?? [];
   const upcoming = (events.data?.items ?? []).slice(0, 3);
   const recent = acts.filter((r) => r.kind !== 'tick').slice(0, 5);
@@ -66,12 +67,15 @@ export default function Home() {
       <SafeAreaView edges={['top']} className="flex-1">
         <ScrollView contentContainerClassName="mx-auto w-full max-w-[1100px] gap-5 px-5 pb-10 pt-6">
           <View className="gap-3">
-            <AgentPill state={activity.isError ? 'offline' : 'awake'} />
+            {/* On web the top bar already carries the agent pill. */}
+            {Platform.OS !== 'web' ? (
+              <AgentPill state={activity.isError ? 'offline' : 'awake'} />
+            ) : null}
             <Text className="font-sans-medium text-[32px] leading-10 text-muted">
               {greeting()},{'\n'}
               <Text className="font-sans-medium text-[32px] leading-10 text-ink">
-                {items.length
-                  ? `${items.length} thing${items.length === 1 ? '' : 's'} need you`
+                {groups.length
+                  ? `${groups.length} thing${groups.length === 1 ? '' : 's'} need you`
                   : 'nothing needs you'}
               </Text>
             </Text>
@@ -115,8 +119,8 @@ export default function Home() {
                 </Text>
               </View>
             ))}
-            {items.map((i) => (
-              <ItemRow key={i.id} item={i} />
+            {groups.map((g) => (
+              <ItemRow key={g[0]?.id} group={g} />
             ))}
             {needs.data && !items.length ? (
               <Text className="px-3 py-4 text-[14px] text-muted">
