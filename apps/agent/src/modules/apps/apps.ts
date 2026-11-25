@@ -15,6 +15,7 @@ import { sendPush } from '../../core/push.ts';
 import type { Db } from '../../db/client.ts';
 import { miniApps, shareLinks } from '../../db/schema.ts';
 import {
+  forgetJob,
   jobResult,
   startJob,
   WorkshopError,
@@ -195,6 +196,7 @@ export async function buildApp(
       clock.now() + WORKSHOP.jobTimeoutMs + 10 * 60_000,
     );
     const r = await jobResult(config, jobId);
+    await forgetJob(config, jobId).catch(() => {});
     const page = r?.files.find((f) => f.path === 'index.html' && f.contentB64);
     if (r?.status !== 'done' || !page?.contentB64) {
       updateApp(db, id, {

@@ -188,6 +188,11 @@ export async function startJob(config: Config, meta: JobMeta): Promise<void> {
   await json(config, 'POST', '/jobs', JSON.stringify(meta));
 }
 
+/** After the result is stored: the workshop deletes everything it kept for this job. */
+export async function forgetJob(config: Config, id: string): Promise<void> {
+  await json(config, 'POST', `/jobs/${id}/forget`, '{}');
+}
+
 export async function cancelJob(config: Config, id: string): Promise<void> {
   await json(config, 'POST', `/jobs/${id}/cancel`, '{}');
 }

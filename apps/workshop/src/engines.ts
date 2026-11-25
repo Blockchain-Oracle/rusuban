@@ -13,8 +13,8 @@ import { baseEnv, stop, tail, unprivileged } from './proc.ts';
  *
  * - Codex, signed in with the owner's ChatGPT subscription (device code) or using the OpenAI
  *   connector through the Sprites gateway ("API key"; the key itself never touches this disk).
- *   Commands it runs go through Codex's workspace-write sandbox: only the job folder is writable
- *   and there is no network.
+ *   Commands it runs go through Codex's workspace-write sandbox: only the job folder is writable,
+ *   and the network reaches only localhost and the Sprite's egress allowlist.
  * - Claude Code with the Anthropic connector (API key only: Anthropic does not let third-party
  *   apps pass claude.ai sign-ins along). Its tools are an explicit allowlist with `dontAsk`, so
  *   anything else is refused rather than waiting on a prompt.
@@ -59,8 +59,11 @@ export async function writeCodexConfig(paths: Paths, gw: Gateways): Promise<void
     'approval_policy = "never"',
     'sandbox_mode = "workspace-write"',
     '',
+    // Network on inside the sandbox, so test suites that open a local server run. What a
+    // command can reach outside is the Sprite's egress allowlist (installer step "workshop":
+    // the gateway, npm and OpenAI sign-in only); everything else does not resolve.
     '[sandbox_workspace_write]',
-    'network_access = false',
+    'network_access = true',
     '',
     '[shell_environment_policy]',
     'inherit = "core"',

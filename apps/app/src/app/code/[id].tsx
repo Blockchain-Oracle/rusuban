@@ -144,6 +144,15 @@ function Detail({ d }: { d: CodeTaskDetail }) {
       {t.status === 'ready' && d.approval?.status === 'pending' ? (
         <ApprovalCard approval={d.approval} />
       ) : null}
+      {t.status === 'ready' || t.status === 'no_changes' ? (
+        <View className="flex-row">
+          <Action
+            label="Discard this change"
+            danger
+            onPress={() => act.mutate({ id: t.id, action: 'cancel' })}
+          />
+        </View>
+      ) : null}
       {t.status === 'ready' && d.approval && d.approval.status === 'denied' ? (
         <View className="gap-3 rounded-tile bg-surface p-4">
           <Text className="text-[14px] text-muted">You said no to this pull request.</Text>

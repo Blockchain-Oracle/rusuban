@@ -188,7 +188,9 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     const head = await gh.headCommit(gw, repo, r.defaultBranch);
     const t0 = Date.now();
     const tar = await gh.downloadTarball(gw, repo, head.sha, WORKSHOP.maxRepoBytes);
-    console.log(`${r.fullName} ${r.private ? 'private' : 'public'} · ${r.defaultBranch} @ ${head.sha.slice(0, 7)} · tarball ${Math.round(tar.length / 1024)} KB in ${Date.now() - t0} ms`);
+    console.log(
+      `${r.fullName} ${r.private ? 'private' : 'public'} · ${r.defaultBranch} @ ${head.sha.slice(0, 7)} · tarball ${Math.round(tar.length / 1024)} KB in ${Date.now() - t0} ms`,
+    );
     const sha = await w.uploadRepo(config, tar);
     console.log(`uploaded to the workshop as ${sha.slice(0, 12)}…`);
     return 0;

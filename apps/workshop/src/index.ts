@@ -12,6 +12,7 @@ import {
   BusyError,
   cancelJob,
   follow,
+  forgetJob,
   gateways,
   jobInfo,
   jobMetaSchema,
@@ -148,6 +149,9 @@ app.get('/jobs/:id/result', async (c) => {
 });
 
 app.post('/jobs/:id/cancel', (c) => c.json({ cancelled: cancelJob(c.req.param('id')) }));
+app.post('/jobs/:id/forget', async (c) =>
+  c.json({ forgotten: await forgetJob(paths, c.req.param('id')) }),
+);
 
 /** Steps as NDJSON: everything after `after`, then live until the job ends. */
 app.get('/jobs/:id/events', async (c) => {

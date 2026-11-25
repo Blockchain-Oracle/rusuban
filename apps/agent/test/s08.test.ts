@@ -6,6 +6,7 @@ import { setSetting } from '../src/core/settings.ts';
 import { codeFiles, codeTasks, shareLinks } from '../src/db/schema.ts';
 import { safeRepoPath } from '../src/integrations/workshop.ts';
 import { renderApp } from '../src/modules/apps/render.ts';
+import { splitTitle } from '../src/modules/code/code.ts';
 import { setup } from './helpers.ts';
 
 test('mini-app render: the policy comes first and data cannot close the script', () => {
@@ -130,4 +131,15 @@ test('share links: only an active token for the published version opens', async 
   db.update(shareLinks).set({ status: 'active', version: 1 }).run();
   assert.equal((await app.request(`/s/${token}`)).status, 404, 'an older version is never shown');
   assert.equal((await app.request('/s/short')).status, 404);
+});
+
+test('code tasks: the last "Title:" line from the coding agent becomes the PR title', () => {
+  assert.deepEqual(splitTitle('Added /health.\n\nRan npm test.\nTitle: Add a /health route'), {
+    title: 'Add a /health route',
+    body: 'Added /health.\n\nRan npm test.',
+  });
+  assert.equal(splitTitle('Done.\n**Title:** `Add rate limits`').title, 'Add rate limits');
+  assert.equal(splitTitle('No title line here').title, null);
+  assert.equal(splitTitle(`Title: ${'x'.repeat(90)}`).title, null, 'too long: fall back');
+  assert.equal(splitTitle(null).title, null);
 });

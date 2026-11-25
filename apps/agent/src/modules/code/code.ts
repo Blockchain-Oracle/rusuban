@@ -7,7 +7,7 @@ import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind } from '../../approvals/kinds.ts';
 import { filesHash, repoPicked } from '../../approvals/kinds-code.ts';
 import { onReplaced, onSettled } from '../../approvals/settled.ts';
-import { getApproval, propose } from '../../approvals/store.ts';
+import { getApproval, propose, withdrawApproval } from '../../approvals/store.ts';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
@@ -20,6 +20,7 @@ import { downloadTarball, getRepo, headCommit } from '../../integrations/github.
 import {
   cancelJob,
   followJob,
+  forgetJob,
   type JobResult,
   jobResult,
   startJob,
@@ -152,6 +153,26 @@ function prTitle(task: string): string {
   const t = first.replace(/[.!?]+$/, '');
   const cap = t.charAt(0).toUpperCase() + t.slice(1);
   return cap.length > 72 ? `${cap.slice(0, 71)}…` : cap;
+}
+
+/**
+ * The coding agent ends with "Title: …" (workshop prompt). That line becomes the pull request's
+ * title when it is short and plain; the rest is the description.
+ */
+export function splitTitle(summary: string | null): { title: string | null; body: string } {
+  const text = (summary ?? '').trim();
+  const lines = text.split('\n');
+  const at = lines.findLastIndex((l) => /^\s*\**title\**\s*:/i.test(l));
+  if (at < 0) return { title: null, body: text };
+  const raw = (lines[at] ?? '')
+    .replace(/^\s*\**title\**\s*:\s*\**\s*/i, '')
+    .replace(/^[`"'*]+|[`"'*]+$/g, '')
+    .trim();
+  const body = lines
+    .filter((_, i) => i !== at)
+    .join('\n')
+    .trim();
+  return raw && raw.length <= 72 ? { title: raw, body } : { title: null, body };
 }
 
 function checksLine(r: JobResult): string {
@@ -297,6 +318,8 @@ export async function runTask(
       return;
     }
     await finishTask(db, config, gw, id, result);
+    // Stored here: the workshop drops its copy (a later job could read the disk).
+    await forgetJob(config, id).catch(() => {});
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     updateTask(db, id, { status: 'failed', error: message.slice(0, 500), endedAt: clock.now() });
@@ -377,9 +400,10 @@ export async function raiseCard(
   const t = getTask(db, id);
   if (t?.status !== 'ready' || !t.baseSha) return null;
   const rows = db.select().from(codeFiles).where(eq(codeFiles.taskId, id)).all();
-  const title = prTitle(t.task);
+  const split = splitTitle(t.summary);
+  const title = split.title ?? prTitle(t.task);
   const r = { tests: t.tests } as JobResult;
-  const summary = (t.summary ?? '').trim();
+  const summary = split.body;
   const body = [
     summary || t.task,
     '',
@@ -433,6 +457,11 @@ export async function cancelTask(
 ): Promise<CodeTask | undefined> {
   const t = getTask(db, id);
   if (!t) return undefined;
+  // Discarding a finished diff: its card goes too, so it can never be approved later.
+  if (t.status === 'ready' || t.status === 'no_changes') {
+    if (t.approvalId) withdrawApproval(db, t.approvalId, 'You discarded this change.');
+    return updateTask(db, id, { status: 'cancelled' });
+  }
   if (t.status === 'queued' || t.status === 'fetching') {
     return updateTask(db, id, { status: 'cancelled', endedAt: clock.now() });
   }

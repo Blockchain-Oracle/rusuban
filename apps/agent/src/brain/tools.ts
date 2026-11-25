@@ -560,7 +560,9 @@ function codeTools(s: RunScope) {
           .describe('Base branch; the default branch if omitted'),
       }),
       execute: async ({ repo, task, branch }) => {
-        if (!(await ownerWants(`start a coding task on ${repo}: ${task}`)))
+        // The question is whether the owner asked for code work on this repo at all; the task
+        // wording is the model's and the diff is reviewed before anything leaves.
+        if (!(await ownerWants(`start a code change in the repo ${repo.split('/').pop()}`)))
           return {
             started: false,
             note: 'Only the owner can start code tasks. Ask them to confirm in their own words.',
@@ -601,7 +603,7 @@ function codeTools(s: RunScope) {
         scopes: z.array(z.enum(DATASET_NAMES)).min(1).max(6),
       }),
       execute: async ({ title, want, scopes }) => {
-        if (!(await ownerWants(`build a mini-app: ${want}`)))
+        if (!(await ownerWants(`build a mini-app (a small page or dashboard) called ${title}`)))
           return {
             started: false,
             note: 'Only the owner can ask for a mini-app. Ask them to confirm in their own words.',
