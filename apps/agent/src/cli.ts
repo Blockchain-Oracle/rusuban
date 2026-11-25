@@ -6,7 +6,10 @@ import { gateway } from './core/gateway.ts';
 import { flushLedger } from './core/ledger.ts';
 import { scheduleTimer } from './core/timers.ts';
 import type { Db } from './db/client.ts';
+import { createSession, releaseSession } from './integrations/browserbase.ts';
 import { agentName, callerAgent, outboundNumber } from './integrations/elevenlabs.ts';
+import { LiveBrowser } from './modules/errands/browser.ts';
+import { domainAllowed } from './modules/errands/errands.ts';
 
 /**
  * Owner commands, run on the Sprite with `sprite exec` (only someone signed in to the owner's
@@ -84,6 +87,38 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`caller agent: ${agentName()} → ${agentId}`);
     return number ? 0 : 1;
   }
+  if (command === 'browser-check') {
+    // Read-only: opens the demo shop, reads one button from the DOM, tries a blocked site, and
+    // releases the session. No errand, no clicks.
+    const gw = await gateway(db, (m) => console.error(m));
+    if (!gw?.has('browserbase')) {
+      console.error('Browserbase is not connected to this Sprite');
+      return 1;
+    }
+    const session = await createSession(gw);
+    const live = await LiveBrowser.open('check', session.connectUrl, (url) =>
+      domainAllowed(url, ['automationexercise.com']),
+    );
+    try {
+      await live.goto('https://automationexercise.com/products');
+      const snap = await live.snapshot();
+      const ref =
+        snap.match(/"Add to cart"[^\n]*\[ref=(e\d+)\]/)?.[1] ?? snap.match(/\[ref=(e\d+)\]/)?.[1];
+      const facts = ref ? await live.describe(ref) : null;
+      console.log(
+        `snapshot: ${snap.length} chars · ref ${ref} → ${facts?.tag} "${facts?.text.slice(0, 40)}" inForm=${facts?.inForm}`,
+      );
+      await live
+        .goto('https://example.com/')
+        .catch((err) => console.log(`blocked as expected: ${String(err).slice(0, 80)}`));
+      console.log(`guard blocked: ${live.blocked.join(', ') || 'nothing'} · still on ${live.url}`);
+    } finally {
+      await live.close();
+      await releaseSession(gw, session.id, (m) => console.error(m));
+      console.log('session released');
+    }
+    return 0;
+  }
   if (command === 'brain-check') return brainCheck(db, config);
   if (command === 'flush-ledger') {
     const n = await flushLedger(db, (m) => console.error(m));
@@ -93,7 +128,7 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     return 0;
   }
   console.error(
-    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check · call-check · run-now <timer>',
+    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check · call-check · browser-check · run-now <timer>',
   );
   return 1;
 }

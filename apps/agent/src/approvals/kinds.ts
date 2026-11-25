@@ -641,7 +641,14 @@ const errandPlanKind: ActionKind<ErrandArgs> = {
   },
 };
 
-type ActArgs = { errandId: string; button: string; page: string; why: string };
+type ActArgs = {
+  errandId: string;
+  button: string;
+  page: string;
+  why: string;
+  sends: string | null;
+  target: string | null;
+};
 
 const browserActKind: ActionKind<ActArgs> = {
   kind: 'browser.act',
@@ -651,6 +658,10 @@ const browserActKind: ActionKind<ActArgs> = {
     button: z.string().trim().min(1).max(200),
     page: z.string().max(2_000),
     why: z.string().trim().min(1).max(300),
+    /** The form's fields and values as they were when the card was made (secrets masked). */
+    sends: z.string().max(2_000).nullable(),
+    /** Where the form submits to. */
+    target: z.string().max(2_000).nullable(),
   }),
   floor: () => 'Buttons that buy, pay, send, post, delete or confirm always ask.',
   target: (a) => a.page,
@@ -658,6 +669,8 @@ const browserActKind: ActionKind<ActArgs> = {
   fields: (a) => [
     { label: 'Button', value: a.button },
     { label: 'On', value: a.page },
+    ...(a.sends ? [{ label: 'Sends', value: a.sends }] : []),
+    ...(a.target && a.target !== a.page ? [{ label: 'To', value: a.target }] : []),
     { label: 'Why', value: a.why },
   ],
   volatile: [],

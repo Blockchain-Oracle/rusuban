@@ -132,3 +132,76 @@ test('errands: the plan card names the goal, sites, limits and budget, and nothi
   assert.deepEqual(e?.plan.allowed, ['browse', 'search', 'add_to_cart']);
   assert.equal(e?.plan.budgetMinor, 6_000);
 });
+
+test('errands (Codex S07): the DOM decides what needs a card, and the total is the cart total', async () => {
+  const { cartTotal, isSecret, needsCard } = await import('../src/modules/errands/errands.ts');
+  const plan = {
+    goal: 'g',
+    startUrl: 'https://shop.example.com',
+    domains: ['shop.example.com'],
+    allowed: ['browse', 'search', 'add_to_cart'],
+    budgetMinor: 6_000,
+    currency: 'GBP',
+    shopping: true,
+  };
+  const facts = (o: Record<string, unknown>) => ({
+    tag: 'button',
+    type: 'submit',
+    role: '',
+    autocomplete: '',
+    name: '',
+    id: '',
+    text: 'Continue',
+    href: null,
+    inForm: true,
+    formIsSearch: false,
+    formAction: 'https://shop.example.com/order',
+    formFields: [],
+    ...o,
+  });
+  assert.equal(
+    needsCard('Continue', facts({}), plan),
+    true,
+    'a form submit asks, whatever its label',
+  );
+  assert.equal(
+    needsCard('Search', facts({ formIsSearch: true }), plan),
+    false,
+    'site search is in the plan',
+  );
+  assert.equal(needsCard('Add to cart', facts({ text: 'Add to cart' }), plan), false);
+  assert.equal(needsCard('Next', facts({ tag: 'a', type: '', inForm: false }), plan), false);
+  assert.equal(
+    isSecret('- textbox "Name" [ref=e1]', facts({ tag: 'input', type: 'password' })),
+    true,
+  );
+  assert.equal(
+    isSecret(
+      '- textbox "Number" [ref=e1]',
+      facts({ tag: 'input', type: 'text', autocomplete: 'cc-number' }),
+    ),
+    true,
+  );
+  assert.equal(isSecret('- textbox "City" [ref=e1]', facts({ tag: 'input', type: 'text' })), false);
+
+  const cart = [
+    '- row "Blue Top £9.00" [ref=e10]',
+    '- cell "£9.00"',
+    '- text: Shipping £90.00',
+    '- columnheader "Total" [ref=e20]',
+    '- cell "£99.00" [ref=e21]',
+  ].join('\n');
+  assert.deepEqual(
+    cartTotal(cart, 'GBP'),
+    { minor: 9_900, currency: 'GBP' },
+    'never the item price',
+  );
+  assert.equal(cartTotal('- cell "£9.00"', 'GBP'), null, 'no Total on the page: not ready');
+});
+
+test('web: single-label, trailing-dot and credential URLs are refused', () => {
+  assert.equal(safeUrl('https://localhost./x'), null);
+  assert.equal(safeUrl('https://intranet/x'), null);
+  assert.equal(safeUrl('https://user:pass@example.com/'), null);
+  assert.equal(safeUrl('https://Example.COM./p')?.hostname, 'example.com');
+});

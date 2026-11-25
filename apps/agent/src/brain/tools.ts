@@ -13,7 +13,7 @@ import type { Db } from '../db/client.ts';
 import { MAX_ACTIVE_WATCHERS, parseTarget } from '../http/watchers.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerStated } from '../integrations/jev.ts';
-import { readPage, safeUrl, webSearch } from '../integrations/web.ts';
+import { publicPage, readPage, webSearch } from '../integrations/web.ts';
 import { draftCall } from '../modules/calls/calls.ts';
 import { draftErrand } from '../modules/errands/errands.ts';
 import { driveQuote } from '../modules/items/prep.ts';
@@ -175,7 +175,7 @@ function readTools(s: RunScope) {
         'Read one web page as text (markdown). Use it for prices, opening hours, policies, phone numbers.',
       inputSchema: z.object({ url: z.string().max(2_000) }),
       execute: async ({ url }) => {
-        const u = safeUrl(url);
+        const u = await publicPage(url);
         if (!u) return 'Only public http(s) pages can be read.';
         const page = await readPage(s.gw, u.toString());
         return untrusted('web', u.toString(), {
@@ -463,6 +463,8 @@ function internalTools(s: RunScope) {
             created: false,
             note: 'A price watcher needs a target price with its currency.',
           };
+        if (!(await publicPage(url)))
+          return { created: false, note: 'Only public http(s) pages can be watched.' };
         try {
           const w = createWatcher(s.db, { url, want, kind, target, cadenceMinutes });
           void s.kick?.('watcher.new');

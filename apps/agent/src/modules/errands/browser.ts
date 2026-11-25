@@ -31,7 +31,10 @@ export function subscribeFrames(errandId: string, fn: Listener): () => void {
   set.add(fn);
   const now = latest.get(errandId);
   if (now) fn(now);
-  return () => set?.delete(fn);
+  return () => {
+    set?.delete(fn);
+    if (set?.size === 0) listeners.delete(errandId);
+  };
 }
 
 function publish(errandId: string, f: Frame | null) {
@@ -61,18 +64,126 @@ export class LiveBrowser {
     this.page = page;
   }
 
-  static async open(errandId: string, connectUrl: string): Promise<LiveBrowser> {
+  /** Pages outside these hosts are never loaded (blocked before the request leaves). */
+  private allowed: (url: string) => boolean = () => true;
+  /** Main-frame navigations the guard refused, for the agent's notes. */
+  blocked: string[] = [];
+
+  static async open(
+    errandId: string,
+    connectUrl: string,
+    allowed: (url: string) => boolean,
+  ): Promise<LiveBrowser> {
     const browser = await chromium.connectOverCDP(connectUrl, { timeout: NAV_MS });
     const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: VIEWPORT }));
     const page = context.pages()[0] ?? (await context.newPage());
     const live = new LiveBrowser(errandId, browser, page);
-    // A link that opens a new tab: follow it, so the agent and the live view see the same page.
+    live.allowed = allowed;
+    // Every navigation, in every tab and frame, is checked before it is sent: links, form
+    // submissions, redirects and scripted navigation alike (Codex S07 #3). Sub-resources (images,
+    // scripts) load from anywhere, as pages need them; documents only from the plan's sites.
+    await context.route('**/*', (route) => {
+      const req = route.request();
+      if (req.isNavigationRequest() && !allowed(req.url())) {
+        live.blocked.push(req.url());
+        return route.abort('blockedbyclient');
+      }
+      return route.continue();
+    });
+    // A new tab is followed only if it is on an allowed site; otherwise it is closed at once.
     context.on('page', (p) => {
+      if (!allowed(p.url()) && p.url() !== 'about:blank') {
+        void p.close().catch(() => undefined);
+        return;
+      }
       live.page = p;
       void live.startScreencast();
     });
     await live.startScreencast();
     return live;
+  }
+
+  /**
+   * What the element behind a ref really is, read from the DOM rather than from page text: a
+   * page can print "[ref=e5]" or label a buy button "Continue", but it cannot fake the element's
+   * tag, input type, autocomplete hint, form or the values a submit would send (Codex S07 #2, #4).
+   */
+  async describe(ref: string): Promise<ElementFacts | null> {
+    const loc = this.page.getByRef(ref);
+    if ((await loc.count().catch(() => 0)) !== 1) return null;
+    // Runs in the page. The agent is compiled without DOM types, so the few fields read are
+    // described here by hand.
+    type Field = {
+      type?: string;
+      name?: string;
+      id?: string;
+      value?: unknown;
+      autocomplete?: string;
+      labels?: { textContent?: string | null }[] | null;
+      getAttribute(n: string): string | null;
+    };
+    type Form = {
+      action?: string;
+      elements: ArrayLike<Field>;
+      getAttribute(n: string): string | null;
+      querySelector(q: string): unknown;
+    };
+    type El = Field & {
+      tagName: string;
+      textContent: string | null;
+      href?: string;
+      form?: Form | null;
+      closest(q: string): Form | null;
+    };
+    return loc.evaluate((node): ElementFacts => {
+      const el = node as unknown as El;
+      const form = el.form ?? el.closest('form');
+      const fields = form
+        ? Array.from(form.elements)
+            .filter((f) => f.value !== undefined && f.type !== 'hidden')
+            .slice(0, 12)
+            .map((f) => {
+              const label = (
+                f.labels?.[0]?.textContent ??
+                f.getAttribute('aria-label') ??
+                f.name ??
+                f.id ??
+                ''
+              ).trim();
+              const secret =
+                f.type === 'password' ||
+                /^cc-|one-time-code|current-password|new-password/.test(f.autocomplete ?? '');
+              return {
+                label: label.slice(0, 60),
+                value: secret ? '••••' : String(f.value ?? '').slice(0, 80),
+                secret,
+              };
+            })
+        : [];
+      return {
+        tag: el.tagName.toLowerCase(),
+        type: String(el.type ?? '').toLowerCase(),
+        role: el.getAttribute('role') ?? '',
+        autocomplete: String(
+          el.autocomplete ?? el.getAttribute('autocomplete') ?? '',
+        ).toLowerCase(),
+        name: String(el.name ?? ''),
+        id: String(el.id ?? ''),
+        text: String(el.textContent ?? el.value ?? el.getAttribute('aria-label') ?? '')
+          .trim()
+          .slice(0, 120),
+        href: el.href ? String(el.href) : null,
+        inForm: Boolean(form),
+        formIsSearch: Boolean(
+          form &&
+            (form.getAttribute('role') === 'search' ||
+              form.querySelector('input[type="search"]') ||
+              /search/i.test(form.action ?? '')),
+        ),
+        formAction: form?.action ? String(form.action) : null,
+        formFields: fields,
+      };
+    });
   }
 
   get url(): string {
@@ -178,11 +289,29 @@ export class LiveBrowser {
     }
   }
 
+  /** Bounded: a hung CDP connection never holds up releasing the session (Codex S07 #9). */
   async close(): Promise<void> {
-    await this.cdp?.send('Page.stopScreencast').catch(() => undefined);
-    await this.browser.close().catch(() => undefined);
+    const bounded = (p: Promise<unknown>) =>
+      Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, 5_000))]);
+    if (this.cdp) await bounded(this.cdp.send('Page.stopScreencast'));
+    await bounded(this.browser.close());
     publish(this.errandId, null);
   }
+}
+
+export interface ElementFacts {
+  tag: string;
+  type: string;
+  role: string;
+  autocomplete: string;
+  name: string;
+  id: string;
+  text: string;
+  href: string | null;
+  inForm: boolean;
+  formIsSearch: boolean;
+  formAction: string | null;
+  formFields: { label: string; value: string; secret: boolean }[];
 }
 
 export type OwnerInput =

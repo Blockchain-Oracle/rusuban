@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind, ERRAND_ACTIONS } from '../../approvals/kinds.ts';
-import { onSettled } from '../../approvals/settled.ts';
+import { onReplaced, onSettled } from '../../approvals/settled.ts';
 import { getApproval, propose } from '../../approvals/store.ts';
 import { loadBrain } from '../../brain/models.ts';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
@@ -20,9 +20,9 @@ import { sendPush } from '../../core/push.ts';
 import type { Db } from '../../db/client.ts';
 import { type ErrandPlan, type ErrandStatus, errands } from '../../db/schema.ts';
 import { createSession, releaseSession, SESSION_SECONDS } from '../../integrations/browserbase.ts';
-import { safeUrl } from '../../integrations/web.ts';
+import { publicPage, safeUrl } from '../../integrations/web.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
-import { browsers, LiveBrowser } from './browser.ts';
+import { browsers, type ElementFacts, LiveBrowser } from './browser.ts';
 
 /**
  * Web errands and shopping (PLAN C8, S07, §2.8.2). An errand runs only after its plan card is
@@ -132,7 +132,7 @@ export async function draftErrand(
   input: ErrandInput,
 ) {
   const { db, config, gw } = deps;
-  const start = safeUrl(input.startUrl);
+  const start = await publicPage(input.startUrl);
   if (!start) throw new Error('The errand needs a public http(s) start page.');
   const startHost = start.hostname.toLowerCase().replace(/^www\./, '');
   const domains = [
@@ -147,6 +147,9 @@ export async function draftErrand(
     : shopping
       ? (['browse', 'search', 'add_to_cart'] as const)
       : (['browse', 'search'] as const);
+  // A budget without a currency would silently mean "no limit": refuse it (Codex S07 #7).
+  if (input.budget?.trim() && !validateBudget(input.budget.trim()))
+    throw new Error('Write the budget with its currency, like £50 or $120.');
   const id = randomUUID();
   const spec = actionKind('errand.plan');
   const args = spec.schema.parse({
@@ -219,6 +222,8 @@ export function validateBudget(raw: string | null): Money | null {
   return validateAmount(raw, raw, null);
 }
 
+type ErrandArgsShape = { goal: string; budget: string | null };
+
 // ── The run ────────────────────────────────────────────────────────────────
 
 const decisionSchema = z.object({
@@ -286,7 +291,9 @@ async function runErrand(db: Db, config: Config, id: string, log: (m: string) =>
     sessionId = session.id;
     updateErrand(db, id, { status: 'running', sessionId, startedAt });
     step(db, id, 'Opened a browser');
-    live = await LiveBrowser.open(id, session.connectUrl);
+    live = await LiveBrowser.open(id, session.connectUrl, (url) =>
+      domainAllowed(url, e.plan.domains),
+    );
     browsers.set(id, live);
     await live.goto(e.plan.startUrl);
     step(db, id, `Went to ${e.plan.startUrl}`);
@@ -333,7 +340,21 @@ async function loop(
 ) {
   const plan = e.plan;
   const notes: string[] = [];
-  for (let n = 0; n < MAX_STEPS; n++) {
+  // One deadline for everything the run does: model calls stop with the session (Codex S07 #9).
+  const deadline = AbortSignal.timeout(Math.max(1_000, timeLeft(startedAt)));
+  let budget = MAX_STEPS;
+  let extended = false;
+  for (let n = 0; ; n++) {
+    if (n >= budget) {
+      updateErrand(db, e.id, {
+        status: 'needs_you',
+        result: 'It took more steps than allowed. Take over, hand it back for 10 more, or stop it.',
+      });
+      const after = await waitForOwner(db, e.id, startedAt);
+      if (after !== 'running' || extended) return;
+      extended = true;
+      budget += 10;
+    }
     if (timeLeft(startedAt) <= 0) {
       updateErrand(db, e.id, {
         status: 'stopped',
@@ -350,6 +371,8 @@ async function loop(
     } else if (status !== 'running') return;
 
     const snapshot = await live.snapshot();
+    if (live.blocked.length)
+      notes.push(`Blocked (not an allowed site): ${live.blocked.splice(0).slice(-3).join(', ')}`);
     const delimiter = newDelimiter();
     let d: Decision;
     try {
@@ -365,25 +388,53 @@ async function loop(
           .filter(Boolean)
           .join('\n\n'),
         maxRetries: 1,
-        abortSignal: AbortSignal.timeout(60 * MS.second),
+        abortSignal: AbortSignal.any([AbortSignal.timeout(60 * MS.second), deadline]),
       });
       d = output;
     } catch (err) {
+      if (deadline.aborted) continue;
       log(`[errand] ${e.id} model: ${String(err)}`);
       notes.push("The last step couldn't be decided; try again.");
       continue;
     }
+    // The owner may have taken over or stopped it while the model was thinking: they win, and
+    // nothing decided before that is acted on (Codex S07 #5).
+    if (getErrand(db, e.id)?.status !== 'running') continue;
     if (d.note) step(db, e.id, d.note);
 
     const outcome = await act(db, config, gw, live, e, d, snapshot, startedAt);
     notes.push(`${d.action}${d.ref ? ` ${d.ref}` : ''}: ${outcome}`);
     if (outcome === 'END') return;
   }
-  updateErrand(db, e.id, {
-    status: 'needs_you',
-    result: 'It took more steps than allowed; take over or stop it.',
-  });
-  await waitForOwner(db, e.id, startedAt);
+}
+
+const may = (plan: ErrandPlan, k: string) => plan.allowed.includes(k);
+const ADD_TO_CART = /\badd to (cart|basket|bag)\b/i;
+const CHECKOUT_PAGE = /\/(checkout|payment|billing|pay)\b/i;
+
+/**
+ * Whether a click is a submission the owner must approve: a risky name, or a submit button of a
+ * form that isn't a site search (whatever its label says).
+ */
+export function needsCard(name: string, f: ElementFacts | null, plan: ErrandPlan): boolean {
+  const label = `${name} ${f?.text ?? ''}`;
+  if (ADD_TO_CART.test(label)) return false; // allowed or refused by the plan, never a card
+  if (isRisky(label)) return true;
+  const submits = f
+    ? f.type === 'submit' || (f.tag === 'button' && f.inForm && f.type !== 'button')
+    : false;
+  if (submits && !(f?.formIsSearch && may(plan, 'search'))) return true;
+  return false;
+}
+
+export function isSecret(line: string, f: ElementFacts | null): boolean {
+  if (isSecretField(line)) return true;
+  if (!f) return false;
+  return (
+    f.type === 'password' ||
+    /^cc-|one-time-code|current-password|new-password/.test(f.autocomplete) ||
+    isSecretField(`${f.name} ${f.id}`)
+  );
 }
 
 /** Carries out one decision under code's rules. Returns what happened, or END. */
@@ -399,6 +450,8 @@ async function act(
 ): Promise<string> {
   const plan = e.plan;
   const line = d.ref ? refLine(snapshot, d.ref) : null;
+  // Facts about the element come from the DOM, never from page text (Codex S07 #2).
+  const facts = d.ref ? await live.describe(d.ref).catch(() => null) : null;
   try {
     switch (d.action) {
       case 'goto': {
@@ -411,41 +464,51 @@ async function act(
         await live.scroll(700);
         return 'scrolled';
       case 'type': {
-        if (!d.ref || !line) return 'no such field';
-        if (isSecretField(line))
-          return askOwner(db, e, 'This needs a password, card or code: please take over.');
-        if (!plan.allowed.includes('fill_forms') && !plan.allowed.includes('search'))
-          return 'typing is not in the plan';
-        await live.type(d.ref, d.text ?? '', Boolean(d.submit));
-        return 'typed';
+        if (!d.ref || !line || !facts) return 'no such field';
+        if (isSecret(line, facts))
+          return askOwner(
+            db,
+            e,
+            'This needs a password, card or code: please take over.',
+            config,
+            startedAt,
+          );
+        const searchField = facts.formIsSearch || facts.type === 'search' || /search/i.test(line);
+        if (!(may(plan, 'fill_forms') || (searchField && may(plan, 'search'))))
+          return 'typing here is not in the plan';
+        // Enter submits only a site search; any other form is sent by its button, which asks.
+        const submit = Boolean(d.submit) && searchField && may(plan, 'search');
+        await live.type(d.ref, d.text ?? '', submit);
+        return submit ? 'typed and searched' : 'typed';
       }
       case 'select': {
-        if (!d.ref || !line) return 'no such field';
+        if (!d.ref || !line || !facts) return 'no such field';
+        if (!may(plan, 'fill_forms') && !may(plan, 'search'))
+          return 'choosing options is not in the plan';
         await live.select(d.ref, d.text ?? '');
         return 'selected';
       }
       case 'click': {
-        if (!d.ref || !line) return 'no such element';
+        if (!d.ref || !line || !facts) return 'no such element';
         const name = refName(line);
-        if (plan.shopping && isCheckout(name))
-          return 'checkout is for the owner: open the cart page and answer cart_ready';
         if (
-          isRisky(name) &&
-          !(plan.allowed.includes('add_to_cart') && /\b(add to (cart|basket|bag))\b/i.test(name))
-        ) {
-          const ok = await askCard(db, config, gw, e, name, live.url, d.note, startedAt);
-          if (ok !== 'approved') return `the owner did not approve pressing "${name}"`;
+          plan.shopping &&
+          (isCheckout(`${name} ${facts.text}`) || CHECKOUT_PAGE.test(facts.formAction ?? ''))
+        )
+          return 'checkout is for the owner: open the cart page and answer cart_ready';
+        if (ADD_TO_CART.test(`${name} ${facts.text}`) && !may(plan, 'add_to_cart'))
+          return 'adding to a cart is not in the plan';
+        if (needsCard(name, facts, plan)) {
+          const ok = await askCard(db, config, gw, e, live, d.ref, name, facts, d.note, startedAt);
+          if (ok !== 'approved') return ok;
         }
+        if (getErrand(db, e.id)?.status !== 'running') return 'the owner took over first';
         await live.click(d.ref);
-        if (!domainAllowed(live.url, plan.domains)) {
-          await live.goto(plan.startUrl);
-          return 'that link left the allowed sites; went back';
-        }
         return `pressed "${name}"`;
       }
       case 'cart_ready': {
-        const total = validateAmount(d.total, snapshot, plan.currency);
-        if (!total) return 'the total was not found on the page; open the cart page';
+        const total = cartTotal(snapshot, plan.currency);
+        if (!total) return 'no cart total is on this page; open the cart page';
         const over =
           plan.budgetMinor !== null &&
           (total.currency !== plan.currency || total.minor > plan.budgetMinor);
@@ -465,9 +528,8 @@ async function act(
         const after = await waitForOwner(db, e.id, startedAt);
         return after === 'running' ? 'the owner handed the browser back' : 'END';
       }
-      case 'ask_owner': {
+      case 'ask_owner':
         return askOwner(db, e, d.note || 'It needs you; take over or stop it.', config, startedAt);
-      }
       case 'done': {
         updateErrand(db, e.id, { status: 'done', result: d.note, endedAt: clock.now() });
         recordActivity(db, {
@@ -486,33 +548,69 @@ async function act(
   }
 }
 
+/**
+ * The cart total, read by code from the page: amounts on a "Total" line or just below it
+ * (tables put the figure in the next cell). The largest such figure is the grand total, so an
+ * item price is never mistaken for it (Codex S07 #7).
+ */
+export function cartTotal(snapshot: string, currency: string | null): Money | null {
+  const lines = snapshot.split('\n');
+  const found: Money[] = [];
+  lines.forEach((l, i) => {
+    if (!/\btotal\b/i.test(l)) return;
+    for (const near of lines.slice(i, i + 8)) {
+      for (const m of near.matchAll(
+        /(?:[A-Z]{3}|Rs\.|[$€£₦¥₹₵])\s?\d[\d,.]*\d|\d[\d,.]*\d\s?(?:[A-Z]{3})\b/g,
+      )) {
+        const v = validateAmount(m[0], near, currency);
+        if (v && (!currency || v.currency === currency)) found.push(v);
+      }
+    }
+  });
+  if (!found.length) return null;
+  return found.reduce((a, b) => (b.minor > a.minor ? b : a));
+}
+
 async function askOwner(
   db: Db,
   e: Errand,
   why: string,
-  config?: Config,
-  startedAt?: number,
+  config: Config,
+  startedAt: number,
 ): Promise<string> {
   updateErrand(db, e.id, { status: 'needs_you', result: why });
-  if (config) await notify(db, config, e.id, why);
-  if (startedAt === undefined) return 'asked the owner';
+  await notify(db, config, e.id, why);
   const after = await waitForOwner(db, e.id, startedAt);
   return after === 'running' ? 'the owner handed the browser back' : 'END';
 }
 
-/** A risky button becomes its own card; the run waits (inside the session) for the answer. */
+/**
+ * A submission becomes its own card, bound to what it sends: the button, the page, and the form's
+ * fields and values as they are now (secrets masked). Approved, the element is checked again
+ * right before pressing; if anything it would send changed, it is not pressed (Codex S07 #4).
+ */
 async function askCard(
   db: Db,
   config: Config,
   gw: GatewayClient,
   e: Errand,
+  live: LiveBrowser,
+  ref: string,
   button: string,
-  page: string,
+  facts: ElementFacts,
   why: string,
   startedAt: number,
-): Promise<'approved' | 'no'> {
+): Promise<'approved' | string> {
   const spec = actionKind('browser.act');
-  const args = { errandId: e.id, button, page, why: why || 'Part of the errand' };
+  const sends = facts.formFields.map((f) => `${f.label || 'field'}: ${f.value}`).join('\n');
+  const args = {
+    errandId: e.id,
+    button,
+    page: live.url,
+    why: why || 'Part of the errand',
+    sends: sends || null,
+    target: facts.formAction,
+  };
   const verdict = await gate(
     { spec, args, conversationId: e.conversationId, ownerText: null, untrustedSeen: true },
     gateDeps(db, gw, config),
@@ -528,20 +626,31 @@ async function askCard(
     ownerMessageAt: 0,
     gate: verdict,
   });
-  if (r.status !== 'pending_approval' && r.status !== 'auto_approved') return 'no';
+  if (r.status !== 'pending_approval' && r.status !== 'auto_approved')
+    return 'the owner already said no';
   updateErrand(db, e.id, { status: 'waiting_card', approvalId: r.approval.id });
   await notify(db, config, e.id, `OK to press "${button}"?`);
   for (;;) {
     const a = getApproval(db, r.approval.id);
     const s = getErrand(db, e.id)?.status;
-    if (s !== 'waiting_card' || timeLeft(startedAt) <= 0) return 'no';
+    if (s !== 'waiting_card' || timeLeft(startedAt) <= 0) return 'the card was left';
     if (a?.status === 'done' || a?.status === 'consumed') {
+      // Same page, same button, same values as the card showed?
+      const now = await live.describe(ref).catch(() => null);
+      const same =
+        now &&
+        live.url === args.page &&
+        now.text === facts.text &&
+        now.formAction === facts.formAction &&
+        JSON.stringify(now.formFields) === JSON.stringify(facts.formFields);
       updateErrand(db, e.id, { status: 'running' });
+      if (!same) return 'the page changed after the card; not pressed (ask again if still needed)';
+      step(db, e.id, `You approved pressing "${button}"`);
       return 'approved';
     }
     if (a && ['denied', 'expired', 'cancelled', 'not_run', 'superseded'].includes(a.status)) {
       updateErrand(db, e.id, { status: 'running' });
-      return 'no';
+      return `the owner did not approve pressing "${button}"`;
     }
     await sleep(POLL_MS);
   }
@@ -561,6 +670,23 @@ async function notify(db: Db, config: Config, id: string, title: string) {
 // ── Wiring ─────────────────────────────────────────────────────────────────
 
 export function wireErrands(db: Db, config: Config, log: (m: string) => void): void {
+  // An edited plan card: the errand follows the new card and its plan (Codex S07 #8).
+  onReplaced((before, after) => {
+    if (before.kind !== 'errand.plan' || !before.jobId) return;
+    const e = getErrand(db, before.jobId);
+    if (e?.approvalId !== before.id) return;
+    const a = after.action as Partial<ErrandArgsShape>;
+    const budget = validateBudget(a.budget ?? null);
+    updateErrand(db, e.id, {
+      approvalId: after.id,
+      plan: {
+        ...e.plan,
+        goal: a.goal ?? e.plan.goal,
+        budgetMinor: budget?.minor ?? null,
+        currency: budget?.currency ?? null,
+      },
+    });
+  });
   onSettled((approval, status) => {
     if (approval.kind !== 'errand.plan' || !approval.jobId) return;
     const e = getErrand(db, approval.jobId);
@@ -568,6 +694,13 @@ export function wireErrands(db: Db, config: Config, log: (m: string) => void): v
     if (status === 'done') startErrand(db, config, e.id, log);
     else updateErrand(db, e.id, { status: 'not_started', error: `The plan was ${status}.` });
   });
+  // A plan approved just before a restart never started: start it now; a refused one closes.
+  for (const e of db.select().from(errands).where(eq(errands.status, 'awaiting_ok')).all()) {
+    const card = e.approvalId ? getApproval(db, e.approvalId) : undefined;
+    if (card?.status === 'done') startErrand(db, config, e.id, log);
+    else if (card && ['denied', 'expired', 'cancelled', 'not_run'].includes(card.status))
+      updateErrand(db, e.id, { status: 'not_started', error: `The plan was ${card.status}.` });
+  }
   // A restart ends every browser session (the CDP connection lived in the old process).
   const cut = db.select().from(errands).where(inArray(errands.status, OPEN)).all();
   for (const e of cut) {

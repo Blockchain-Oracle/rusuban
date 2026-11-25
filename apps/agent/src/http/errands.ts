@@ -45,19 +45,51 @@ export function errandRoutes({ db, log }: Deps) {
    */
   app.get('/errands/:id/live', (c) => {
     const id = c.req.param('id');
-    if (!getErrand(db, id)) return c.json({ error: 'not_found' }, 404);
+    const e = getErrand(db, id);
+    if (!e) return c.json({ error: 'not_found' }, 404);
+    // A finished errand has no browser: nothing to stream (and nothing to keep the Sprite awake).
+    if (!['running', 'waiting_card', 'owner_driving', 'needs_you'].includes(e.status))
+      return c.body(null, 204);
     return streamSSE(c, async (stream) => {
       const closed = new Promise<void>((resolve) => stream.onAbort(resolve));
       const untrack = trackStream(c.get('device').id, () => stream.abort());
-      let last = 0;
-      const unsubscribe = subscribeFrames(id, (f: Frame | null) => {
+      // One write in flight at a time; a slow phone gets the newest frame, never a backlog
+      // (Codex S07 #10). The end of the browser ends the stream.
+      let writing = false;
+      let pending: Frame | null | undefined;
+      let lastAt = 0;
+      const send = async (f: Frame | null): Promise<void> => {
+        writing = true;
+        try {
+          await stream.writeSSE({ event: f ? 'frame' : 'end', data: JSON.stringify(f ?? {}) });
+          lastAt = Date.now();
+        } catch {
+          stream.abort();
+        } finally {
+          writing = false;
+        }
+        if (!f) {
+          stream.abort();
+          return;
+        }
+        if (pending !== undefined) {
+          const next = pending;
+          pending = undefined;
+          await send(next);
+        }
+      };
+      const unsubscribe = subscribeFrames(id, (f) => {
         if (stream.aborted) return;
-        // At most ~4 frames a second to a phone.
-        if (f && Date.now() - last < 250) return;
-        last = Date.now();
-        void stream
-          .writeSSE({ event: f ? 'frame' : 'end', data: JSON.stringify(f ?? {}) })
-          .catch(() => stream.abort());
+        // At most ~4 frames a second; the end always goes out.
+        if (f && Date.now() - lastAt < 250) {
+          pending = f;
+          return;
+        }
+        if (writing) {
+          pending = f;
+          return;
+        }
+        void send(f);
       });
       const ping = setInterval(
         () => void stream.write(': ping\n\n').catch(() => stream.abort()),

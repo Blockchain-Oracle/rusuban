@@ -179,7 +179,8 @@ function Detail({
 
 /** The browser, live (D26). Driving: tap on the page to click, type below, scroll, go back. */
 function LiveView({ id, driving }: { id: string; driving: boolean }) {
-  const { frame } = useLiveFrames(id, true);
+  const { frame, fresh } = useLiveFrames(id, true);
+  const canDrive = driving && fresh;
   const input = useErrandInput(id);
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [text, setText] = useState('');
@@ -194,10 +195,10 @@ function LiveView({ id, driving }: { id: string; driving: boolean }) {
   return (
     <View className="gap-2">
       <Text className="text-[12px] text-muted" numberOfLines={1}>
-        {frame.url}
+        {fresh ? frame.url : 'Reconnecting to the browser…'}
       </Text>
       <Pressable
-        disabled={!driving}
+        disabled={!canDrive}
         onLayout={(ev) => setBox(ev.nativeEvent.layout)}
         onPress={(ev) => {
           if (!box.width) return;
@@ -222,7 +223,7 @@ function LiveView({ id, driving }: { id: string; driving: boolean }) {
           accessibilityLabel="Live view of the errand's browser"
         />
       </Pressable>
-      {driving ? (
+      {canDrive ? (
         <View className="gap-2">
           <View className="flex-row items-center gap-2">
             <TextInput

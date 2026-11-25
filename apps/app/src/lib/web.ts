@@ -199,47 +199,69 @@ export interface Frame {
 export function useLiveFrames(
   id: string,
   enabled: boolean,
-): { frame: Frame | null; ended: boolean } {
+): { frame: Frame | null; ended: boolean; fresh: boolean } {
   const agent = useAgent();
   const [frame, setFrame] = useState<Frame | null>(null);
+  const [receivedAt, setReceivedAt] = useState(0);
   const [ended, setEnded] = useState(false);
+  const [now, setNow] = useState(Date.now());
   const [active, setActive] = useState(AppState.currentState === 'active');
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
-    return () => sub.remove();
+    const t = setInterval(() => setNow(Date.now()), 1_000);
+    return () => {
+      sub.remove();
+      clearInterval(t);
+    };
   }, []);
   useEffect(() => {
-    if (!enabled || !active) return;
+    if (!enabled || !active || ended) return;
     const controller = new AbortController();
     void (async () => {
-      try {
-        const res = await openStream(
-          agent,
-          `/api/errands/${encodeURIComponent(id)}/live`,
-          controller.signal,
-        );
-        if (!res.ok || !res.body) return;
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          let cut = buffer.indexOf('\n\n');
-          while (cut >= 0) {
-            const ev = parseBlock(buffer.slice(0, cut));
-            buffer = buffer.slice(cut + 2);
-            if (ev?.event === 'frame' && ev.data) setFrame(JSON.parse(ev.data) as Frame);
-            if (ev?.event === 'end') setEnded(true);
-            cut = buffer.indexOf('\n\n');
+      // Reconnects after a drop, backing off; stops when the browser ends (Codex S07 #11).
+      for (let attempt = 0; !controller.signal.aborted; attempt++) {
+        try {
+          const res = await openStream(
+            agent,
+            `/api/errands/${encodeURIComponent(id)}/live`,
+            controller.signal,
+          );
+          if (res.status === 204) {
+            setEnded(true);
+            return;
           }
+          if (!res.ok || !res.body) throw new Error(`live ${res.status}`);
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let cut = buffer.indexOf('\n\n');
+            while (cut >= 0) {
+              const ev = parseBlock(buffer.slice(0, cut));
+              buffer = buffer.slice(cut + 2);
+              if (ev?.event === 'frame' && ev.data) {
+                setFrame(JSON.parse(ev.data) as Frame);
+                setReceivedAt(Date.now());
+                attempt = 0;
+              }
+              if (ev?.event === 'end') {
+                setEnded(true);
+                return;
+              }
+              cut = buffer.indexOf('\n\n');
+            }
+          }
+        } catch {
+          if (controller.signal.aborted) return;
         }
-      } catch {
-        // Closed by leaving the screen or by the network; the errand itself is unaffected.
+        await new Promise((r) => setTimeout(r, Math.min(10_000, 1_000 * 2 ** attempt)));
       }
     })();
     return () => controller.abort();
-  }, [agent, id, enabled, active]);
-  return { frame, ended };
+  }, [agent, id, enabled, active, ended]);
+  // Driving needs a picture that is current: a stale frame disables input.
+  return { frame, ended, fresh: frame !== null && now - receivedAt < 8_000 };
 }

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { MS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
+import { acquireLease } from '@rusuban/sprites';
 import { generateText, type LanguageModel, Output } from 'ai';
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -16,7 +17,7 @@ import { onTimer, type WorkerContext } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { type WatcherKind, watcherHits, watchers } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
-import { readPage, safeUrl } from '../../integrations/web.ts';
+import { publicPage, readPage, safeUrl } from '../../integrations/web.ts';
 import { upsertItem } from '../items/store.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
 
@@ -199,7 +200,11 @@ export async function checkWatcher(
   const r = await readWithModel(deps.fast, w, page);
   const price = validateAmount(r.price, page.markdown, r.currency ?? w.currency);
   let matched: boolean | null = null;
-  if (w.kind === 'match' && gw.has('typesafe')) {
+  // Without Jev a "matches" watcher can't judge; fail (and retry later) instead of saving a
+  // baseline that would hide this page from the next look (Codex S07 #14).
+  if (w.kind === 'match' && !gw.has('typesafe'))
+    throw new Error('Jev (TypeSafe) is not connected, so "matches" can\'t be judged yet');
+  if (w.kind === 'match') {
     const a = await jevAsk(
       gw,
       {
@@ -297,24 +302,50 @@ async function recordHit(
     ).catch(() => undefined);
 }
 
+/**
+ * Checks run beside the worker, at most two at once, so a slow page never holds up approvals
+ * and sends in the same drain (Codex S07 #13). Each holds a lease while it reads.
+ */
+const CONCURRENT_CHECKS = 2;
+const queued: string[] = [];
+let active = 0;
+
+function pump(ctx: WorkerContext): void {
+  while (active < CONCURRENT_CHECKS && queued.length) {
+    const id = queued.shift() as string;
+    active++;
+    void (async () => {
+      const lease = await acquireLease('watcher', ctx.log);
+      try {
+        const w = getWatcher(ctx.db, id);
+        if (w?.status !== 'active') return;
+        const gw = await gateway(ctx.db, ctx.log);
+        if (!gw) throw new Error('The connector gateway is not reachable');
+        if (!(await publicPage(w.url))) throw new Error('The page is not on a public address');
+        const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
+        await checkWatcher(
+          { db: ctx.db, gw, fast: brain?.fast ?? null, publicUrl: ctx.config.PUBLIC_URL },
+          w,
+        );
+      } catch (err) {
+        ctx.log(`[watcher] ${id}: ${String(err)}`);
+        updateWatcher(ctx.db, id, {
+          lastCheckedAt: clock.now(),
+          lastError: String(err).slice(0, 300),
+        });
+      } finally {
+        await lease.release();
+        active--;
+        pump(ctx);
+      }
+    })();
+  }
+}
+
 onTimer('watcher.check', async (timer, ctx: WorkerContext) => {
   const w = getWatcher(ctx.db, timer.ref);
   if (w?.status !== 'active') return undefined;
-  const next = clock.now() + w.cadenceMinutes * MS.minute;
-  const gw = await gateway(ctx.db, ctx.log);
-  if (!gw) return clock.now() + 15 * MS.minute;
-  const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
-  try {
-    await checkWatcher(
-      { db: ctx.db, gw, fast: brain?.fast ?? null, publicUrl: ctx.config.PUBLIC_URL },
-      w,
-    );
-  } catch (err) {
-    ctx.log(`[watcher] ${w.id}: ${String(err)}`);
-    updateWatcher(ctx.db, w.id, {
-      lastCheckedAt: clock.now(),
-      lastError: String(err).slice(0, 300),
-    });
-  }
-  return next;
+  if (!queued.includes(w.id)) queued.push(w.id);
+  pump(ctx);
+  return clock.now() + w.cadenceMinutes * MS.minute;
 });

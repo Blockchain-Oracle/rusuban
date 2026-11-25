@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { clock } from '../core/clock.ts';
 import { scheduleTimer } from '../core/timers.ts';
+import { publicPage } from '../integrations/web.ts';
 import { currencyOf, type Money, parseNumber, toMinor } from '../modules/money/amount.ts';
 import {
   createWatcher,
@@ -55,6 +56,7 @@ export function watcherRoutes({ db, worker }: Deps) {
       return c.json({ error: 'too_many_watchers' }, 409);
     const target = parseTarget(parsed.data.target);
     if (parsed.data.kind === 'price_below' && !target) return c.json({ error: 'bad_target' }, 400);
+    if (!(await publicPage(parsed.data.url))) return c.json({ error: 'bad_url' }, 400);
     try {
       const w = createWatcher(db, { ...parsed.data, target });
       void worker.kick('watcher.new');
@@ -70,6 +72,13 @@ export function watcherRoutes({ db, worker }: Deps) {
     ['stop', 'done'],
   ] as const) {
     app.post(`/watchers/:id/${path}`, (c) => {
+      // Resuming counts against the same cap as creating (Codex S07 #12).
+      if (
+        status === 'active' &&
+        getWatcher(db, c.req.param('id'))?.status !== 'active' &&
+        listWatchers(db).filter((x) => x.status === 'active').length >= MAX_ACTIVE_WATCHERS
+      )
+        return c.json({ error: 'too_many_watchers' }, 409);
       const w = updateWatcher(db, c.req.param('id'), { status });
       if (!w) return c.json({ error: 'not_found' }, 404);
       if (status === 'active')
@@ -81,6 +90,9 @@ export function watcherRoutes({ db, worker }: Deps) {
   app.post('/watchers/:id/check', (c) => {
     const w = getWatcher(db, c.req.param('id'));
     if (!w) return c.json({ error: 'not_found' }, 404);
+    // "Check now" at most once a minute: each look costs a page read.
+    if (w.lastCheckedAt && clock.now() - w.lastCheckedAt < 60_000)
+      return c.json({ error: 'too_soon' }, 429);
     scheduleTimer(db, { kind: 'watcher.check', ref: w.id, dueAt: clock.now() });
     void worker.kick('watcher.check');
     return c.json({ ok: true }, 202);
