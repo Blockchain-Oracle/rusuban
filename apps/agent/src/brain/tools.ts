@@ -15,6 +15,7 @@ import { composioExecute } from '../integrations/composio.ts';
 import { ownerStated } from '../integrations/jev.ts';
 import { readPage, safeUrl, webSearch } from '../integrations/web.ts';
 import { draftCall } from '../modules/calls/calls.ts';
+import { draftErrand } from '../modules/errands/errands.ts';
 import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
 import { formatMoney } from '../modules/money/amount.ts';
@@ -265,6 +266,7 @@ export const PROPOSE_TOOLS: Record<string, string> = {
   'calendar.decline': 'propose_decline_event',
   'calendar.delete': 'propose_delete_event',
   'call.place': 'propose_call',
+  'errand.plan': 'propose_errand',
 };
 
 function summary(r: ProposeResult) {
@@ -304,7 +306,7 @@ function proposeTools(s: RunScope) {
   const tools: ToolSet = {};
   for (const [kind, name] of Object.entries(PROPOSE_TOOLS)) {
     const spec = ACTION_KINDS.get(kind);
-    if (!spec || kind === 'call.place') continue;
+    if (!spec || kind === 'call.place' || kind === 'errand.plan') continue;
     tools[name] = tool({
       description: `${spec.title}. Creates an approval card for the owner; nothing happens until they approve.`,
       inputSchema: spec.schema as z.ZodType<Record<string, unknown>>,
@@ -346,6 +348,50 @@ function proposeTools(s: RunScope) {
       },
     });
   }
+  tools.propose_errand = tool({
+    description:
+      'Run a web errand in a real browser the owner can watch live: find something, compare, fill a form, or (shopping) build a cart within a budget and stop at checkout so the owner pays. Creates a plan card (goal, sites, what it may do, budget); nothing starts until the owner approves. Buttons that buy, pay, send or delete ask again.',
+    inputSchema: z.object({
+      goal: z.string().min(3).max(500),
+      startUrl: z
+        .string()
+        .max(2_000)
+        .describe('A page on the main site, e.g. a search or category page'),
+      domains: z.array(z.string().max(100)).max(7).optional().describe('Other sites it may visit'),
+      allowed: z
+        .array(z.enum(['browse', 'search', 'fill_forms', 'add_to_cart']))
+        .max(4)
+        .optional(),
+      budget: z.string().max(40).optional().describe('With its currency, e.g. "£50"'),
+      shopping: z.boolean().optional(),
+    }),
+    execute: async (args, { toolCallId }) => {
+      try {
+        const r = await draftErrand(
+          { db: s.db, config: s.config, gw: s.gw },
+          {
+            ...args,
+            conversationId: s.conversationId,
+            runId: s.runId,
+            toolCallId,
+            basis: s.ownerText,
+            ownerText: s.ownerText,
+            ownerMessageAt: s.ownerMessageAt,
+            untrustedSeen: s.state.untrustedSeen,
+          },
+        );
+        if (r.status !== 'pending_approval') return { status: r.status };
+        return {
+          status: 'pending_approval',
+          approvalId: r.approval.id,
+          errandId: r.errandId,
+          note: 'A plan card is waiting for the owner. Nothing has started.',
+        };
+      } catch (err) {
+        return { status: 'invalid', note: String(err).slice(0, 200) };
+      }
+    },
+  });
   // Calls get their own tool: the owner's name and the call id are code's, not the model's.
   tools.propose_call = tool({
     description:

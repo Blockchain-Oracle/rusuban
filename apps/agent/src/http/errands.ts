@@ -1,0 +1,137 @@
+import { Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
+import { z } from 'zod';
+import { getApproval } from '../approvals/store.ts';
+import { recordActivity } from '../core/activity.ts';
+import { clock } from '../core/clock.ts';
+import { trackStream } from '../core/streams.ts';
+import { browsers, type Frame, subscribeFrames } from '../modules/errands/browser.ts';
+import { getErrand, listErrands, updateErrand } from '../modules/errands/errands.ts';
+import type { AppEnv, Deps } from './context.ts';
+
+const inputBody = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('click'),
+    x: z.number().min(0).max(10_000),
+    y: z.number().min(0).max(10_000),
+    frameWidth: z.number().min(1).max(10_000),
+    frameHeight: z.number().min(1).max(10_000),
+  }),
+  z.object({ type: z.literal('text'), text: z.string().min(1).max(500) }),
+  z.object({ type: z.literal('key'), key: z.enum(['Enter', 'Backspace', 'Tab', 'Escape']) }),
+  z.object({ type: z.literal('scroll'), dy: z.number().min(-3_000).max(3_000) }),
+  z.object({ type: z.literal('back') }),
+]);
+
+/** Web errands (PLAN S07, surfaces §5): list, detail, live view, take-over. */
+export function errandRoutes({ db, log }: Deps) {
+  const app = new Hono<AppEnv>();
+
+  app.get('/errands', (c) => c.json({ items: listErrands(db) }));
+
+  app.get('/errands/:id', (c) => {
+    const e = getErrand(db, c.req.param('id'));
+    if (!e) return c.json({ error: 'not_found' }, 404);
+    return c.json({
+      errand: e,
+      approval: e.approvalId ? (getApproval(db, e.approvalId) ?? null) : null,
+    });
+  });
+
+  /**
+   * The live view: the newest screencast frame, then every new one, as SSE. Frames live in
+   * memory only (never in the event log). A held stream keeps the Sprite awake, which the
+   * errand's lease does anyway while a browser is open.
+   */
+  app.get('/errands/:id/live', (c) => {
+    const id = c.req.param('id');
+    if (!getErrand(db, id)) return c.json({ error: 'not_found' }, 404);
+    return streamSSE(c, async (stream) => {
+      const closed = new Promise<void>((resolve) => stream.onAbort(resolve));
+      const untrack = trackStream(c.get('device').id, () => stream.abort());
+      let last = 0;
+      const unsubscribe = subscribeFrames(id, (f: Frame | null) => {
+        if (stream.aborted) return;
+        // At most ~4 frames a second to a phone.
+        if (f && Date.now() - last < 250) return;
+        last = Date.now();
+        void stream
+          .writeSSE({ event: f ? 'frame' : 'end', data: JSON.stringify(f ?? {}) })
+          .catch(() => stream.abort());
+      });
+      const ping = setInterval(
+        () => void stream.write(': ping\n\n').catch(() => stream.abort()),
+        15_000,
+      );
+      try {
+        await closed;
+      } finally {
+        clearInterval(ping);
+        unsubscribe();
+        untrack();
+      }
+    });
+  });
+
+  /** Take-over input: only while the owner is driving (or the errand waits for them). */
+  app.post('/errands/:id/input', async (c) => {
+    const e = getErrand(db, c.req.param('id'));
+    if (!e) return c.json({ error: 'not_found' }, 404);
+    if (e.status !== 'owner_driving' && e.status !== 'needs_you')
+      return c.json({ error: 'not_driving' }, 409);
+    const parsed = inputBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
+    const b = browsers.get(e.id);
+    if (!b) return c.json({ error: 'no_browser' }, 409);
+    try {
+      await b.input(parsed.data);
+      return c.json({ ok: true });
+    } catch (err) {
+      log(`[errand] input ${e.id}: ${String(err)}`);
+      return c.json({ error: 'input_failed' }, 502);
+    }
+  });
+
+  const owner = (
+    path: string,
+    from: string[],
+    to: 'owner_driving' | 'running' | 'done' | 'stopped',
+    note: string,
+  ) =>
+    app.post(`/errands/:id/${path}`, (c) => {
+      const e = getErrand(db, c.req.param('id'));
+      if (!e) return c.json({ error: 'not_found' }, 404);
+      if (!from.includes(e.status)) return c.json({ error: 'not_now', status: e.status }, 409);
+      const row = updateErrand(db, e.id, {
+        status: to,
+        ...(to === 'done' || to === 'stopped' ? { endedAt: clock.now() } : {}),
+        steps: [...e.steps, { at: clock.now(), text: note }].slice(-60),
+      });
+      if (to === 'done' || to === 'stopped')
+        recordActivity(db, {
+          kind: 'errand_ended',
+          title: `${to === 'done' ? 'Finished' : 'Stopped'}: ${e.plan.goal.slice(0, 80)}`,
+          startedBy: 'you',
+          outcome: to === 'done' ? 'done' : 'not_run',
+          jobId: e.id,
+        });
+      return c.json(row);
+    });
+
+  owner(
+    'takeover',
+    ['running', 'needs_you', 'waiting_card'],
+    'owner_driving',
+    'You took over the browser',
+  );
+  owner('handback', ['owner_driving', 'needs_you'], 'running', 'You handed the browser back');
+  owner('paid', ['owner_driving', 'needs_you'], 'done', 'You paid and finished the errand');
+  owner(
+    'stop',
+    ['awaiting_ok', 'running', 'waiting_card', 'owner_driving', 'needs_you'],
+    'stopped',
+    'You stopped the errand',
+  );
+
+  return app;
+}

@@ -13,6 +13,7 @@ import { approvalRoutes } from './approvals.ts';
 import { callRoutes } from './calls.ts';
 import { chatRoutes } from './chat.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
+import { errandRoutes } from './errands.ts';
 import { itemRoutes } from './items.ts';
 import { moneyRoutes } from './money.ts';
 import { deviceView } from './pair.ts';
@@ -194,6 +195,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', moneyRoutes(deps));
   app.route('/', callRoutes(deps));
   app.route('/', watcherRoutes(deps));
+  app.route('/', errandRoutes(deps));
 
   return app;
 }

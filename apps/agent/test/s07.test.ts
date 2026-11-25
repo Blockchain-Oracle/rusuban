@@ -74,3 +74,61 @@ test('watchers: only public pages, a 15-minute floor, and targets with a currenc
     createWatcher(env.db, { url: 'http://10.0.0.1/', want: 'x', kind: 'change' }),
   );
 });
+
+test('errands: code reads buttons and fields from the snapshot and holds the lines', async () => {
+  const { domainAllowed, isCheckout, isRisky, isSecretField, refLine, refName, validateBudget } =
+    await import('../src/modules/errands/errands.ts');
+  const snap = [
+    '- textbox "Card number" [ref=e3]',
+    '- button "Add to basket" [ref=e45]',
+    '- button "Proceed to checkout" [ref=e50]',
+    '- link "Place your order" [ref=e51]',
+  ].join('\n');
+  assert.equal(refName(refLine(snap, 'e45') ?? ''), 'Add to basket');
+  assert.equal(refLine(snap, 'e99'), null);
+  assert.equal(isSecretField(refLine(snap, 'e3') ?? ''), true);
+  assert.equal(isCheckout('Proceed to checkout'), true);
+  assert.equal(isRisky('Place your order'), true);
+  assert.equal(isRisky('Delete account'), true);
+  assert.equal(isRisky('Next page'), false);
+  assert.equal(domainAllowed('https://www.books.toscrape.com/x', ['books.toscrape.com']), true);
+  assert.equal(domainAllowed('https://shop.books.toscrape.com/x', ['books.toscrape.com']), true);
+  assert.equal(
+    domainAllowed('https://evil.com/?books.toscrape.com', ['books.toscrape.com']),
+    false,
+  );
+  assert.equal(domainAllowed('http://localhost/x', ['localhost']), false);
+  assert.deepEqual(validateBudget('£50'), { minor: 5_000, currency: 'GBP' });
+  assert.equal(validateBudget('50'), null, 'a budget needs its currency');
+});
+
+test('errands: the plan card names the goal, sites, limits and budget, and nothing starts', async () => {
+  const { draftErrand, getErrand } = await import('../src/modules/errands/errands.ts');
+  const env = setup();
+  const r = await draftErrand(
+    { db: env.db, config: env.config, gw: {} as never },
+    {
+      goal: 'Find a poetry book under £60 and put it in the basket',
+      startUrl: 'https://books.toscrape.com/',
+      budget: '£60',
+      shopping: true,
+      basis: 'find me a poetry book',
+      untrustedSeen: false,
+    },
+  );
+  assert.equal(r.status, 'pending_approval');
+  if (r.status !== 'pending_approval' || !r.errandId) return;
+  const preview = r.approval.preview as {
+    fields: { label: string; value: string }[];
+    reasons: string[];
+  };
+  const fields = Object.fromEntries(preview.fields.map((f) => [f.label, f.value]));
+  assert.equal(fields.Sites, 'books.toscrape.com');
+  assert.match(fields['Asks first'] ?? '', /stops at checkout/);
+  assert.equal(fields.Budget, '£60');
+  assert.equal(preview.reasons[0], 'A browser errand asks before it starts.');
+  const e = getErrand(env.db, r.errandId);
+  assert.equal(e?.status, 'awaiting_ok');
+  assert.deepEqual(e?.plan.allowed, ['browse', 'search', 'add_to_cart']);
+  assert.equal(e?.plan.budgetMinor, 6_000);
+});

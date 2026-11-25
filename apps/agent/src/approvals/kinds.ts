@@ -574,6 +574,102 @@ const placeCallKind: ActionKind<CallArgs> = {
   },
 };
 
+// ── Web errands (Browserbase, S07, §2.8.2) ──────────────────────────────────
+
+const host = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'a site name like shop.example.com');
+
+/** What an errand may do inside its plan; anything that buys, pays, sends or deletes asks again. */
+export const ERRAND_ACTIONS = {
+  browse: 'Open pages and read them',
+  search: 'Search and filter on the sites',
+  fill_forms: 'Fill in forms (never card numbers or passwords)',
+  add_to_cart: 'Add items to a cart',
+} as const;
+
+type ErrandArgs = {
+  goal: string;
+  startUrl: string;
+  domains: string[];
+  allowed: (keyof typeof ERRAND_ACTIONS)[];
+  budget: string | null;
+  shopping: boolean;
+  errandId: string;
+};
+
+const errandPlanKind: ActionKind<ErrandArgs> = {
+  kind: 'errand.plan',
+  title: 'Run a web errand for you',
+  schema: z.object({
+    goal: z.string().trim().min(3).max(500),
+    startUrl: z.url().max(2_000),
+    domains: z.array(host).min(1).max(8),
+    allowed: z
+      .array(z.enum(Object.keys(ERRAND_ACTIONS) as [keyof typeof ERRAND_ACTIONS]))
+      .min(1)
+      .max(4),
+    budget: z.string().trim().max(40).nullable(),
+    shopping: z.boolean(),
+    errandId: z.string().min(1).max(100),
+  }),
+  floor: () => 'A browser errand asks before it starts.',
+  target: (a) => a.domains.join(','),
+  render: (a) => ({ ...a }),
+  fields: (a) => [
+    { label: 'Goal', value: a.goal },
+    { label: 'Starts at', value: a.startUrl },
+    { label: 'Sites', value: a.domains.join(', ') },
+    { label: 'May', value: a.allowed.map((k) => ERRAND_ACTIONS[k]).join('; ') },
+    {
+      label: 'Asks first',
+      value: a.shopping
+        ? 'Paying: it stops at checkout and you pay yourself'
+        : 'Anything that buys, pays, sends, posts, deletes or confirms',
+    },
+    ...(a.budget ? [{ label: 'Budget', value: a.budget }] : []),
+  ],
+  volatile: ['errandId'],
+  freeText: true,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  irreversible: 'You can stop it at any time from the errand page.',
+  // Approving starts the run; the run itself lives in the errand runner, not here.
+  async execute(p) {
+    return { result: { errandId: p.errandId } };
+  },
+};
+
+type ActArgs = { errandId: string; button: string; page: string; why: string };
+
+const browserActKind: ActionKind<ActArgs> = {
+  kind: 'browser.act',
+  title: 'Press a button on a website for you',
+  schema: z.object({
+    errandId: z.string().min(1).max(100),
+    button: z.string().trim().min(1).max(200),
+    page: z.string().max(2_000),
+    why: z.string().trim().min(1).max(300),
+  }),
+  floor: () => 'Buttons that buy, pay, send, post, delete or confirm always ask.',
+  target: (a) => a.page,
+  render: (a) => ({ ...a }),
+  fields: (a) => [
+    { label: 'Button', value: a.button },
+    { label: 'On', value: a.page },
+    { label: 'Why', value: a.why },
+  ],
+  volatile: [],
+  freeText: true,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  irreversible: 'What the site does after this button may not be undoable.',
+  // The waiting errand presses the button once this card is approved.
+  async execute(p) {
+    return { result: { errandId: p.errandId } };
+  },
+};
+
 /** Twilio's geo-permission refusals, in words the owner can act on (PLAN S06). */
 export function callError(message: string): string {
   if (/\b(21215|32205|13227)\b|geo.?permission/i.test(message))
@@ -594,6 +690,8 @@ export const ACTION_KINDS = new Map<string, ActionKind>(
     erase(declineEvent),
     erase(deleteEvent),
     erase(placeCallKind),
+    erase(errandPlanKind),
+    erase(browserActKind),
   ].map((k) => [k.kind, k]),
 );
 

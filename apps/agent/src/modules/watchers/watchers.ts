@@ -169,7 +169,7 @@ export function createWatcher(db: Db, input: NewWatcher, startedBy: 'you' | 'nob
     .get();
   appendEvent(db, GLOBAL_STREAM, 'watcher', row);
   // First look right away: it sets the baseline (and catches a price that is already low).
-  scheduleTimer(db, { kind: 'watcher.check', ref: id, dueAt: clock.now() + 5 * MS.second });
+  scheduleTimer(db, { kind: 'watcher.check', ref: id, dueAt: clock.now() });
   recordActivity(db, {
     kind: 'watcher_created',
     title: `Watching ${row.domain}: ${row.want}`,
