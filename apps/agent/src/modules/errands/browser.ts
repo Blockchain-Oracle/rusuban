@@ -84,7 +84,11 @@ export class LiveBrowser {
     // scripts) load from anywhere, as pages need them; documents only from the plan's sites.
     await context.route('**/*', (route) => {
       const req = route.request();
-      if (req.isNavigationRequest() && !allowed(req.url())) {
+      // Only the top page is held to the plan's sites. Frames inside it (ads, a payment form the
+      // owner fills in while driving) load as the page needs; the agent itself never acts inside
+      // a frame from another site (see `frameUrl` in describe()).
+      const top = req.isNavigationRequest() && req.frame().parentFrame() === null;
+      if (top && !allowed(req.url())) {
         live.blocked.push(req.url());
         return route.abort('blockedbyclient');
       }
@@ -182,6 +186,7 @@ export class LiveBrowser {
         ),
         formAction: form?.action ? String(form.action) : null,
         formFields: fields,
+        frameUrl: String((globalThis as { location?: { href?: string } }).location?.href ?? ''),
       };
     });
   }
@@ -312,6 +317,8 @@ export interface ElementFacts {
   formIsSearch: boolean;
   formAction: string | null;
   formFields: { label: string; value: string; secret: boolean }[];
+  /** The page or frame the element lives in. */
+  frameUrl: string;
 }
 
 export type OwnerInput =

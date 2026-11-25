@@ -452,6 +452,9 @@ async function act(
   const line = d.ref ? refLine(snapshot, d.ref) : null;
   // Facts about the element come from the DOM, never from page text (Codex S07 #2).
   const facts = d.ref ? await live.describe(d.ref).catch(() => null) : null;
+  // The agent never types or clicks inside a frame from another site (an embedded form).
+  if (facts?.frameUrl && !domainAllowed(facts.frameUrl, plan.domains) && d.action !== 'scroll')
+    return 'that is inside another site’s frame; only the owner can use it (take over)';
   try {
     switch (d.action) {
       case 'goto': {
