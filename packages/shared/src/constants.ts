@@ -105,6 +105,8 @@ export const MODEL = {
   },
   maxRetries: 1,
   maxSteps: 20,
+  /** Deadline for one small background call (a why line, a prep note): a stall never holds the worker. */
+  smallCallMs: 30 * MS.second,
 } as const;
 
 /** Realtime (PLAN §2.5, §2.8.10). */

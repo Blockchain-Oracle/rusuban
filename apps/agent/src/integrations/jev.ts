@@ -29,6 +29,35 @@ export async function jevAsk(
 }
 
 /**
+ * Did the owner themselves state this fact in their own words? Guards the `remember` tool, so
+ * text from an email the model read can never become a lasting "owner fact" (Codex S04 #2).
+ */
+export async function ownerStated(
+  gw: GatewayClient,
+  ownerText: string,
+  fact: string,
+): Promise<number | null> {
+  if (!gw.has('typesafe')) return null;
+  try {
+    const answers = await jevAsk(
+      gw,
+      { owner_message: ownerText, fact },
+      {
+        stated: {
+          type: 'noul',
+          instructions:
+            'Does `owner_message` itself state `fact` (about the owner, their preferences or the people they deal with)? Only the owner_message counts.',
+        },
+      },
+    );
+    const p = answers.stated?.noul;
+    return typeof p === 'number' ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * "Because you said": does the owner's own text ask for this action? Only the owner's words go
  * in, never tool output (PLAN §2.4.2). Returns Jev's yes-probability, or null if Jev can't answer.
  */

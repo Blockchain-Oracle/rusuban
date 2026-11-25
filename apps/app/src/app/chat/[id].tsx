@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { DottedCanvas } from '@/components/canvas';
+import { ItemChip } from '@/components/item-chip';
 import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
 import { useApproval } from '@/lib/approvals';
@@ -91,10 +92,20 @@ function ChatThread() {
       : undefined;
   const history = useHistory(id);
   if (!history.data) return <DottedCanvas />;
-  return <Thread id={id} initial={toUi(history.data.items)} prompt={prompt} />;
+  return <Thread id={id} initial={toUi(history.data.items)} prompt={prompt} itemId={item} />;
 }
 
-function Thread({ id, initial, prompt }: { id: string; initial: UIMessage[]; prompt?: string }) {
+function Thread({
+  id,
+  initial,
+  prompt,
+  itemId,
+}: {
+  id: string;
+  initial: UIMessage[];
+  prompt?: string;
+  itemId?: string;
+}) {
   const agent = useAgent();
   const transport = useMemo(
     () =>
@@ -124,12 +135,15 @@ function Thread({ id, initial, prompt }: { id: string; initial: UIMessage[]; pro
     }
   }, [prompt]);
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
+  // The item this chat was opened from rides on the first message by id only.
+  const [attached, setAttached] = useState(itemId);
 
   const send = () => {
     const t = text.trim();
     if (!t || busy) return;
     setText('');
-    void chat.sendMessage({ text: t });
+    void chat.sendMessage({ text: t, ...(attached ? { metadata: { itemId: attached } } : {}) });
+    setAttached(undefined);
   };
 
   return (
@@ -171,7 +185,10 @@ function Thread({ id, initial, prompt }: { id: string; initial: UIMessage[]; pro
               <Text className="text-[14px] text-danger">That didn't go through. Try again.</Text>
             ) : null}
           </ScrollView>
-          <View className="mx-auto w-full max-w-[820px] px-5 pb-4">
+          <View className="mx-auto w-full max-w-[820px] gap-2 px-5 pb-4">
+            {attached ? (
+              <ItemChip itemId={attached} onRemove={() => setAttached(undefined)} />
+            ) : null}
             <View className="flex-row items-end gap-2 rounded-card border border-line bg-surface p-2 pl-4">
               <TextInput
                 value={text}
@@ -226,8 +243,14 @@ function Message({ message: m }: { message: UIMessage }) {
   }
   if (m.role === 'user') {
     const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    // The item a message is about: on the server it is a data part, locally the send metadata.
+    const itemPart = m.parts.find((p) => p.type === 'data-item') as
+      | { data?: { itemId?: string } }
+      | undefined;
+    const about = itemPart?.data?.itemId ?? (m.metadata as { itemId?: string } | undefined)?.itemId;
     return (
-      <View className="max-w-[85%] self-end rounded-card rounded-br-md bg-primary px-4 py-3">
+      <View className="max-w-[85%] gap-2 self-end rounded-card rounded-br-md bg-primary px-4 py-3">
+        {about ? <ItemChip itemId={about} tone="onPrimary" /> : null}
         <Text selectable className="text-[15px] leading-6 text-primary-ink">
           {text}
         </Text>

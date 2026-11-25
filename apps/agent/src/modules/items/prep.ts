@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { MS } from '@rusuban/shared';
+import { MODEL, MS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { generateText, type LanguageModel, Output } from 'ai';
 import { eq, sql } from 'drizzle-orm';
@@ -185,6 +185,7 @@ async function prepNote(
         }),
       ].join('\n'),
       maxRetries: 1,
+      abortSignal: AbortSignal.timeout(MODEL.smallCallMs),
     });
     return output.note.trim() || null;
   } catch {

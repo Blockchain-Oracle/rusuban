@@ -16,6 +16,8 @@ import type { AppEnv, Deps } from './context.ts';
  * Chat (PLAN §2.3). `POST /api/chat` accepts the `useChat` request shape but trusts only the
  * newest user message: history lives on the server, never in what the client sends.
  */
+/** A needs-you item the message is about: only its id; the server loads the content. */
+const itemRef = z.object({ itemId: z.string().regex(/^[a-z]+:[\w.:@-]{1,200}$/) });
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(20_000) });
 const chatBody = z.union([
   // useChat: { id, messages: UIMessage[], trigger }
@@ -23,7 +25,12 @@ const chatBody = z.union([
     id: z.string().min(1).max(100).optional(),
     messages: z
       .array(
-        z.object({ id: z.string().min(1).max(100), role: z.string(), parts: z.array(z.unknown()) }),
+        z.object({
+          id: z.string().min(1).max(100),
+          role: z.string(),
+          parts: z.array(z.unknown()),
+          metadata: z.unknown().optional(),
+        }),
       )
       .min(1),
   }),
@@ -41,7 +48,7 @@ export function chatRoutes({ db, worker }: Deps) {
     const parsed = chatBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     let conversationId: string;
-    let message: { id: string; text: string };
+    let message: { id: string; text: string; itemId?: string };
     if ('messages' in parsed.data) {
       const last = parsed.data.messages.at(-1);
       const text = (last?.parts ?? [])
@@ -52,7 +59,8 @@ export function chatRoutes({ db, worker }: Deps) {
       if (last?.role !== 'user' || !text)
         return c.json({ error: 'last_message_must_be_user_text' }, 400);
       conversationId = ensureConversation(db, parsed.data.id, text);
-      message = { id: last.id, text };
+      const ref = itemRef.safeParse(last.metadata);
+      message = { id: last.id, text, ...(ref.success ? { itemId: ref.data.itemId } : {}) };
     } else {
       conversationId = ensureConversation(db, parsed.data.conversationId, parsed.data.text);
       message = { id: crypto.randomUUID(), text: parsed.data.text };

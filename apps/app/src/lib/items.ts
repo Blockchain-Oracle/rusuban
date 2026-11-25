@@ -192,16 +192,15 @@ export function useMoveItem() {
   });
 }
 
-/** What "Reply / Ask" says to the agent: plain words plus the ids it needs to read the thread. */
+/**
+ * What "Reply / Ask" writes in the composer: the owner's intent only. The item itself travels
+ * by id and reaches the model as someone else's data, so a crafted subject can never pass as
+ * the owner's own words (Codex S04 #1).
+ */
 export function startPrompt(i: Item): string {
-  const who = i.sender ? `${i.sender}${i.senderAddress ? ` <${i.senderAddress}>` : ''}` : 'this';
-  if (i.source === 'gmail' && i.threadId && canReply(i))
-    return `Help me reply to the email from ${who}: "${i.title}" (Gmail thread ${i.threadId}).`;
-  if (i.source === 'gmail' && i.threadId)
-    return `Read the email from ${who}: "${i.title}" (Gmail thread ${i.threadId}) and tell me what I need to do.`;
-  if (i.source === 'calendar' && i.detail.needsAnswer)
-    return `Help me answer the calendar invite "${i.title}" (event ${i.externalId}).`;
+  if (i.source === 'calendar' && i.detail.needsAnswer) return 'Help me answer this invite.';
   if (i.source === 'calendar')
-    return `Prep me for "${i.title}" (event ${i.externalId}): what's it about, the related Drive docs, and my last emails with the people in it.`;
-  return `Help me with "${i.title}" from ${who}.`;
+    return "Prep me for this meeting: what it's about, the related Drive docs, and my last emails with the people in it.";
+  if (canReply(i)) return 'Help me reply to this.';
+  return 'Read this and tell me what I need to do.';
 }
