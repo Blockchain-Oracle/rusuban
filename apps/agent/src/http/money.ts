@@ -6,7 +6,7 @@ import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
 import { getSetting } from '../core/settings.ts';
 import { scheduleTimer } from '../core/timers.ts';
-import { currencyOf, parseNumber } from '../modules/money/amount.ts';
+import { currencyOf, parseNumber, toMinor } from '../modules/money/amount.ts';
 import {
   caseTimeline,
   draftMessage,
@@ -55,7 +55,7 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
     const value = raw ? parseNumber(raw.match(/\d[\d,.\s]*\d|\d/)?.[0] ?? '') : null;
     const currency = (raw ? currencyOf(raw, row.currency) : null) ?? row.currency;
     if (raw && (value === null || !currency)) return c.json({ error: 'bad_amount' }, 400);
-    const money = value !== null && currency ? { minor: Math.round(value * 100), currency } : null;
+    const money = value !== null && currency ? { minor: toMinor(value, currency), currency } : null;
     return c.json(resolveCase(db, row.id, money));
   });
 

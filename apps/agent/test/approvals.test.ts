@@ -213,11 +213,18 @@ test('decide is compare-and-set: a second decision is refused', () => {
   assert.equal(env.db.select().from(outbox).all().length, 1, 'exactly one send queued');
 });
 
-test('edit supersedes the old card and the new one carries the edit', () => {
+test('edit supersedes the old card and the new one carries the edit', async () => {
   const env = setup();
   const p = proposeEmail(env);
   if (p.status !== 'pending_approval') throw new Error('expected pending');
-  const e = edit(env.db, env.config, p.approval.id, { body: "I'll be 15 minutes late." });
+  // email.send has no server-side target lookup, so no gateway context is needed.
+  const e = await edit(
+    env.db,
+    env.config,
+    p.approval.id,
+    { body: "I'll be 15 minutes late." },
+    null,
+  );
   assert.equal(e.status, 'pending_approval');
   if (e.status !== 'pending_approval') return;
   assert.equal(getApproval(env.db, p.approval.id)?.status, 'superseded');

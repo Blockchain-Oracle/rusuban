@@ -14,6 +14,24 @@ export function onSettled(fn: Listener): void {
   listeners.push(fn);
 }
 
+type Replaced = (before: Approval, after: Approval) => void;
+const replacedListeners: Replaced[] = [];
+
+/** An edit replaced a card with a new one (§2.4.6): whoever tracked the old card follows the new. */
+export function onReplaced(fn: Replaced): void {
+  replacedListeners.push(fn);
+}
+
+export function replaced(before: Approval, after: Approval): void {
+  for (const fn of replacedListeners) {
+    try {
+      fn(before, after);
+    } catch (err) {
+      console.error(`[replaced] ${before.id}: ${String(err)}`);
+    }
+  }
+}
+
 export function settled(approval: Approval, status: Settled): void {
   for (const fn of listeners) {
     try {

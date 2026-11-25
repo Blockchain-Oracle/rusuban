@@ -168,3 +168,55 @@ test('cases: a trial or price rise needs a price; repeats of one matter fold int
   assert.equal(getCase(env.db, 'b')?.stage, 'dismissed');
   assert.equal(getCase(env.db, 'c')?.stage, 'dismissed');
 });
+
+test('a case follows an edited claim, and dismissing inside the undo window cancels the send', async () => {
+  const { setup } = await import('./helpers.ts');
+  const { cases, outbox } = await import('../src/db/schema.ts');
+  const { decide, edit, getApproval, propose } = await import('../src/approvals/store.ts');
+  const { getCase, setCaseStage, wireCases } = await import('../src/modules/money/cases.ts');
+  const env = setup();
+  wireCases(env.db);
+  const card = propose(env.db, env.config, {
+    runId: null,
+    toolCallId: null,
+    conversationId: null,
+    jobId: 'c1',
+    kind: 'email.send',
+    args: { to: ['help@bolt.eu'], subject: 'Refund', body: 'Please refund my $18.' },
+    basis: 'Money back',
+    ownerMessageAt: 0,
+    gate: { verdict: 'ask', reasons: [] },
+  });
+  if (card.status !== 'pending_approval') throw new Error('expected a card');
+  env.db
+    .insert(cases)
+    .values({
+      id: 'c1',
+      kind: 'refund_owed',
+      merchant: 'Bolt',
+      summary: 's',
+      threadId: 't1',
+      messageId: 'm1',
+      stage: 'drafted',
+      approvalId: card.approval.id,
+    })
+    .run();
+
+  const e = await edit(
+    env.db,
+    env.config,
+    card.approval.id,
+    { body: 'Please refund my $18 today.' },
+    null,
+  );
+  if (e.status !== 'pending_approval') throw new Error('expected the edited card');
+  assert.equal(e.approval.jobId, 'c1', 'the edited card keeps its case');
+  assert.equal(getCase(env.db, 'c1')?.approvalId, e.approval.id, 'the case follows the edit');
+
+  assert.equal(decide(env.db, e.approval.id, 'once', 'phone').ok, true);
+  assert.equal(env.db.select().from(outbox).get()?.status, 'queued');
+  setCaseStage(env.db, 'c1', 'dismissed', 'Not a case');
+  assert.equal(env.db.select().from(outbox).get()?.status, 'cancelled', 'nothing goes out');
+  assert.equal(getApproval(env.db, e.approval.id)?.status, 'cancelled');
+  assert.equal(getCase(env.db, 'c1')?.approvalId, null);
+});

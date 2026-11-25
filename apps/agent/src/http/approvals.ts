@@ -11,6 +11,7 @@ import {
 import { undo } from '../approvals/undo.ts';
 import { continueAfter } from '../brain/runs.ts';
 import { recordActivity } from '../core/activity.ts';
+import { gateway } from '../core/gateway.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const decideBody = z.object({
@@ -66,8 +67,16 @@ export function approvalRoutes({ db, config, worker, log }: Deps) {
     const parsed = editBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     try {
-      const result = edit(db, config, c.req.param('id'), parsed.data.args);
+      const gw = await gateway(db, log);
+      const result = await edit(
+        db,
+        config,
+        c.req.param('id'),
+        parsed.data.args,
+        gw ? { gw, config } : null,
+      );
       if (result.status === 'not_pending') return c.json({ error: 'not_pending' }, 409);
+      if (result.status === 'target_gone') return c.json({ error: 'target_gone' }, 409);
       return c.json(result);
     } catch (err) {
       return c.json({ error: 'invalid_fields', detail: String(err).slice(0, 300) }, 400);

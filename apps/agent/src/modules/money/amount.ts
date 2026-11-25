@@ -101,8 +101,7 @@ export function validateAmount(
   if (!squash(text).includes(squash(token))) return null;
   const currency = currencyOf(raw, hint) ?? currencyNear(text, token);
   if (!currency) return null;
-  const factor = ZERO_DECIMAL.has(currency) ? 1 : 100;
-  return { minor: Math.round(value * factor), currency };
+  return { minor: toMinor(value, currency), currency };
 }
 
 /** The currency written right next to the amount in the email ("₦7,600", "7,600 NGN"). */
@@ -110,6 +109,11 @@ function currencyNear(text: string, token: string): string | null {
   const i = text.indexOf(token);
   if (i < 0) return null;
   return currencyOf(text.slice(Math.max(0, i - 4), i + token.length + 4));
+}
+
+/** A typed value ("18", "1,000") in a currency's minor units (¥1,000 is 1000, $18 is 1800). */
+export function toMinor(value: number, currency: string): number {
+  return Math.round(value * (ZERO_DECIMAL.has(currency) ? 1 : 100));
 }
 
 export function formatMoney(m: Money): string {

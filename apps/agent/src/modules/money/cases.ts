@@ -7,8 +7,9 @@ import { z } from 'zod';
 import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind } from '../../approvals/kinds.ts';
-import { onSettled } from '../../approvals/settled.ts';
-import { propose, withdrawApproval } from '../../approvals/store.ts';
+import { onReplaced, onSettled } from '../../approvals/settled.ts';
+import { getApproval, propose, withdrawApproval } from '../../approvals/store.ts';
+import { undo } from '../../approvals/undo.ts';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
@@ -373,10 +374,25 @@ export function nextChaseDelay(chaseCount: number): number | null {
 
 /** A claim or chase card ended: the case moves with it. Wired once at boot. */
 export function wireCases(db: Db): void {
+  // An edit replaced the card: the case follows the new one.
+  onReplaced((before, after) => {
+    if (!before.jobId) return;
+    const c = getCase(db, before.jobId);
+    if (c?.approvalId !== before.id) return;
+    updateCase(db, c.id, { approvalId: after.id });
+    addCaseEvent(db, c.id, 'edited', 'You edited the message', { approvalId: after.id });
+  });
   onSettled((approval, status) => {
     if (!approval.jobId) return;
     const c = getCase(db, approval.jobId);
     if (!c || c.approvalId !== approval.id) return;
+    // Dismissed while the send was already on its way: record what happened, keep it dismissed.
+    if (c.stage === 'dismissed') {
+      if (status === 'done')
+        addCaseEvent(db, c.id, 'note', 'The message went out before the case was dismissed.');
+      updateCase(db, c.id, { approvalId: null });
+      return;
+    }
     const isChase = c.stage === 'sent';
     if (status === 'done') {
       const delay = nextChaseDelay(isChase ? c.chaseCount + 1 : 0);
@@ -443,8 +459,14 @@ export function resolveCase(db: Db, id: string, recovered: Money | null): Case |
 export function setCaseStage(db: Db, id: string, stage: 'dismissed' | 'found', title: string) {
   const before = getCase(db, id);
   if (stage === 'dismissed' && before?.approvalId) {
-    withdrawApproval(db, before.approvalId, 'The case was dismissed.');
-    updateCase(db, id, { approvalId: null });
+    const card = getApproval(db, before.approvalId);
+    let stopped = true;
+    if (card?.status === 'pending') withdrawApproval(db, card.id, 'The case was dismissed.');
+    // Approved and still inside its undo window: cancel the queued send.
+    else if (card?.status === 'approved')
+      stopped = undo(db, card.id, 'case-dismissed').result === 'cancelled';
+    if (stopped) updateCase(db, id, { approvalId: null });
+    else addCaseEvent(db, id, 'note', 'The message was already on its way and may still arrive.');
   }
   const row = updateCase(db, id, {
     stage,

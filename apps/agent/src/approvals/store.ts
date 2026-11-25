@@ -10,7 +10,8 @@ import type { Db } from '../db/client.ts';
 import { type ApprovalDecision, approvals, outbox, rules } from '../db/schema.ts';
 import { hashOf, withoutKeys } from './canonical.ts';
 import type { GateResult } from './gate.ts';
-import { type ActionKind, actionKind, type Resolved } from './kinds.ts';
+import { type ActionKind, actionKind, type ExecContext, type Resolved } from './kinds.ts';
+import { replaced } from './settled.ts';
 
 /**
  * The approval lifecycle (PLAN §2.4): propose → pending → decide → outbox → executor. Every
@@ -308,28 +309,45 @@ export function decide(
   );
 }
 
-/** Edit before approve (§2.4.6): a new approval with the edited fields supersedes the old one. */
-export function edit(
+/**
+ * Edit before approve (§2.4.6): a new approval with the edited fields supersedes the old one. The
+ * target is looked up again on the server (the edited card shows what Gmail says, never the old
+ * binding), and the new card keeps the old one's job (a money-back case follows its claim).
+ */
+export async function edit(
   db: Db,
   config: Config,
   id: string,
   args: Record<string, unknown>,
-): ProposeResult | { status: 'not_pending' } {
+  ctx: ExecContext | null,
+): Promise<ProposeResult | { status: 'not_pending' } | { status: 'target_gone' }> {
   const current = getApproval(db, id);
   if (current?.status !== 'pending' || current.kind === RULE_ADD) return { status: 'not_pending' };
-  return propose(db, config, {
+  const spec = actionKind(current.kind);
+  const nextArgs = spec.schema.parse({ ...current.action, ...args }) as Record<string, unknown>;
+  let resolved: Resolved | null = null;
+  if (spec.resolve) {
+    if (!ctx) return { status: 'target_gone' };
+    resolved = await spec.resolve(nextArgs, ctx);
+    if (!resolved) return { status: 'target_gone' };
+  }
+  const result = propose(db, config, {
     runId: null,
     toolCallId: null,
     conversationId: current.conversationId,
     groupId: current.groupId ?? undefined,
+    jobId: current.jobId ?? undefined,
     kind: current.kind,
-    args: { ...current.action, ...args },
+    args: nextArgs,
     basis: current.basis,
     // An edit is the owner's own act: it never counts as re-asking after a "no".
     ownerMessageAt: clock.now(),
     gate: { verdict: 'ask', reasons: ['Edited by you.'] },
     supersedesId: id,
+    resolved,
   });
+  if (result.status === 'pending_approval' && !result.reused) replaced(current, result.approval);
+  return result;
 }
 
 export function pendingApprovals(db: Db): Approval[] {
