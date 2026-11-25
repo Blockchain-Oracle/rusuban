@@ -1,0 +1,25 @@
+# research and agent notes (kept out of the repo)
+context/
+refs/
+.firecrawl/
+.claude/
+
+# dependencies and builds
+node_modules/
+dist/
+out/
+.next/
+.expo/
+web-build/
+*.tsbuildinfo
+
+# local data and secrets
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# OS
+.DS_Store

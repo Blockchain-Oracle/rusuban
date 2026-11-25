@@ -1,0 +1,25 @@
+packages:
+  - apps/*
+  - packages/*
+  - scripts
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@biomejs/biome@2.6.9'
+  - '@biomejs/cli-android-arm64@2.6.9'
+  - '@biomejs/cli-android-x64@2.6.9'
+  - '@biomejs/cli-darwin-arm64@2.6.9'
+  - '@biomejs/cli-darwin-x64@2.6.9'
+  - '@biomejs/cli-linux-arm64-musl@2.6.9'
+  - '@biomejs/cli-linux-arm64@2.6.9'
+  - '@biomejs/cli-linux-x64-musl@2.6.9'
+  - '@biomejs/cli-linux-x64@2.6.9'
+  - '@biomejs/cli-win32-arm64@2.6.9'
+  - '@biomejs/cli-win32-x64@2.6.9'
+  - '@types/node@24.19.4'
+  - hono@4.13.22
+  - '@ai-sdk/anthropic@4.0.108'
+  - '@ai-sdk/google@4.0.126'
+  - '@ai-sdk/openai@4.0.123'
+  - lucide-react-native@1.80.0
