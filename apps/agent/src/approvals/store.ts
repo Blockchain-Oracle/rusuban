@@ -154,10 +154,14 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
         .returning()
         .get();
       if (input.supersedesId) {
-        tx.update(approvals)
+        const old = tx
+          .update(approvals)
           .set({ status: 'superseded' })
           .where(and(eq(approvals.id, input.supersedesId), eq(approvals.status, 'pending')))
-          .run();
+          .returning()
+          .get();
+        // Devices drop the replaced card from their lists at once.
+        if (old) announce(tx as unknown as Db, old);
       }
       let sendAt = 0;
       if (auto) sendAt = enqueueSend(tx as unknown as Db, row, spec);
