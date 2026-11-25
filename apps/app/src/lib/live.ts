@@ -44,6 +44,10 @@ function apply(event: string, payload: unknown) {
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
     }
+    case 'item':
+    case 'brief':
+      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      break;
     case 'activity':
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
       void queryClient.invalidateQueries({ queryKey: ['home'] });

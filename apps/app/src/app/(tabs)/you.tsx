@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
+import { useInboxAddress } from '@/lib/items';
 import { enablePush } from '@/lib/push';
 import { queryClient } from '@/lib/query';
 import { type DeviceView, useAgent, useSession } from '@/lib/session';
@@ -28,6 +29,7 @@ export default function You() {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['devices'] }),
   });
   const live = (devices.data?.items ?? []).filter((d) => !d.revokedAt);
+  const inbox = useInboxAddress();
 
   return (
     <DottedCanvas>
@@ -39,6 +41,17 @@ export default function You() {
             <Text className="font-sans-medium text-[17px] text-ink">{device?.name ?? '…'}</Text>
             <Text className="text-[13px] text-muted">{agent.url.replace('https://', '')}</Text>
           </View>
+          {inbox.data?.inbox ? (
+            <View className="gap-1 rounded-card border border-line bg-surface p-5">
+              <Text className="text-[13px] text-muted">Rusuban's own email address</Text>
+              <Text selectable className="font-sans-medium text-[17px] text-ink">
+                {inbox.data.inbox.email}
+              </Text>
+              <Text className="text-[13px] leading-5 text-muted">
+                Forward anything to it; it shows up in Needs you within 5 minutes.
+              </Text>
+            </View>
+          ) : null}
           <View className="gap-1 rounded-card border border-line bg-surface p-2">
             <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">
               Paired devices

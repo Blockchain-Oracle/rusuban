@@ -70,13 +70,13 @@ function useHistory(id: string) {
 }
 
 function ChatThread() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, prompt } = useLocalSearchParams<{ id: string; prompt?: string }>();
   const history = useHistory(id);
   if (!history.data) return <DottedCanvas />;
-  return <Thread id={id} initial={toUi(history.data.items)} />;
+  return <Thread id={id} initial={toUi(history.data.items)} prompt={prompt} />;
 }
 
-function Thread({ id, initial }: { id: string; initial: UIMessage[] }) {
+function Thread({ id, initial, prompt }: { id: string; initial: UIMessage[]; prompt?: string }) {
   const agent = useAgent();
   const transport = useMemo(
     () =>
@@ -96,7 +96,8 @@ function Thread({ id, initial }: { id: string; initial: UIMessage[] }) {
       chat.setMessages(toUi(history.data.items));
     }
   }, [history.data, busy, chat]);
-  const [text, setText] = useState('');
+  // "Reply / Start" on a needs-you item opens here with the request written out, ready to send.
+  const [text, setText] = useState(prompt ?? '');
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
 
   const send = () => {
