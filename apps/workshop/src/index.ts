@@ -3,7 +3,7 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { WORKSHOP } from '@rusuban/shared';
-import { bodyHash, verifyRequest, WORKSHOP_AUTH } from '@rusuban/sprites';
+import { bodyHash, precheck, verifyRequest, WORKSHOP_AUTH } from '@rusuban/sprites';
 import { Hono } from 'hono';
 import { stream } from 'hono/streaming';
 import { loadConfig, pathsFor } from './config.ts';
@@ -43,27 +43,49 @@ app.get('/health', (c) =>
   c.json({ ok: true, service: 'rusuban-workshop', version: config.RUSUBAN_VERSION }),
 );
 
+/** When this process started: requests signed earlier are refused (the replay cache is new). */
+const startedAt = Date.now();
+
+/** Reads the body up to `limit` bytes; null past that, without buffering the rest. */
+async function readCapped(req: Request, limit: number): Promise<Uint8Array | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
 app.use('*', async (c, next) => {
   if (!config.WORKSHOP_SECRET)
     return c.json({ error: 'The workshop has no signing secret yet.' }, 503);
   const url = new URL(c.req.url);
+  const ts = c.req.header(WORKSHOP_AUTH.tsHeader);
+  const sig = c.req.header(WORKSHOP_AUTH.sigHeader);
+  // Refused before a single body byte is read: unsigned, malformed or old requests.
+  if (!precheck({ ts, sig }, Date.now(), startedAt).ok)
+    return c.json({ error: 'Not signed by your agent.' }, 401);
   const isUpload = c.req.method === 'PUT' && url.pathname.startsWith('/uploads/');
   const limit = isUpload ? WORKSHOP.maxRepoBytes : 2 * 1024 * 1024;
-  const declared = Number(c.req.header('content-length') ?? 0);
-  if (declared > limit) return c.json({ error: 'Too large.' }, 413);
-  const body =
-    c.req.method === 'GET' ? new Uint8Array() : new Uint8Array(await c.req.arrayBuffer());
-  if (body.length > limit) return c.json({ error: 'Too large.' }, 413);
+  if (Number(c.req.header('content-length') ?? 0) > limit)
+    return c.json({ error: 'Too large.' }, 413);
+  const body = c.req.method === 'GET' ? new Uint8Array() : await readCapped(c.req.raw, limit);
+  if (!body) return c.json({ error: 'Too large.' }, 413);
   const verdict = verifyRequest(
     config.WORKSHOP_SECRET,
-    {
-      method: c.req.method,
-      path: url.pathname + url.search,
-      ts: c.req.header(WORKSHOP_AUTH.tsHeader),
-      sig: c.req.header(WORKSHOP_AUTH.sigHeader),
-      bodySha: bodyHash(body),
-    },
+    { method: c.req.method, path: url.pathname + url.search, ts, sig, bodySha: bodyHash(body) },
     seen,
+    Date.now(),
+    startedAt,
   );
   if (!verdict.ok) return c.json({ error: 'Not signed by your agent.' }, 401);
   c.set('body', body);

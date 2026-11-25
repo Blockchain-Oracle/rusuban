@@ -48,3 +48,17 @@ test('old or unsigned requests fail', () => {
     reason: 'unsigned',
   });
 });
+
+test('only the one lowercase hex spelling of a signature counts; nothing signed before a restart', () => {
+  const now = 1_800_000_000_000;
+  const h = signRequest(secret, 'POST', '/jobs', '{"id":"x"}', now);
+  const p = parts(h);
+  const upper = { ...p, sig: p.sig?.toUpperCase() };
+  const padded = { ...p, sig: `${p.sig}zz` };
+  assert.equal(verifyRequest(secret, upper, new Map(), now).ok, false);
+  assert.equal(verifyRequest(secret, padded, new Map(), now).ok, false);
+  assert.deepEqual(verifyRequest(secret, p, new Map(), now + 10, now + 5), {
+    ok: false,
+    reason: 'stale',
+  });
+});

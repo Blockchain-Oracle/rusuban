@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { CODE, WORKSHOP } from '@rusuban/shared';
 import { acquireLease, type GatewayClient } from '@rusuban/sprites';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind } from '../../approvals/kinds.ts';
@@ -28,6 +28,7 @@ import {
   WorkshopError,
   workshopConfigured,
 } from '../../integrations/workshop.ts';
+import { reviewDiff } from './review-diff.ts';
 import { agentStep, applyEvent } from './steps.ts';
 
 /**
@@ -92,6 +93,8 @@ export interface NewTask {
   task: string;
   branch?: string | null;
   conversationId?: string | null;
+  /** A fixed id (from the run and tool call), so a replayed call finds the same task. */
+  id?: string;
 }
 
 export function createTask(
@@ -106,11 +109,15 @@ export function createTask(
       ok: false,
       error: `${input.repo} isn't one of the repos you picked. Add it in Code → Repos first.`,
     };
+  if (input.id) {
+    const same = getTask(db, input.id);
+    if (same) return { ok: true, task: same };
+  }
   const choice = engineChoice(db);
   const row = db
     .insert(codeTasks)
     .values({
-      id: `ct-${randomUUID()}`,
+      id: input.id ?? `ct-${randomUUID()}`,
       repo: input.repo,
       baseBranch: input.branch?.trim() || '',
       task: input.task.trim(),
@@ -202,21 +209,29 @@ async function fetchAndStart(
   config: Config,
   gw: GatewayClient,
   t: CodeTask,
-): Promise<'started' | 'busy'> {
+): Promise<'started' | 'busy' | 'cancelled'> {
   updateTask(db, t.id, { status: 'fetching', startedAt: t.startedAt ?? clock.now() });
   note(db, t.id, 'status', `Fetching ${t.repo}`);
-  const repo = await getRepo(gw, t.repo);
-  const baseBranch = t.baseBranch || repo.defaultBranch;
-  const head = await headCommit(gw, t.repo, baseBranch);
-  const tar = await downloadTarball(gw, t.repo, head.sha, WORKSHOP.maxRepoBytes);
-  updateTask(db, t.id, { baseBranch, baseSha: head.sha });
+  // The base is fixed once chosen: after a restart the same commit is sent again, never a newer
+  // head, so the files that come back always belong to the base the PR is built on (Codex S08 #7).
+  let baseBranch = t.baseBranch;
+  let baseSha = t.baseSha;
+  if (!baseSha) {
+    baseBranch = baseBranch || (await getRepo(gw, t.repo)).defaultBranch;
+    baseSha = (await headCommit(gw, t.repo, baseBranch)).sha;
+    updateTask(db, t.id, { baseBranch, baseSha });
+  }
+  const tar = await downloadTarball(gw, t.repo, baseSha, WORKSHOP.maxRepoBytes);
+  if (getTask(db, t.id)?.status === 'cancelled') return 'cancelled';
   note(
     db,
     t.id,
     'status',
-    `Sending ${baseBranch} at ${head.sha.slice(0, 7)} to the workshop (${Math.round(tar.length / 1024)} KB)`,
+    `Sending ${baseBranch} at ${baseSha.slice(0, 7)} to the workshop (${Math.round(tar.length / 1024)} KB)`,
   );
   const upload = await uploadRepo(config, tar);
+  // Stop pressed while the repo was on its way: nothing is started (Codex S08 #12).
+  if (getTask(db, t.id)?.status === 'cancelled') return 'cancelled';
   try {
     await startJob(config, {
       id: t.id,
@@ -236,7 +251,18 @@ async function fetchAndStart(
     // The job may exist already (a retry after the agent restarted): follow it.
     if (!(err instanceof WorkshopError && /already exists/.test(err.message))) throw err;
   }
-  updateTask(db, t.id, { status: 'running' });
+  const moved = db
+    .update(codeTasks)
+    .set({ status: 'running', updatedAt: clock.now() })
+    .where(and(eq(codeTasks.id, t.id), eq(codeTasks.status, 'fetching')))
+    .run().changes;
+  if (!moved) {
+    // Stopped in the last moment: stop the job that just started too.
+    await cancelJob(config, t.id).catch(() => {});
+    return 'cancelled';
+  }
+  const row = getTask(db, t.id);
+  if (row) appendEvent(db, GLOBAL_STREAM, 'code_task', publicTask(row));
   return 'started';
 }
 
@@ -255,6 +281,8 @@ export async function followUntilEnd(
     } catch {
       // dropped, or the workshop is waking: try again
     }
+    // A finished job has its result: no need to keep listening (Codex S08 #15).
+    if (await jobResult(config, id).catch(() => null)) return true;
     await new Promise((r) => setTimeout(r, RECONNECT_MS));
   }
   return false;
@@ -282,7 +310,9 @@ export async function runTask(
     if (t.status !== 'running') {
       const firstTry = clock.now();
       for (;;) {
-        if ((await fetchAndStart(db, config, gw, t)) === 'started') break;
+        const started = await fetchAndStart(db, config, gw, t);
+        if (started === 'cancelled') return;
+        if (started === 'started') break;
         if (clock.now() - firstTry > BUSY_GIVE_UP_MS)
           throw new Error('The workshop stayed busy for 30 minutes.');
         note(db, id, 'status', 'The workshop is busy with another job; waiting');
@@ -380,12 +410,34 @@ async function finishTask(
     await notify(db, config, id, `No changes needed in ${t.repo}`);
     return;
   }
+  // The diff shown is computed here from GitHub's base and the stored files, never taken from
+  // the workshop (Codex S08 #4).
+  let review: Awaited<ReturnType<typeof reviewDiff>>;
+  try {
+    review = await reviewDiff(
+      gw,
+      t.repo,
+      t.baseSha as string,
+      r.files.map((f) => ({
+        path: f.path,
+        status: f.status,
+        content: f.contentB64 === null ? null : Buffer.from(f.contentB64, 'base64'),
+      })),
+    );
+  } catch (err) {
+    updateTask(db, id, {
+      ...base,
+      status: 'failed',
+      error: `The changes didn't match the repo: ${err instanceof Error ? err.message : String(err)}`,
+    });
+    return;
+  }
   updateTask(db, id, {
     ...base,
     status: 'ready',
-    diff: r.diff,
-    diffTruncated: r.diffTruncated,
-    stat: r.stat,
+    diff: review.diff,
+    diffTruncated: review.truncated,
+    stat: review.stat,
   });
   await raiseCard(db, config, gw, id);
   await notify(db, config, id, `Diff ready to review: ${t.repo}`);
@@ -396,6 +448,8 @@ export async function raiseCard(
   config: Config,
   gw: GatewayClient,
   id: string,
+  /** When the owner asked for this card themselves ("Ask again"); 0 for the automatic one. */
+  ownerMessageAt = 0,
 ): Promise<string | null> {
   const t = getTask(db, id);
   if (t?.status !== 'ready' || !t.baseSha) return null;
@@ -440,7 +494,7 @@ export async function raiseCard(
     kind: 'code.pr',
     args,
     basis: `Code task: ${t.task.slice(0, 200)}`,
-    ownerMessageAt: 0,
+    ownerMessageAt,
     gate: verdict,
   });
   if (res.status === 'pending_approval' || res.status === 'auto_approved') {

@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { PICKED_REPOS, pickedRepos } from '../approvals/kinds-code.ts';
 import { getApproval } from '../approvals/store.ts';
+import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
 import { setSetting } from '../core/settings.ts';
 import { codeFiles } from '../db/schema.ts';
@@ -30,7 +31,7 @@ import {
   sharesFor,
 } from '../modules/apps/apps.ts';
 import { DATASET_NAMES, DATASETS, snapshot } from '../modules/apps/data.ts';
-import { renderApp } from '../modules/apps/render.ts';
+import { framed } from '../modules/apps/render.ts';
 import {
   cancelTask,
   createTask,
@@ -193,7 +194,8 @@ export function codeRoutes({ db, config, log }: Deps) {
   app.post('/code/tasks/:id/card', async (c) => {
     const client = await gw();
     if (!client) return c.json({ error: 'gateway_unavailable' }, 503);
-    const id = await raiseCard(db, config, client, c.req.param('id'));
+    // The owner's own tap: a "no" given before it doesn't block this card (Codex S08 #17).
+    const id = await raiseCard(db, config, client, c.req.param('id'), clock.now());
     return id ? c.json({ approvalId: id }) : c.json({ error: 'not_ready' }, 409);
   });
 
@@ -214,7 +216,7 @@ export function codeRoutes({ db, config, log }: Deps) {
     return c.json({
       app: publicApp(a),
       preview,
-      doc: html ? renderApp(html, snapshot(db, scopes)) : null,
+      doc: html ? framed(html, snapshot(db, scopes)) : null,
       approval: a.approvalId ? (getApproval(db, a.approvalId) ?? null) : null,
       shares: sharesFor(db, a.id).map((s) => ({
         id: s.id,
@@ -257,7 +259,7 @@ export function codeRoutes({ db, config, log }: Deps) {
   });
 
   app.post('/mini-apps/:id/publish', async (c) => {
-    const id = await proposePublish(db, config, await gw(), c.req.param('id'));
+    const id = await proposePublish(db, config, await gw(), c.req.param('id'), clock.now());
     return id ? c.json({ approvalId: id }) : c.json({ error: 'nothing_to_publish' }, 409);
   });
 

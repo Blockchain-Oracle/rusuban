@@ -22,6 +22,7 @@
     "@upstash/qstash": "2.13.0",
     "ai": "7.0.181",
     "better-sqlite3": "13.2.0",
+    "diff": "9.0.0",
     "drizzle-orm": "0.45.4",
     "expo-server-sdk": "8.0.0",
     "hono": "4.13.22",

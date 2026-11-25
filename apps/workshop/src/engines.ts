@@ -121,6 +121,7 @@ export function runCodex(args: {
   ];
   const [cmd, argv] = unprivileged('codex', codexArgs);
   const child = spawn(cmd, argv, {
+    detached: true,
     cwd: dir,
     env: baseEnv({ CODEX_HOME: paths.codexHome, [GATEWAY_KEY_ENV]: 'sprites-gateway' }),
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -222,12 +223,14 @@ const CLAUDE_TOOLS = [
 export function runClaude(args: {
   paths: Paths;
   dir: string;
+  /** Claude's config dir for this job, under /tmp (writable inside the sandbox). */
+  claudeHome: string;
   prompt: string;
   model: string | null;
   anthropicBase: string;
   sink: Sink;
 }): EngineRun {
-  const { paths, dir, prompt, model, anthropicBase, sink } = args;
+  const { paths, dir, claudeHome, prompt, model, anthropicBase, sink } = args;
   const claudeArgs = [
     '-p',
     '--output-format',
@@ -243,11 +246,25 @@ export function runClaude(args: {
     '40',
     ...(model ? ['--model', model] : []),
   ];
-  const [cmd, argv] = unprivileged('claude', claudeArgs);
+  // Claude Code has no sandbox of its own here, so the whole process runs inside Codex's:
+  // writes only in the job folder and /tmp (its config dir lives in /tmp for the job), the
+  // network limited to the Sprite's egress allowlist.
+  const [cmd, argv] = unprivileged('codex', [
+    'sandbox',
+    '-c',
+    'sandbox_mode="workspace-write"',
+    '-c',
+    'sandbox_workspace_write.network_access=true',
+    '--',
+    'claude',
+    ...claudeArgs,
+  ]);
   const child = spawn(cmd, argv, {
+    detached: true,
     cwd: dir,
     env: baseEnv({
-      CLAUDE_CONFIG_DIR: paths.claudeHome,
+      CODEX_HOME: paths.codexHome,
+      CLAUDE_CONFIG_DIR: claudeHome,
       ANTHROPIC_BASE_URL: anthropicBase.replace(/\/$/, ''),
       ANTHROPIC_AUTH_TOKEN: 'sprites-gateway',
       DISABLE_AUTOUPDATER: '1',

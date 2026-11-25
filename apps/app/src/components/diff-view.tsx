@@ -12,7 +12,8 @@ import { type DiffFile, parseDiff } from '@/lib/code';
  * deletions. Long files start folded so a big change stays fast on a phone.
  */
 const FOLD_LINES = 160;
-const MAX_LINES = 1_200;
+/** Lines drawn at once; the rest one tap away, so nothing is hidden before you approve. */
+const PAGE_LINES = 1_200;
 
 export function DiffView({ diff, truncated }: { diff: string; truncated?: boolean }) {
   const files = useMemo(() => parseDiff(diff), [diff]);
@@ -33,8 +34,9 @@ export function DiffView({ diff, truncated }: { diff: string; truncated?: boolea
 
 function FilePanel({ f }: { f: DiffFile }) {
   const [open, setOpen] = useState(f.lines.length <= FOLD_LINES);
+  const [shown, setShown] = useState(PAGE_LINES);
   const Icon = f.status === 'added' ? FilePlus : f.status === 'deleted' ? FileMinus : FileText;
-  const lines = f.lines.slice(0, MAX_LINES);
+  const lines = f.lines.slice(0, shown);
   return (
     <View className="overflow-hidden rounded-tile border border-line bg-surface">
       <Pressable
@@ -73,9 +75,12 @@ function FilePanel({ f }: { f: DiffFile }) {
                 <DiffRow key={l.key} kind={l.kind} text={l.text} old={l.old} nu={l.new} />
               ))}
               {f.lines.length > lines.length ? (
-                <Text className="px-3.5 py-2 text-[12px] text-muted">
-                  {f.lines.length - lines.length} more lines in the pull request
-                </Text>
+                <Pressable onPress={() => setShown((n) => n + PAGE_LINES)} className="px-3.5 py-2">
+                  <Text className="text-[12px] text-primary">
+                    Show {Math.min(PAGE_LINES, f.lines.length - lines.length)} more lines (
+                    {f.lines.length - lines.length} left)
+                  </Text>
+                </Pressable>
               ) : null}
             </View>
           </ScrollView>

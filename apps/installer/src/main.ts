@@ -1116,6 +1116,27 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
     return;
   ok('signing secret written to both Sprites (never shown, never saved on this Mac)');
 
+  // The egress limit goes on before the service exists, and setup stops if it can't be set
+  // and read back: the workshop never runs a job with an open network (Codex S08 #6).
+  const policy = await spritesApi('POST', `/v1/sprites/${target}/policy/network`, {
+    rules: WORKSHOP_EGRESS.map((domain) => ({ domain, action: 'allow' })),
+  });
+  const readBack = await spritesApi<{ rules?: { domain?: string }[] }>(
+    'GET',
+    `/v1/sprites/${target}/policy/network`,
+  );
+  const domains = new Set((readBack.body?.rules ?? []).map((r) => r.domain));
+  if (
+    policy.status >= 300 ||
+    domains.size !== WORKSHOP_EGRESS.length ||
+    !WORKSHOP_EGRESS.every((d) => domains.has(d))
+  ) {
+    fail(`the workshop's network limit didn't apply (HTTP ${policy.status}); not starting it`);
+    await sprite(['exec', '-s', target, '--', 'sprite-env', 'services', 'delete', 'workshop']);
+    return;
+  }
+  ok(`workshop egress limited to ${WORKSHOP_EGRESS.join(', ')}`);
+
   await sprite(['exec', '-s', target, '--', 'sprite-env', 'services', 'delete', 'workshop']);
   const created = await sprite([
     'exec',
@@ -1141,12 +1162,6 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
     return;
   }
   ok('workshop service registered on port 8080');
-
-  const policy = await spritesApi('POST', `/v1/sprites/${target}/policy/network`, {
-    rules: WORKSHOP_EGRESS.map((domain) => ({ domain, action: 'allow' })),
-  });
-  if (policy.status < 300) ok(`workshop egress limited to ${WORKSHOP_EGRESS.join(', ')}`);
-  else warn(`network policy: HTTP ${policy.status} ${policy.text.slice(0, 200)}`);
 
   const cp = await sprite([
     'checkpoint',

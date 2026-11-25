@@ -5,7 +5,7 @@ import { codePrKind, filesHash, PICKED_REPOS } from '../src/approvals/kinds-code
 import { setSetting } from '../src/core/settings.ts';
 import { codeFiles, codeTasks, shareLinks } from '../src/db/schema.ts';
 import { safeRepoPath } from '../src/integrations/workshop.ts';
-import { renderApp } from '../src/modules/apps/render.ts';
+import { framed, renderApp } from '../src/modules/apps/render.ts';
 import { splitTitle } from '../src/modules/code/code.ts';
 import { setup } from './helpers.ts';
 
@@ -21,6 +21,10 @@ test('mini-app render: the policy comes first and data cannot close the script',
   assert.match(doc, /connect-src 'none'/);
   // No doctype: one is added, so the page never lands in quirks mode.
   assert.ok(renderApp('<div>hi</div>', {}).startsWith('<!doctype html><meta'));
+  // Framed: the page lives only inside srcdoc, escaped; the wrapper has no script of its own.
+  const wrap = framed(page, { note: '"><script>alert(2)</script>' });
+  assert.equal(wrap.split('<script').length - 1, 0);
+  assert.ok(wrap.includes('&lt;script&gt;window.evil=1'));
 });
 
 test('workshop results: changed paths stay inside the repo', () => {
@@ -124,7 +128,15 @@ test('share links: only an active token for the published version opens', async 
     ok.headers.get('content-security-policy') ?? '',
     /^sandbox allow-scripts;.*connect-src 'none'/,
   );
-  assert.ok((await ok.text()).includes('window.__RUSUBAN_DATA__={"money":[]}'));
+  const page = await ok.text();
+  // The mini-app is framed inside a script-free wrapper whose policy allows no navigation.
+  assert.match(
+    page,
+    /^<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'/,
+  );
+  assert.ok(page.includes('<iframe sandbox="allow-scripts"'));
+  assert.ok(page.includes('window.__RUSUBAN_DATA__={&quot;money&quot;:[]}'));
+  assert.ok(!page.includes('<script>window.evil'), 'nothing the page wrote runs in the wrapper');
 
   db.update(shareLinks).set({ status: 'revoked' }).run();
   assert.equal((await app.request(`/s/${token}`)).status, 404, 'revoked');
@@ -142,4 +154,96 @@ test('code tasks: the last "Title:" line from the coding agent becomes the PR ti
   assert.equal(splitTitle('No title line here').title, null);
   assert.equal(splitTitle(`Title: ${'x'.repeat(90)}`).title, null, 'too long: fall back');
   assert.equal(splitTitle(null).title, null);
+});
+
+test('review diff: computed from the base and the stored files; contradictions refused', async () => {
+  const { GatewayError } = await import('@rusuban/sprites');
+  const { reviewDiff } = await import('../src/modules/code/review-diff.ts');
+  const base: Record<string, string> = { 'src/app.js': 'a\nb\nc\n', 'old.txt': 'bye\n' };
+  const gw = {
+    fetch: async (_p: string, path: string) => {
+      const file = decodeURIComponent(path.split('/contents/')[1]?.split('?')[0] ?? '');
+      if (!(file in base))
+        throw new GatewayError({ kind: 'not_found', provider: 'github', path, status: 404 });
+      return new Response(base[file]);
+    },
+  } as never;
+  const sha = 'a'.repeat(40);
+  const r = await reviewDiff(gw, 'me/app', sha, [
+    { path: 'src/app.js', status: 'modified', content: Buffer.from('a\nB\nc\n') },
+    { path: 'src/health.js', status: 'added', content: Buffer.from('ok\n') },
+    { path: 'old.txt', status: 'deleted', content: null },
+  ]);
+  assert.deepEqual(r.stat, { files: 3, additions: 2, deletions: 2 });
+  assert.match(
+    r.diff,
+    /diff --git a\/src\/app\.js b\/src\/app\.js\n--- a\/src\/app\.js\n\+\+\+ b\/src\/app\.js\n@@ -1,3 \+1,3 @@\n a\n-b\n\+B\n c/,
+  );
+  assert.match(r.diff, /new file mode 100644\n--- \/dev\/null\n\+\+\+ b\/src\/health\.js/);
+  assert.match(r.diff, /deleted file mode 100644\n--- a\/old\.txt\n\+\+\+ \/dev\/null/);
+  await assert.rejects(
+    reviewDiff(gw, 'me/app', sha, [
+      { path: 'src/app.js', status: 'added', content: Buffer.from('x') },
+    ]),
+    /already exists/,
+  );
+  await assert.rejects(
+    reviewDiff(gw, 'me/app', sha, [
+      { path: 'nope.js', status: 'modified', content: Buffer.from('x') },
+    ]),
+    /doesn't exist/,
+  );
+});
+
+test('mini-app versions only go up, and undo restores the newest one left', async () => {
+  const { db, config } = setup();
+  const { appPublishKind } = await import('../src/approvals/kinds-code.ts');
+  const { nextVersion } = await import('../src/modules/apps/apps.ts');
+  const { miniApps } = await import('../src/db/schema.ts');
+  const { eq } = await import('drizzle-orm');
+  db.insert(miniApps)
+    .values({
+      id: 'app-v',
+      title: 'T',
+      want: 'w',
+      scopes: ['money'],
+      status: 'review',
+      engine: 'codex',
+      auth: 'api_key',
+    })
+    .run();
+  const ctx = { db, config, gw: {} as never };
+  const publish = async (html: string) => {
+    const htmlHash = createHash('sha256').update(html).digest('hex');
+    db.update(miniApps)
+      .set({ draftHtml: html, draftHash: htmlHash })
+      .where(eq(miniApps.id, 'app-v'))
+      .run();
+    const version = nextVersion(db, 'app-v');
+    const done = await appPublishKind.execute(
+      { appId: 'app-v', scopes: ['money'], htmlHash, version },
+      ctx,
+    );
+    return { version, undo: done.undo as Record<string, unknown> };
+  };
+  const live = () => db.select().from(miniApps).where(eq(miniApps.id, 'app-v')).get();
+  await publish('A');
+  const b = await publish('B');
+  assert.equal(b.version, 2);
+  await appPublishKind.compensate?.(b.undo, ctx);
+  assert.equal(live()?.publishedHtml, 'A', 'undo B: back to A');
+  const c = await publish('C');
+  assert.equal(c.version, 2, 'v2 was taken back, so C is the next v2');
+  const d = await publish('D');
+  assert.equal(d.version, 3);
+  await appPublishKind.compensate?.(d.undo, ctx);
+  assert.equal(live()?.publishedHtml, 'C', 'undo D restores C, not the undone B');
+  // A card for a number someone else took is not run.
+  await assert.rejects(
+    appPublishKind.execute(
+      { appId: 'app-v', scopes: ['money'], htmlHash: live()?.draftHash, version: 2 },
+      ctx,
+    ),
+    /different v2/,
+  );
 });

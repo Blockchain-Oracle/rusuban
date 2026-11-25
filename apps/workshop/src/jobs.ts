@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WORKSHOP } from '@rusuban/shared';
 import { acquireLease, listGateway } from '@rusuban/sprites';
@@ -221,10 +222,17 @@ export async function startJob(ctx: JobContext, meta: JobMeta): Promise<void> {
     cancelled: false,
     startedAt: Date.now(),
   };
-  await mkdir(jobDir(ctx.paths, meta.id), { recursive: true });
-  await writeFile(join(jobDir(ctx.paths, meta.id), 'meta.json'), JSON.stringify(meta));
-  live.set(meta.id, job);
+  // The slot is taken before the first await, so two starts can never both pass the check.
   active = job;
+  live.set(meta.id, job);
+  try {
+    await mkdir(jobDir(ctx.paths, meta.id), { recursive: true });
+    await writeFile(join(jobDir(ctx.paths, meta.id), 'meta.json'), JSON.stringify(meta));
+  } catch (err) {
+    active = null;
+    live.delete(meta.id);
+    throw err;
+  }
   void runJob(ctx, job);
 }
 
@@ -235,6 +243,7 @@ async function runJob(ctx: JobContext, job: Job): Promise<void> {
   const dir = join(paths.work, meta.id);
   const repo = join(dir, 'repo');
   const aside = join(dir, 'aside');
+  const claudeHome = join(tmpdir(), `rusuban-claude-${meta.id}`);
   const secrets = await credentialValues(paths, config.WORKSHOP_SECRET);
   const notes: string[] = [];
   let tests: JobResult['tests'] = null;
@@ -361,11 +370,12 @@ async function runJob(ctx: JobContext, job: Job): Promise<void> {
     } else {
       if (!gw.anthropic)
         return void (await failed("The Anthropic connector isn't on for the workshop Sprite."));
-      await mkdir(paths.claudeHome, { recursive: true, mode: 0o700 });
+      await mkdir(claudeHome, { recursive: true, mode: 0o700 });
       setStatus('working', 'Claude Code is working (Anthropic API key)');
       job.run = runClaude({
         paths,
         dir: repo,
+        claudeHome,
         prompt,
         model: meta.model,
         anthropicBase: gw.anthropic,
@@ -433,6 +443,7 @@ async function runJob(ctx: JobContext, job: Job): Promise<void> {
     job.run = null;
     await lease.release();
     await rm(dir, { recursive: true, force: true });
+    await rm(claudeHome, { recursive: true, force: true });
     setTimeout(() => live.delete(meta.id), 10 * 60_000).unref();
     void prune(paths);
   }
@@ -475,7 +486,10 @@ export async function follow(
   const job = live.get(id);
   if (job) {
     for (const e of job.events) if (e.seq > after) onEvent(e);
-    if (['done', 'failed', 'cancelled'].includes(job.status) && job.events.at(-1)?.type === 'end') {
+    const last = job.events.at(-1);
+    if (last?.type === 'end') {
+      // A client already past the end still gets it, so it never waits on a finished job.
+      if (last.seq <= after) onEvent(last);
       onEnd();
       return () => {};
     }
@@ -492,15 +506,22 @@ export async function follow(
   }
   const text = await readFile(join(jobDir(paths, id), 'events.ndjson'), 'utf8').catch(() => null);
   if (text === null) return false;
+  let end: JobEvent | null = null;
+  let sentEnd = false;
   for (const line of text.split('\n')) {
     if (!line.trim()) continue;
     try {
       const e = JSON.parse(line) as JobEvent;
-      if (e.seq > after) onEvent(e);
+      if (e.type === 'end') end = e;
+      if (e.seq > after) {
+        onEvent(e);
+        if (e.type === 'end') sentEnd = true;
+      }
     } catch {
       // torn last line after a crash
     }
   }
+  if (end && !sentEnd) onEvent(end);
   onEnd();
   return () => {};
 }

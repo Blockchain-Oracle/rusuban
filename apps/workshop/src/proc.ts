@@ -46,6 +46,7 @@ export function run(
   const cap = 512 * 1024;
   return new Promise((resolve) => {
     const child = spawn(cmd, args, {
+      detached: true,
       cwd: opts.cwd,
       env: opts.env ?? baseEnv(),
       stdio: [opts.input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
@@ -77,14 +78,33 @@ export function run(
   });
 }
 
-/** Ctrl+C first (a clean end for coding agents), then a hard stop if it is still running. */
+/**
+ * Ctrl+C first (a clean end for coding agents), then a hard stop. Children are started in their
+ * own process group (`detached`), and the signal goes to the whole group, so a test server or
+ * a shell the agent started can't outlive the job or hold its pipes open.
+ */
 export function stop(child: ChildProcess, graceMs = 10_000): void {
   if (child.exitCode !== null || child.signalCode !== null) return;
-  child.kill('SIGINT');
-  const t = setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-  }, graceMs);
+  const group = (sig: NodeJS.Signals) => {
+    try {
+      if (child.pid) process.kill(-child.pid, sig);
+      else child.kill(sig);
+    } catch {
+      child.kill(sig);
+    }
+  };
+  group('SIGINT');
+  const t = setTimeout(() => group('SIGKILL'), graceMs);
   t.unref();
+  child.once('close', () => {
+    clearTimeout(t);
+    // Whatever is left in the group once the agent itself has exited.
+    try {
+      if (child.pid) process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      // the group is already gone
+    }
+  });
 }
 
 const ESC = String.fromCharCode(27);

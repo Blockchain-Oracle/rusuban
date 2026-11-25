@@ -395,6 +395,9 @@ export interface DiffFile {
 export function parseDiff(diff: string): DiffFile[] {
   const files: DiffFile[] = [];
   let cur: DiffFile | null = null;
+  // Header lines (index, ---, +++) only come before a file's first hunk; inside a hunk a line
+  // such as "+++ x" is an added "++ x" (Codex S08 #16).
+  let inHunk = false;
   let oldNo = 0;
   let newNo = 0;
   for (const raw of diff.split('\n')) {
@@ -408,21 +411,26 @@ export function parseDiff(diff: string): DiffFile[] {
         lines: [],
       };
       files.push(cur);
+      inHunk = false;
       continue;
     }
     if (!cur) continue;
-    if (raw.startsWith('new file mode')) cur.status = 'added';
-    else if (raw.startsWith('deleted file mode')) cur.status = 'deleted';
-    else if (raw.startsWith('Binary files')) cur.status = 'binary';
-    else if (raw.startsWith('index ') || raw.startsWith('--- ') || raw.startsWith('+++ ')) continue;
-    else if (raw.startsWith('@@')) {
+    if (!inHunk) {
+      if (raw.startsWith('new file mode')) cur.status = 'added';
+      else if (raw.startsWith('deleted file mode')) cur.status = 'deleted';
+      else if (raw.startsWith('Binary files')) cur.status = 'binary';
+      if (!raw.startsWith('@@')) continue;
+    }
+    if (raw.startsWith('@@')) {
       const m = raw.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)/);
-      oldNo = Number(m?.[1] ?? 0);
-      newNo = Number(m?.[2] ?? 0);
+      if (!m) continue;
+      inHunk = true;
+      oldNo = Number(m[1]);
+      newNo = Number(m[2]);
       cur.lines.push({
         key: cur.lines.length,
         kind: 'hunk',
-        text: (m?.[3] ?? '').trim(),
+        text: (m[3] ?? '').trim(),
         old: null,
         new: null,
       });

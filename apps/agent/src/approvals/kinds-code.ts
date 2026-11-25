@@ -211,6 +211,13 @@ export const appPublishKind: ActionKind<PublishArgs> = {
       .get();
     if (!app?.draftHtml) throw new NotRunError('the page is gone');
     const scopes = p.scopes as string[];
+    const taken = db
+      .select({ id: appVersions.id })
+      .from(appVersions)
+      .where(and(eq(appVersions.appId, app.id), eq(appVersions.version, Number(p.version))))
+      .get();
+    // Another publish took this number first: nothing is changed (Codex S08 #14).
+    if (taken) throw new NotRunError(`a different v${p.version} was published; ask again`);
     db.transaction((tx) => {
       tx.insert(appVersions)
         .values({
@@ -222,7 +229,6 @@ export const appPublishKind: ActionKind<PublishArgs> = {
           approvalId: null,
           publishedAt: now,
         })
-        .onConflictDoNothing()
         .run();
       tx.update(miniApps)
         .set({
@@ -250,14 +256,17 @@ export const appPublishKind: ActionKind<PublishArgs> = {
       .where(eq(miniApps.id, String(undo.appId)))
       .get();
     if (!app || app.publishedVersion !== Number(undo.version)) return { unpublished: false };
-    // Back to the version before this one, or off the list when there was none.
+    // The undone version leaves the history; the newest one left goes live again, or the app
+    // goes off the list when none is left (Codex S08 #14).
+    db.delete(appVersions)
+      .where(and(eq(appVersions.appId, app.id), eq(appVersions.version, Number(undo.version))))
+      .run();
     const prev = db
       .select()
       .from(appVersions)
       .where(eq(appVersions.appId, app.id))
       .all()
-      .filter((v) => v.version < Number(undo.version))
-      .sort((a, b) => b.version - a.version)[0];
+      .sort((a, b) => b.id - a.id)[0];
     db.update(miniApps)
       .set(
         prev

@@ -49,23 +49,47 @@ export interface SignedParts {
 
 export type VerifyResult = { ok: true } | { ok: false; reason: string };
 
+/**
+ * Header checks that need no body: a request failing these is refused before it is read.
+ * `notBefore` is the verifier's start time, so a request signed before a restart (whose replay
+ * cache is gone) is refused too; a real client re-signs when it retries.
+ */
+export function precheck(
+  parts: Pick<SignedParts, 'ts' | 'sig'>,
+  now = Date.now(),
+  notBefore = 0,
+): VerifyResult {
+  if (!parts.ts || !parts.sig) return { ok: false, reason: 'unsigned' };
+  if (!SIG.test(parts.sig) || !/^\d{13}$/.test(parts.ts)) return { ok: false, reason: 'malformed' };
+  const at = Number(parts.ts);
+  if (Math.abs(now - at) > WORKSHOP_AUTH.maxSkewMs || at < notBefore)
+    return { ok: false, reason: 'stale' };
+  return { ok: true };
+}
+
+/** Exactly one spelling of a signature, so a replay can't slip past the cache as another. */
+const SIG = /^[a-f0-9]{64}$/;
+
 /** Checks one request; `seen` remembers signatures for the skew window so none is replayed. */
 export function verifyRequest(
   secret: string,
   parts: SignedParts,
   seen: Map<string, number>,
   now = Date.now(),
+  notBefore = 0,
 ): VerifyResult {
-  if (!parts.ts || !parts.sig) return { ok: false, reason: 'unsigned' };
+  const pre = precheck(parts, now, notBefore);
+  if (!pre.ok) return pre;
   const at = Number(parts.ts);
-  if (!Number.isFinite(at) || Math.abs(now - at) > WORKSHOP_AUTH.maxSkewMs)
-    return { ok: false, reason: 'stale' };
-  const want = Buffer.from(mac(secret, parts.method, parts.path, parts.ts, parts.bodySha), 'hex');
-  const got = Buffer.from(parts.sig, 'hex');
+  const want = Buffer.from(
+    mac(secret, parts.method, parts.path, parts.ts as string, parts.bodySha),
+    'hex',
+  );
+  const got = Buffer.from(parts.sig as string, 'hex');
   if (got.length !== want.length || !timingSafeEqual(got, want))
     return { ok: false, reason: 'bad signature' };
   for (const [s, until] of seen) if (until < now) seen.delete(s);
-  if (seen.has(parts.sig)) return { ok: false, reason: 'replayed' };
-  seen.set(parts.sig, at + WORKSHOP_AUTH.maxSkewMs);
+  if (seen.has(parts.sig as string)) return { ok: false, reason: 'replayed' };
+  seen.set(parts.sig as string, at + WORKSHOP_AUTH.maxSkewMs);
   return { ok: true };
 }

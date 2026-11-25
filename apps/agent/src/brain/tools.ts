@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { JEV } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { type ToolSet, tool } from 'ai';
@@ -527,6 +528,11 @@ function internalTools(s: RunScope) {
  * and every result reaches the world only through a card; still, once untrusted text is in the
  * run, the owner's own message must ask for it (Jev), so an email can't spend their plan.
  */
+/** One id per (run, tool call): a replayed call lands on what the first one made (§2.8.6). */
+function stableId(runId: string, toolCallId: string): string {
+  return createHash('sha256').update(`${runId}:${toolCallId}`).digest('hex').slice(0, 32);
+}
+
 function codeTools(s: RunScope) {
   const ownerWants = async (action: string): Promise<boolean> => {
     if (!s.state.untrustedSeen) return true;
@@ -559,7 +565,7 @@ function codeTools(s: RunScope) {
           .optional()
           .describe('Base branch; the default branch if omitted'),
       }),
-      execute: async ({ repo, task, branch }) => {
+      execute: async ({ repo, task, branch }, { toolCallId }) => {
         // The question is whether the owner asked for code work on this repo at all; the task
         // wording is the model's and the diff is reviewed before anything leaves.
         if (!(await ownerWants(`start a code change in the repo ${repo.split('/').pop()}`)))
@@ -583,6 +589,7 @@ function codeTools(s: RunScope) {
           task,
           branch,
           conversationId: s.conversationId,
+          id: `ct-${stableId(s.runId, toolCallId)}`,
         });
         if (!r.ok) return { started: false, note: r.error };
         void gateway(s.db, s.log).then((gw) => runTask(s.db, s.config, gw, r.task.id, s.log));
@@ -602,7 +609,7 @@ function codeTools(s: RunScope) {
         want: z.string().min(5).max(2_000).describe('What the page should show, in detail'),
         scopes: z.array(z.enum(DATASET_NAMES)).min(1).max(6),
       }),
-      execute: async ({ title, want, scopes }) => {
+      execute: async ({ title, want, scopes }, { toolCallId }) => {
         if (!(await ownerWants(`build a mini-app (a small page or dashboard) called ${title}`)))
           return {
             started: false,
@@ -613,6 +620,7 @@ function codeTools(s: RunScope) {
           want,
           scopes,
           conversationId: s.conversationId,
+          newId: `app-${stableId(s.runId, toolCallId)}`,
         });
         if (!r.ok) return { started: false, note: r.error };
         void gateway(s.db, s.log).then((gw) => buildApp(s.db, s.config, gw, r.app.id, s.log));

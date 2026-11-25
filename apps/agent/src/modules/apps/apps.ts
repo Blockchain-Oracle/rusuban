@@ -13,7 +13,7 @@ import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { sendPush } from '../../core/push.ts';
 import type { Db } from '../../db/client.ts';
-import { miniApps, shareLinks } from '../../db/schema.ts';
+import { appVersions, miniApps, shareLinks } from '../../db/schema.ts';
 import {
   forgetJob,
   jobResult,
@@ -73,6 +73,8 @@ export interface NewApp {
   conversationId?: string | null;
   /** A revision of an existing app: rebuild from its current page. */
   appId?: string | null;
+  /** A fixed id for a new app (from the run and tool call), so a replayed call finds it. */
+  newId?: string;
 }
 
 export function createApp(
@@ -103,7 +105,11 @@ export function createApp(
     });
     return row ? { ok: true, app: row } : { ok: false, error: 'No such mini-app.' };
   }
-  const appId = `app-${randomUUID()}`;
+  if (input.newId) {
+    const same = getApp(db, input.newId);
+    if (same) return { ok: true, app: same };
+  }
+  const appId = input.newId ?? `app-${randomUUID()}`;
   const row = db
     .insert(miniApps)
     .values({
@@ -196,7 +202,6 @@ export async function buildApp(
       clock.now() + WORKSHOP.jobTimeoutMs + 10 * 60_000,
     );
     const r = await jobResult(config, jobId);
-    await forgetJob(config, jobId).catch(() => {});
     const page = r?.files.find((f) => f.path === 'index.html' && f.contentB64);
     if (r?.status !== 'done' || !page?.contentB64) {
       updateApp(db, id, {
@@ -205,6 +210,7 @@ export async function buildApp(
           r?.error ??
           (r?.status === 'cancelled' ? 'Stopped.' : "The builder didn't produce a page."),
       });
+      if (r) await forgetJob(config, jobId).catch(() => {});
       return;
     }
     const html = Buffer.from(page.contentB64, 'base64').toString('utf8');
@@ -218,6 +224,8 @@ export async function buildApp(
       // A published app stays live on its old version until the new one is approved.
       ...(cur?.publishedVersion ? { status: 'published' as const } : {}),
     });
+    // Stored here first; only then does the workshop drop its copy (Codex S08 #13).
+    await forgetJob(config, jobId).catch(() => {});
     await proposePublish(db, config, gw, id);
     if (config.PUBLIC_URL)
       await sendPush(
@@ -245,11 +253,23 @@ function basisFor(want: string): string {
   return text.length > 300 ? `${text.slice(0, 299)}…` : text;
 }
 
+/** Versions only ever go up: the next is one past every version this app ever had. */
+export function nextVersion(db: Db, appId: string): number {
+  const rows = db
+    .select({ v: appVersions.version })
+    .from(appVersions)
+    .where(eq(appVersions.appId, appId))
+    .all();
+  return rows.reduce((m, r) => Math.max(m, r.v), 0) + 1;
+}
+
 export async function proposePublish(
   db: Db,
   config: Config,
   gw: GatewayClient | null,
   id: string,
+  /** When the owner asked for this card themselves; 0 for the one a build raises. */
+  ownerMessageAt = 0,
 ): Promise<string | null> {
   const app = getApp(db, id);
   if (!app?.draftHtml || !app.draftHash || !gw) return null;
@@ -260,7 +280,7 @@ export async function proposePublish(
     scopes: app.scopes,
     scopeText: scopeText(app.scopes),
     htmlHash: app.draftHash,
-    version: (app.publishedVersion ?? 0) + 1,
+    version: nextVersion(db, app.id),
     kb: Math.round(Buffer.byteLength(app.draftHtml) / 102.4) / 10,
   };
   const spec = actionKind('app.publish');
@@ -276,7 +296,7 @@ export async function proposePublish(
     kind: 'app.publish',
     args,
     basis: basisFor(app.want),
-    ownerMessageAt: 0,
+    ownerMessageAt,
     gate: verdict,
   });
   if (res.status === 'pending_approval' || res.status === 'auto_approved') {

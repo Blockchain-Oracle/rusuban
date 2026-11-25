@@ -51,15 +51,50 @@ const path = (repo: string) => {
   return `/repos/${repo}`;
 };
 
-/** Repos the owner can push to, most recently pushed first (the picker's list). */
+/** Pages read at most when listing repos (100 each). */
+const REPO_PAGES = 10;
+
+/**
+ * Repos the owner can push to, most recently pushed first (the picker's list). Every page is
+ * read, so a repo picked long ago is never dropped on save for falling off the first page.
+ */
 export async function listRepos(gw: GatewayClient): Promise<Repo[]> {
-  const rows = await gw.json<ApiRepo[]>(
-    'github',
-    `/user/repos?per_page=${CODE.repoListLimit}&sort=pushed&affiliation=owner,collaborator,organization_member`,
-    { headers: H },
-  );
-  return rows.filter((r) => !r.archived && r.permissions?.push).map(toRepo);
+  const all: ApiRepo[] = [];
+  for (let page = 1; page <= REPO_PAGES; page++) {
+    const rows = await gw.json<ApiRepo[]>(
+      'github',
+      `/user/repos?per_page=${CODE.repoListLimit}&page=${page}&sort=pushed&affiliation=owner,collaborator,organization_member`,
+      { headers: H },
+    );
+    all.push(...rows);
+    if (rows.length < CODE.repoListLimit) break;
+  }
+  return all.filter((r) => !r.archived && r.permissions?.push).map(toRepo);
 }
+
+/** A file at an exact commit, or null when it doesn't exist there (the review diff's base). */
+export async function baseFile(
+  gw: GatewayClient,
+  repo: string,
+  sha: string,
+  filePath: string,
+): Promise<Buffer | null> {
+  const encoded = filePath.split('/').map(encodeURIComponent).join('/');
+  try {
+    const res = await gw.fetch('github', `${path(repo)}/contents/${encoded}?ref=${sha}`, {
+      headers: { ...H, accept: 'application/vnd.github.raw' },
+      timeoutMs: 60_000,
+    });
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > BASE_FILE_MAX) throw new Error(`${filePath} is too large to review here.`);
+    return buf;
+  } catch (err) {
+    if (err instanceof GatewayError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+const BASE_FILE_MAX = 20 * 1024 * 1024;
 
 export async function getRepo(gw: GatewayClient, repo: string): Promise<Repo> {
   return toRepo(await gw.json<ApiRepo>('github', path(repo), { headers: H }));
@@ -219,7 +254,15 @@ export async function publishPullRequest(
       pr = await open(false);
     }
   } catch (err) {
-    if (err instanceof GatewayError && err.kind !== 'timeout' && err.kind !== 'network') {
+    // Only a definite refusal (4xx) means no pull request exists: then the new branch goes.
+    // A timeout or a 5xx may have created it, so the branch stays for the owner to check
+    // (Codex S08 #8).
+    if (
+      err instanceof GatewayError &&
+      err.status !== undefined &&
+      err.status >= 400 &&
+      err.status < 500
+    ) {
       await deleteBranch(gw, a.repo, a.branch).catch(() => {});
     }
     throw err;

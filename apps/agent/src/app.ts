@@ -11,7 +11,7 @@ import { hookRoutes } from './http/hooks.ts';
 import { pairRoutes } from './http/pair.ts';
 import { publicRoutes } from './http/public.ts';
 import { activeShare } from './modules/apps/apps.ts';
-import { renderApp, SHARE_CSP } from './modules/apps/render.ts';
+import { framed, SHARE_CSP } from './modules/apps/render.ts';
 
 /** A request after this much silence means the Sprite had gone to sleep (it idles out at ~30 s). */
 const WAKE_GAP_MS = MS.minute;
@@ -78,7 +78,7 @@ export function createApp(deps: Deps) {
     c.header('X-Content-Type-Options', 'nosniff');
     if (!share) return c.text('This link was turned off or never existed.', 404);
     c.header('Content-Security-Policy', SHARE_CSP);
-    return c.html(renderApp(share.html, share.link.snapshot));
+    return c.html(framed(share.html, share.link.snapshot));
   });
 
   app.route('/pair', pairRoutes(deps));

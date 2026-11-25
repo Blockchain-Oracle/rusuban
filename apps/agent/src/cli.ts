@@ -195,6 +195,24 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`uploaded to the workshop as ${sha.slice(0, 12)}…`);
     return 0;
   }
+  // The review diff for a stored task, computed as the app will show it (read-only).
+  if (command === 'code-diff-check') {
+    const { getTask } = await import('./modules/code/code.ts');
+    const { reviewDiff } = await import('./modules/code/review-diff.ts');
+    const { codeFiles } = await import('./db/schema.ts');
+    const { eq } = await import('drizzle-orm');
+    const t = rest[0] ? getTask(db, rest[0]) : undefined;
+    const gw = await gateway(db, console.log);
+    if (!t?.baseSha || !gw) {
+      console.error('usage: code-diff-check <task id> (a finished task)');
+      return 1;
+    }
+    const files = db.select().from(codeFiles).where(eq(codeFiles.taskId, t.id)).all();
+    const r = await reviewDiff(gw, t.repo, t.baseSha, files);
+    console.log(`stored: ${JSON.stringify(t.stat)}  computed: ${JSON.stringify(r.stat)}`);
+    console.log(r.diff.split('\n').slice(0, 40).join('\n'));
+    return 0;
+  }
   if (command === 'browser-check') {
     // Read-only: opens the demo shop, reads one button from the DOM, tries a blocked site, and
     // releases the session. No errand, no clicks.

@@ -82,7 +82,11 @@ export async function installDeps(
 ): Promise<{ ran: string | null; ok: boolean; note: string }> {
   let cmd: [string, string[]] | null = null;
   if (existsSync(join(dir, 'pnpm-lock.yaml')))
-    cmd = ['corepack', ['pnpm', 'install', '--frozen-lockfile', '--ignore-scripts']];
+    // --ignore-pnpmfile too: a repo's .pnpmfile.cjs is code pnpm would otherwise run.
+    cmd = [
+      'corepack',
+      ['pnpm', 'install', '--frozen-lockfile', '--ignore-scripts', '--ignore-pnpmfile'],
+    ];
   else if (existsSync(join(dir, 'package-lock.json')))
     cmd = ['npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund']];
   if (!cmd) return { ran: null, ok: true, note: '' };
@@ -203,9 +207,17 @@ export async function collect(dir: string): Promise<Collected> {
  * is thrown away.
  */
 export function leaks(text: string, secrets: string[]): boolean {
+  const hay = text.toLowerCase();
   for (const s of secrets) {
-    if (text.includes(s)) return true;
-    if (text.includes(Buffer.from(s).toString('base64').slice(0, 40))) return true;
+    const forms = [
+      s,
+      Buffer.from(s).toString('base64'),
+      Buffer.from(s).toString('base64url'),
+      Buffer.from(s).toString('hex'),
+      [...s].reverse().join(''),
+    ];
+    // A long enough piece of any common encoding counts (a copy may be cut or wrapped).
+    for (const f of forms) if (hay.includes(f.slice(0, 32).toLowerCase())) return true;
   }
   return false;
 }
