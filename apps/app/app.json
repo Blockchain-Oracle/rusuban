@@ -50,7 +50,22 @@
       "reactCompiler": true
     },
     "extra": {
-      "liveAgentUrl": "https://rusuban-agent-b6w3x.sprites.app"
+      "liveAgentUrl": "https://rusuban-agent-b6w3x.sprites.app",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a2370e9c-a12c-4a90-a98f-5664c30af9d6"
+      }
+    },
+    "owner": "0xabu",
+    "updates": {
+      "url": "https://u.expo.dev/a2370e9c-a12c-4a90-a98f-5664c30af9d6"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
     }
   }
 }
