@@ -1,0 +1,68 @@
+import { createPairingCode, listDevices, revokeDevice } from './auth/pairing.ts';
+import { brainCheck } from './brain/check.ts';
+import type { Config } from './config.ts';
+import { recordActivity } from './core/activity.ts';
+import { flushLedger } from './core/ledger.ts';
+import type { Db } from './db/client.ts';
+
+/**
+ * Owner commands, run on the Sprite with `sprite exec` (only someone signed in to the owner's
+ * Fly account can run them):
+ *   node --env-file=agent.env server.mjs pair [--viewer] [--label <name>]
+ *   node --env-file=agent.env server.mjs devices
+ *   node --env-file=agent.env server.mjs revoke <device-id>
+ *   node --env-file=agent.env server.mjs flush-ledger   (mirror new activity to Box now)
+ *   node --env-file=agent.env server.mjs brain-check    (one streamed agent turn with a tool)
+ */
+export async function runCli(db: Db, config: Config, args: string[]): Promise<number> {
+  const [command, ...rest] = args;
+  const flag = (name: string) => {
+    const i = rest.indexOf(name);
+    return i >= 0 ? rest[i + 1] : undefined;
+  };
+
+  if (command === 'pair') {
+    const role = rest.includes('--viewer') ? 'viewer' : 'owner';
+    const { code, expiresAt } = createPairingCode(db, { role, label: flag('--label') });
+    const minutes = Math.round((expiresAt - Date.now()) / 60_000);
+    console.log(`Pairing code (${role}): ${code}  — works once, for ${minutes} minutes`);
+    return 0;
+  }
+  if (command === 'devices') {
+    for (const d of listDevices(db)) {
+      const state = d.revokedAt ? 'revoked' : 'active';
+      console.log(
+        `${d.id}  ${d.role.padEnd(6)} ${d.platform.padEnd(7)} ${state.padEnd(7)} ${d.name}`,
+      );
+    }
+    return 0;
+  }
+  if (command === 'revoke') {
+    const id = rest[0];
+    if (!id || !revokeDevice(db, id)) {
+      console.error('no active device with that id');
+      return 1;
+    }
+    recordActivity(db, {
+      kind: 'device_revoked',
+      title: 'Removed a device',
+      startedBy: 'you',
+      outcome: 'done',
+      detail: { deviceId: id, by: 'cli' },
+    });
+    console.log(`revoked ${id}`);
+    return 0;
+  }
+  if (command === 'brain-check') return brainCheck(db, config);
+  if (command === 'flush-ledger') {
+    const n = await flushLedger(db, (m) => console.error(m));
+    console.log(
+      n ? `mirrored ${n} row(s) to Box Rusuban/Ledger/` : 'nothing new (or Box not connected)',
+    );
+    return 0;
+  }
+  console.error(
+    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check',
+  );
+  return 1;
+}

@@ -1,0 +1,383 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+/**
+ * SQLite schema, S01 core (PLAN §2.2). Times are epoch milliseconds; JSON columns are text.
+ * Approvals, rules, jobs, items and module tables arrive as their own migrations in the stage
+ * that builds them (S02+), so each table is designed next to the code that uses it.
+ */
+
+/** SQLite's own clock in epoch ms (needs SQLite 3.42+; better-sqlite3 13 ships 3.54). */
+const nowMs = sql`(cast(unixepoch('subsecond') * 1000 as integer))`;
+const createdAt = () => integer('created_at').notNull().default(nowMs);
+
+export type DeviceRole = 'owner' | 'viewer';
+export type DevicePlatform = 'ios' | 'android' | 'web' | 'cli';
+
+export const devices = sqliteTable('devices', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  platform: text('platform').$type<DevicePlatform>().notNull(),
+  role: text('role').$type<DeviceRole>().notNull(),
+  /** SHA-256 of the bearer token; the token itself is never stored. */
+  tokenHash: text('token_hash').notNull().unique(),
+  createdAt: createdAt(),
+  lastSeenAt: integer('last_seen_at'),
+  revokedAt: integer('revoked_at'),
+  /** Per-device notification settings and last-read markers per chat. */
+  settings: text('settings', { mode: 'json' })
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
+});
+
+export const pairingCodes = sqliteTable('pairing_codes', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  codeHash: text('code_hash').notNull().unique(),
+  role: text('role').$type<DeviceRole>().notNull(),
+  label: text('label'),
+  createdAt: createdAt(),
+  expiresAt: integer('expires_at').notNull(),
+  /** Wrong guesses while this code was active; at PAIRING.maxWrongAttempts the code is dead. */
+  wrongAttempts: integer('wrong_attempts').notNull().default(0),
+  usedAt: integer('used_at'),
+  usedByDeviceId: text('used_by_device_id'),
+});
+
+export type PushKind = 'expo' | 'webpush';
+
+export const pushTokens = sqliteTable(
+  'push_tokens',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    deviceId: text('device_id')
+      .notNull()
+      .references(() => devices.id),
+    kind: text('kind').$type<PushKind>().notNull(),
+    /** Expo push token, or the web-push endpoint URL. */
+    token: text('token').notNull().unique(),
+    /** Web push only: the subscription keys. */
+    subscription: text('subscription', { mode: 'json' }).$type<{
+      endpoint: string;
+      keys: { p256dh: string; auth: string };
+    }>(),
+    createdAt: createdAt(),
+    disabledAt: integer('disabled_at'),
+  },
+  (t) => [index('push_tokens_device_idx').on(t.deviceId)],
+);
+
+export const pushReceipts = sqliteTable(
+  'push_receipts',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    ticketId: text('ticket_id').notNull().unique(),
+    pushTokenId: integer('push_token_id')
+      .notNull()
+      .references(() => pushTokens.id),
+    createdAt: createdAt(),
+    checkAfter: integer('check_after').notNull(),
+    status: text('status').$type<'pending' | 'ok' | 'error'>().notNull().default('pending'),
+    error: text('error'),
+  },
+  (t) => [index('push_receipts_due_idx').on(t.status, t.checkAfter)],
+);
+
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value', { mode: 'json' }).$type<unknown>().notNull(),
+  updatedAt: integer('updated_at').notNull().default(nowMs),
+});
+
+/** Append-only log feeding SSE and replay (PLAN §2.5). Pruned after STREAM.eventsRetentionMs. */
+export const events = sqliteTable(
+  'events',
+  {
+    seq: integer('seq').primaryKey({ autoIncrement: true }),
+    stream: text('stream').notNull(),
+    type: text('type').notNull(),
+    payload: text('payload', { mode: 'json' }).$type<unknown>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('events_stream_seq_idx').on(t.stream, t.seq),
+    index('events_created_idx').on(t.createdAt),
+  ],
+);
+
+export type StartedBy = 'you' | 'routine' | 'item' | 'nobody' | 'system';
+export type Outcome = 'done' | 'failed' | 'not_run' | 'uncertain' | 'info';
+
+export const activity = sqliteTable(
+  'activity',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at').notNull().default(nowMs),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    startedBy: text('started_by').$type<StartedBy>().notNull(),
+    /** "You said '…'" or the rule's originating decision. */
+    basis: text('basis'),
+    outcome: text('outcome').$type<Outcome>().notNull().default('info'),
+    source: text('source'),
+    jobId: text('job_id'),
+    runId: text('run_id'),
+    hideFromLiveView: integer('hide_from_live_view', { mode: 'boolean' }).notNull().default(false),
+    /** Set once the row is mirrored to the Box ledger. */
+    ledgerBatchId: integer('ledger_batch_id'),
+  },
+  (t) => [index('activity_at_idx').on(t.at), index('activity_ledger_idx').on(t.ledgerBatchId)],
+);
+
+export const usage = sqliteTable(
+  'usage',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    at: integer('at').notNull().default(nowMs),
+    service: text('service').notNull(),
+    unit: text('unit').notNull(),
+    units: real('units').notNull(),
+    costMicros: integer('cost_micros').notNull().default(0),
+    jobId: text('job_id'),
+    runId: text('run_id'),
+  },
+  (t) => [index('usage_service_at_idx').on(t.service, t.at)],
+);
+
+export const timers = sqliteTable(
+  'timers',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    kind: text('kind').notNull(),
+    /** What the timer is about (routine id, approval id…); '' for singletons. */
+    ref: text('ref').notNull().default(''),
+    dueAt: integer('due_at').notNull(),
+    payload: text('payload', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    claimedAt: integer('claimed_at'),
+    claimedBy: text('claimed_by'),
+    doneAt: integer('done_at'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+  },
+  (t) => [
+    // One open timer per (kind, ref); finished ones stay as history.
+    uniqueIndex('timers_open_uniq').on(t.kind, t.ref).where(sql`done_at is null`),
+    index('timers_due_idx').on(t.doneAt, t.claimedAt, t.dueAt),
+  ],
+);
+
+export const inboxEvents = sqliteTable(
+  'inbox_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    source: text('source').notNull(),
+    externalId: text('external_id').notNull(),
+    receivedAt: integer('received_at').notNull().default(nowMs),
+    payload: text('payload', { mode: 'json' }).$type<unknown>().notNull(),
+    claimedAt: integer('claimed_at'),
+    processedAt: integer('processed_at'),
+    error: text('error'),
+  },
+  (t) => [
+    uniqueIndex('inbox_source_ext_uniq').on(t.source, t.externalId),
+    index('inbox_pending_idx').on(t.processedAt, t.claimedAt, t.receivedAt),
+  ],
+);
+
+export type OutboxStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'uncertain' | 'cancelled';
+
+export const outbox = sqliteTable(
+  'outbox',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    approvalId: text('approval_id'),
+    kind: text('kind').notNull(),
+    payload: text('payload', { mode: 'json' }).$type<unknown>().notNull(),
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    /** End of the undo window. */
+    notBefore: integer('not_before').notNull(),
+    status: text('status').$type<OutboxStatus>().notNull().default('queued'),
+    claimedAt: integer('claimed_at'),
+    sentAt: integer('sent_at'),
+    result: text('result', { mode: 'json' }).$type<unknown>(),
+    error: text('error'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('outbox_status_idx').on(t.status, t.notBefore)],
+);
+
+export const sideEffects = sqliteTable(
+  'side_effects',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    outboxId: integer('outbox_id').references(() => outbox.id),
+    kind: text('kind').notNull(),
+    externalRef: text('external_ref'),
+    at: integer('at').notNull().default(nowMs),
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    ledgerBatchId: integer('ledger_batch_id'),
+  },
+  (t) => [index('side_effects_ledger_idx').on(t.ledgerBatchId)],
+);
+
+export type RunStatus = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
+
+export const conversations = sqliteTable('conversations', {
+  id: text('id').primaryKey(),
+  title: text('title'),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(nowMs),
+  archivedAt: integer('archived_at'),
+});
+
+export const runs = sqliteTable(
+  'runs',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id').references(() => conversations.id),
+    startedBy: text('started_by').$type<StartedBy>().notNull(),
+    status: text('status').$type<RunStatus>().notNull().default('queued'),
+    model: text('model'),
+    createdAt: createdAt(),
+    startedAt: integer('started_at'),
+    endedAt: integer('ended_at'),
+    costMicros: integer('cost_micros').notNull().default(0),
+    error: text('error'),
+  },
+  (t) => [
+    index('runs_status_idx').on(t.status),
+    index('runs_conversation_idx').on(t.conversationId),
+  ],
+);
+
+export const messages = sqliteTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => conversations.id),
+    role: text('role').$type<'user' | 'assistant'>().notNull(),
+    parts: text('parts', { mode: 'json' }).$type<unknown[]>().notNull(),
+    metadata: text('metadata', { mode: 'json' }).$type<Record<string, unknown>>(),
+    runId: text('run_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)],
+);
+
+/** Gateway list per provider, refreshed at boot and hourly (PLAN §2.3). */
+export const connectionsCache = sqliteTable('connections_cache', {
+  provider: text('provider').primaryKey(),
+  connectionId: text('connection_id'),
+  baseUrl: text('base_url').notNull(),
+  displayName: text('display_name'),
+  checkedAt: integer('checked_at').notNull(),
+});
+
+/** Append-only JSONL files in Box `Rusuban/Ledger/` (PLAN S01, §2.8.1). */
+export const ledgerBatches = sqliteTable('ledger_batches', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  createdAt: createdAt(),
+  name: text('name').notNull(),
+  activityCount: integer('activity_count').notNull(),
+  sideEffectCount: integer('side_effect_count').notNull(),
+  status: text('status').$type<'pending' | 'uploaded' | 'failed'>().notNull().default('pending'),
+  boxFileId: text('box_file_id'),
+  error: text('error'),
+});
+
+/** Verified webhook signatures, kept for the replay window (QStash signatures live 5 minutes). */
+export const hookReplays = sqliteTable('hook_replays', {
+  signatureHash: text('signature_hash').primaryKey(),
+  expiresAt: integer('expires_at').notNull(),
+});
+
+// ── S02: approvals and rules (PLAN §2.4, §2.8) ───────────────────────────────
+
+export type ApprovalStatus =
+  | 'pending'
+  | 'approved'
+  | 'denied'
+  | 'superseded'
+  | 'expired'
+  | 'handled'
+  | 'cancelled'
+  | 'consumed'
+  | 'done'
+  | 'not_run'
+  | 'uncertain';
+
+export type ApprovalDecision = 'once' | 'conversation' | 'always' | 'deny' | 'handled' | 'auto';
+
+export const approvals = sqliteTable(
+  'approvals',
+  {
+    id: text('id').primaryKey(),
+    /** The run and tool call that proposed it; unique together, so a re-run can't double-ask. */
+    runId: text('run_id'),
+    toolCallId: text('tool_call_id'),
+    conversationId: text('conversation_id'),
+    jobId: text('job_id'),
+    /** Several actions decided on one card (e.g. move the event + send the reply). */
+    groupId: text('group_id'),
+    kind: text('kind').notNull(),
+    /** The arguments as proposed. */
+    action: text('action', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    /** Exactly what will be sent, rendered once and re-hashed before sending (§2.8.9). */
+    payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    actionHash: text('action_hash').notNull(),
+    equivalenceHash: text('equivalence_hash').notNull(),
+    /** What the card shows: title, fields, risk line. */
+    preview: text('preview', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    /** The owner's own words this rests on, or the rule's originating decision. */
+    basis: text('basis'),
+    trust: text('trust', { mode: 'json' }).$type<Record<string, unknown>>(),
+    status: text('status').$type<ApprovalStatus>().notNull().default('pending'),
+    decision: text('decision').$type<ApprovalDecision>(),
+    ruleId: integer('rule_id'),
+    decidedByDeviceId: text('decided_by_device_id'),
+    decidedAt: integer('decided_at'),
+    supersedesId: text('supersedes_id'),
+    remindAt: integer('remind_at'),
+    expiresAt: integer('expires_at').notNull(),
+    consumedAt: integer('consumed_at'),
+    result: text('result', { mode: 'json' }).$type<Record<string, unknown>>(),
+    /** How to take it back: the compensating action, and until when Undo is a plain cancel. */
+    undo: text('undo', { mode: 'json' }).$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('approvals_run_call_uniq').on(t.runId, t.toolCallId),
+    index('approvals_status_idx').on(t.status, t.expiresAt),
+    index('approvals_equiv_idx').on(t.equivalenceHash, t.status),
+    index('approvals_conversation_idx').on(t.conversationId),
+    index('approvals_group_idx').on(t.groupId),
+  ],
+);
+
+export type RuleEffect = 'allow' | 'ask' | 'deny' | 'handoff';
+
+export const rules = sqliteTable(
+  'rules',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    scope: text('scope').$type<'global' | 'conversation'>().notNull(),
+    conversationId: text('conversation_id'),
+    /** Action kind or glob (`email.*`). */
+    kind: text('kind').notNull(),
+    /** Target glob (recipient, calendar, channel); '*' for any. */
+    target: text('target').notNull().default('*'),
+    effect: text('effect').$type<RuleEffect>().notNull(),
+    /** The approval whose "Always allow" created it (its basis is the rule's basis). */
+    originApprovalId: text('origin_approval_id'),
+    note: text('note'),
+    createdAt: createdAt(),
+    revokedAt: integer('revoked_at'),
+  },
+  (t) => [index('rules_kind_idx').on(t.kind, t.revokedAt)],
+);

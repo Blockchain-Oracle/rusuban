@@ -1,0 +1,468 @@
+import { APPROVAL } from '@rusuban/shared';
+import type { GatewayClient } from '@rusuban/sprites';
+import { z } from 'zod';
+import type { Config } from '../config.ts';
+import { composioExecute } from '../integrations/composio.ts';
+import { resolveEvent, resolveThread } from './targets.ts';
+
+/**
+ * Every outward action Rusuban can propose (PLAN §2.4, C4). A kind defines its arguments, whether
+ * it sits on the always-ask floor (R2), the exact payload it sends, what the approval card shows,
+ * which fields make two requests "the same", its undo window, and how it is carried out and
+ * taken back. The executor runs these; the model never can.
+ */
+
+export interface ExecContext {
+  gw: GatewayClient;
+  config: Config;
+}
+
+export interface Executed {
+  /** Provider ids worth keeping (message id, event id, draft id). */
+  result: Record<string, unknown>;
+  externalRef?: string;
+  /** What Undo needs after the send (absent = can't be undone once sent). */
+  undo?: Record<string, unknown>;
+}
+
+export interface CardField {
+  label: string;
+  value: string;
+}
+
+export interface ActionKind<A extends Record<string, unknown> = Record<string, unknown>> {
+  kind: string;
+  /** Verb phrase for cards and activity: "Send an email". */
+  title: string;
+  schema: z.ZodType<A>;
+  /** Floor reason when this action must always ask (money, calls, deletes, new recipients…). */
+  floor?: (a: A) => string | null;
+  /** What rules match against: recipients, event id, channel. */
+  target: (a: A) => string;
+  /** Email addresses this action sends to (new ones keep it on the floor, §2.8.7). */
+  recipients?: (a: A) => string[];
+  /** The payload exactly as it will be sent. */
+  render: (a: A, config: Config) => Record<string, unknown>;
+  fields: (a: A) => CardField[];
+  /** Fields left out when deciding whether two requests are "the same" one. */
+  volatile: readonly string[];
+  /** Carries free text a prompt injection could have written (§2.8.7). */
+  freeText: boolean;
+  undoWindowMs: number;
+  /** Shown up front when nothing can take it back once it ran. */
+  irreversible?: string;
+  execute: (payload: Record<string, unknown>, ctx: ExecContext) => Promise<Executed>;
+  compensate?: (
+    undo: Record<string, unknown>,
+    ctx: ExecContext,
+  ) => Promise<Record<string, unknown>>;
+  /**
+   * Looks the target up on the server before the card exists: the card shows what was found
+   * (never the model's own description) and the send is bound to it.
+   */
+  resolve?: (a: A, ctx: ExecContext) => Promise<Resolved | null>;
+  /** Right before sending: a reason here means the target changed, so it is not run. */
+  revalidate?: (payload: Record<string, unknown>, ctx: ExecContext) => Promise<string | null>;
+}
+
+export interface Resolved {
+  /** Stored in the payload (so it is hashed) and checked again before sending. */
+  binding: Record<string, unknown>;
+  fields: CardField[];
+  /** Who it really goes to, for rules and the recipient checks. */
+  recipients?: string[];
+  target?: string;
+}
+
+const email = z.email().max(254);
+const emails = z.array(email).min(1).max(20);
+const isoDateTime = z.iso.datetime({ offset: true });
+
+const list = (xs?: string[]) => (xs?.length ? xs.join(', ') : '');
+
+// ── Gmail ──────────────────────────────────────────────────────────────────
+
+const sendEmail: ActionKind<{ to: string[]; cc?: string[]; subject: string; body: string }> = {
+  kind: 'email.send',
+  title: 'Send an email',
+  schema: z.object({
+    to: emails,
+    cc: z.array(email).max(20).optional(),
+    subject: z.string().trim().min(1).max(300),
+    body: z.string().trim().min(1).max(20_000),
+  }),
+  target: (a) => [...a.to, ...(a.cc ?? [])].join(','),
+  recipients: (a) => [...a.to, ...(a.cc ?? [])],
+  render: (a) => ({ to: a.to, cc: a.cc ?? [], subject: a.subject, body: a.body }),
+  fields: (a) => [
+    { label: 'To', value: list(a.to) },
+    ...(a.cc?.length ? [{ label: 'Cc', value: list(a.cc) }] : []),
+    { label: 'Subject', value: a.subject },
+    { label: 'Message', value: a.body },
+  ],
+  volatile: [],
+  freeText: true,
+  undoWindowMs: APPROVAL.undoWindowMs.email,
+  irreversible: 'Once sent, an email cannot be unsent.',
+  async execute(p, ctx) {
+    const [first, ...rest] = p.to as string[];
+    const data = await composioExecute<{ id?: string; threadId?: string }>(ctx.gw, ctx.config, {
+      slug: 'GMAIL_SEND_EMAIL',
+      toolkit: 'gmail',
+      retries: 0,
+      args: {
+        recipient_email: first,
+        extra_recipients: rest,
+        cc: p.cc,
+        subject: p.subject,
+        body: p.body,
+      },
+    });
+    return { result: { messageId: data?.id, threadId: data?.threadId }, externalRef: data?.id };
+  },
+};
+
+const replyEmail: ActionKind<{ threadId: string; body: string }> = {
+  kind: 'email.reply',
+  title: 'Reply in a thread',
+  schema: z.object({
+    threadId: z.string().min(1).max(100),
+    body: z.string().trim().min(1).max(20_000),
+  }),
+  target: (a) => `thread:${a.threadId}`,
+  render: (a) => ({ threadId: a.threadId, body: a.body }),
+  fields: (a) => [{ label: 'Message', value: a.body }],
+  volatile: [],
+  freeText: true,
+  undoWindowMs: APPROVAL.undoWindowMs.email,
+  irreversible: 'Once sent, a reply cannot be unsent.',
+  // The recipient and subject come from Gmail itself, never from the model.
+  async resolve(a, ctx) {
+    const t = await resolveThread(ctx, a.threadId);
+    if (!t) return null;
+    return {
+      binding: { ...t },
+      fields: [
+        { label: 'To', value: t.to },
+        { label: 'Thread', value: t.subject },
+        { label: 'Message', value: a.body },
+      ],
+      recipients: [t.to],
+      target: t.to,
+    };
+  },
+  async revalidate(p, ctx) {
+    const bound = p.binding as { threadId: string; lastMessageId: string; to: string };
+    const now = await resolveThread(ctx, bound.threadId);
+    if (!now) return 'the thread is gone';
+    if (now.lastMessageId !== bound.lastMessageId) return 'a newer message arrived in the thread';
+    if (now.to !== bound.to) return 'the person this reply goes to changed';
+    return null;
+  },
+  async execute(p, ctx) {
+    const bound = p.binding as { threadId: string; to: string };
+    const data = await composioExecute<{ id?: string; threadId?: string }>(ctx.gw, ctx.config, {
+      slug: 'GMAIL_REPLY_TO_THREAD',
+      toolkit: 'gmail',
+      retries: 0,
+      args: { thread_id: bound.threadId, message_body: p.body, recipient_email: bound.to },
+    });
+    return { result: { messageId: data?.id, threadId: bound.threadId }, externalRef: data?.id };
+  },
+};
+
+const draftEmail: ActionKind<{ to: string[]; subject: string; body: string; threadId?: string }> = {
+  kind: 'email.draft',
+  title: 'Save a draft in Gmail',
+  schema: z.object({
+    to: emails,
+    subject: z.string().trim().min(1).max(300),
+    body: z.string().trim().min(1).max(20_000),
+    threadId: z.string().max(100).optional(),
+  }),
+  target: (a) => a.to.join(','),
+  render: (a) => ({ to: a.to, subject: a.subject, body: a.body, threadId: a.threadId ?? null }),
+  fields: (a) => [
+    { label: 'To', value: list(a.to) },
+    { label: 'Subject', value: a.subject },
+    { label: 'Message', value: a.body },
+  ],
+  volatile: [],
+  freeText: false, // a draft goes nowhere until the owner sends it from Gmail
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  async execute(p, ctx) {
+    const [first, ...rest] = p.to as string[];
+    const data = await composioExecute<{ id?: string }>(ctx.gw, ctx.config, {
+      slug: 'GMAIL_CREATE_EMAIL_DRAFT',
+      toolkit: 'gmail',
+      retries: 0,
+      args: {
+        recipient_email: first,
+        extra_recipients: rest,
+        subject: p.subject,
+        body: p.body,
+        ...(p.threadId ? { thread_id: p.threadId } : {}),
+      },
+    });
+    return {
+      result: { draftId: data?.id },
+      externalRef: data?.id,
+      undo: data?.id ? { draftId: data.id } : undefined,
+    };
+  },
+  async compensate(u, ctx) {
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GMAIL_DELETE_DRAFT',
+      toolkit: 'gmail',
+      retries: 0,
+      args: { draft_id: u.draftId },
+    });
+    return { deletedDraft: u.draftId };
+  },
+};
+
+// ── Google Calendar ─────────────────────────────────────────────────────────
+
+const createEvent: ActionKind<{
+  title: string;
+  start: string;
+  end: string;
+  attendees?: string[];
+  description?: string;
+  location?: string;
+}> = {
+  kind: 'calendar.create',
+  title: 'Add a calendar event',
+  schema: z.object({
+    title: z.string().trim().min(1).max(200),
+    start: isoDateTime,
+    end: isoDateTime,
+    attendees: z.array(email).max(50).optional(),
+    description: z.string().max(5_000).optional(),
+    location: z.string().max(300).optional(),
+  }),
+  target: (a) => (a.attendees?.length ? a.attendees.join(',') : 'self'),
+  // Invitations email everyone on the list, so attendees count as recipients.
+  recipients: (a) => a.attendees ?? [],
+  render: (a, config) => ({
+    title: a.title,
+    start: a.start,
+    end: a.end,
+    timezone: config.OWNER_TIMEZONE,
+    attendees: a.attendees ?? [],
+    description: a.description ?? null,
+    location: a.location ?? null,
+  }),
+  fields: (a) => [
+    { label: 'Event', value: a.title },
+    { label: 'When', value: `${a.start} → ${a.end}` },
+    ...(a.attendees?.length ? [{ label: 'Invites', value: list(a.attendees) }] : []),
+    ...(a.location ? [{ label: 'Where', value: a.location }] : []),
+    // Invitees receive the description, so the card shows it in full.
+    ...(a.description ? [{ label: 'Description', value: a.description }] : []),
+  ],
+  volatile: [],
+  freeText: true,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  async execute(p, ctx) {
+    const data = await composioExecute<{ id?: string; htmlLink?: string }>(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_CREATE_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: {
+        calendar_id: 'primary',
+        summary: p.title,
+        start_datetime: p.start,
+        end_datetime: p.end,
+        timezone: p.timezone,
+        attendees: p.attendees,
+        description: p.description ?? undefined,
+        location: p.location ?? undefined,
+        send_updates: (p.attendees as string[]).length ? 'all' : 'none',
+      },
+    });
+    return {
+      result: { eventId: data?.id, link: data?.htmlLink },
+      externalRef: data?.id,
+      undo: data?.id ? { eventId: data.id } : undefined,
+    };
+  },
+  async compensate(u, ctx) {
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_DELETE_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: { calendar_id: 'primary', event_id: u.eventId, send_updates: 'all' },
+    });
+    return { deletedEvent: u.eventId };
+  },
+};
+
+/** Event kinds bind to the event Google has, by id + etag (title and times come from Google). */
+async function resolveEventCard(
+  eventId: string,
+  ctx: ExecContext,
+  extra: CardField[] = [],
+): Promise<Resolved | null> {
+  const e = await resolveEvent(ctx, eventId);
+  if (!e) return null;
+  return {
+    binding: { ...e },
+    fields: [
+      { label: 'Event', value: e.summary },
+      { label: 'When', value: `${e.start} → ${e.end}` },
+      ...extra,
+    ],
+  };
+}
+
+async function eventUnchanged(
+  p: Record<string, unknown>,
+  ctx: ExecContext,
+): Promise<string | null> {
+  const bound = p.binding as { eventId: string; etag: string };
+  const now = await resolveEvent(ctx, bound.eventId);
+  if (!now) return 'the event is gone';
+  if (now.etag !== bound.etag) return 'the event changed since you approved';
+  return null;
+}
+
+const moveEvent: ActionKind<{ eventId: string; start: string; end: string }> = {
+  kind: 'calendar.move',
+  title: 'Move a calendar event',
+  schema: z.object({ eventId: z.string().min(1).max(200), start: isoDateTime, end: isoDateTime }),
+  target: (a) => `event:${a.eventId}`,
+  render: (a, config) => ({
+    eventId: a.eventId,
+    start: a.start,
+    end: a.end,
+    timezone: config.OWNER_TIMEZONE,
+  }),
+  fields: (a) => [{ label: 'Moves to', value: `${a.start} → ${a.end}` }],
+  volatile: [],
+  freeText: false,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  resolve: (a, ctx) =>
+    resolveEventCard(a.eventId, ctx, [{ label: 'Moves to', value: `${a.start} → ${a.end}` }]),
+  revalidate: eventUnchanged,
+  async execute(p, ctx) {
+    const bound = p.binding as { start: string; end: string };
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_PATCH_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: {
+        calendar_id: 'primary',
+        event_id: p.eventId,
+        start_time: p.start,
+        end_time: p.end,
+        timezone: p.timezone,
+        send_updates: 'all',
+      },
+    });
+    return {
+      result: { eventId: p.eventId },
+      externalRef: String(p.eventId),
+      // Undo puts it back where Google had it.
+      undo: { eventId: p.eventId, start: bound.start, end: bound.end, timezone: p.timezone },
+    };
+  },
+  async compensate(u, ctx) {
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_PATCH_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: {
+        calendar_id: 'primary',
+        event_id: u.eventId,
+        start_time: u.start,
+        end_time: u.end,
+        timezone: u.timezone,
+        send_updates: 'all',
+      },
+    });
+    return { movedBack: u.eventId };
+  },
+};
+
+const declineEvent: ActionKind<{ eventId: string }> = {
+  kind: 'calendar.decline',
+  title: 'Decline an invitation',
+  schema: z.object({ eventId: z.string().min(1).max(200) }),
+  target: (a) => `event:${a.eventId}`,
+  render: (a) => ({ eventId: a.eventId }),
+  fields: (a) => [{ label: 'Event id', value: a.eventId }],
+  volatile: [],
+  freeText: false,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  resolve: (a, ctx) => resolveEventCard(a.eventId, ctx),
+  revalidate: eventUnchanged,
+  async execute(p, ctx) {
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_PATCH_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: { calendar_id: 'primary', event_id: p.eventId, rsvp_response: 'declined' },
+    });
+    return {
+      result: { eventId: p.eventId },
+      externalRef: String(p.eventId),
+      undo: { eventId: p.eventId },
+    };
+  },
+  async compensate(u, ctx) {
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_PATCH_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: { calendar_id: 'primary', event_id: u.eventId, rsvp_response: 'accepted' },
+    });
+    return { reaccepted: u.eventId };
+  },
+};
+
+const deleteEvent: ActionKind<{ eventId: string }> = {
+  kind: 'calendar.delete',
+  title: 'Delete a calendar event',
+  schema: z.object({ eventId: z.string().min(1).max(200) }),
+  floor: () => 'Deletes always ask.',
+  target: (a) => `event:${a.eventId}`,
+  render: (a) => ({ eventId: a.eventId }),
+  fields: (a) => [{ label: 'Event id', value: a.eventId }],
+  volatile: [],
+  freeText: false,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  irreversible: 'A deleted event cannot be restored exactly.',
+  resolve: (a, ctx) => resolveEventCard(a.eventId, ctx),
+  revalidate: eventUnchanged,
+  async execute(p, ctx) {
+    await composioExecute(ctx.gw, ctx.config, {
+      slug: 'GOOGLECALENDAR_DELETE_EVENT',
+      toolkit: 'googlecalendar',
+      retries: 0,
+      args: { calendar_id: 'primary', event_id: p.eventId, send_updates: 'all' },
+    });
+    return { result: { eventId: p.eventId }, externalRef: String(p.eventId) };
+  },
+};
+
+/** Kinds are typed per argument shape; the registry holds them by name with the shape erased. */
+const erase = <A extends Record<string, unknown>>(k: ActionKind<A>) => k as unknown as ActionKind;
+
+export const ACTION_KINDS = new Map<string, ActionKind>(
+  [
+    erase(sendEmail),
+    erase(replyEmail),
+    erase(draftEmail),
+    erase(createEvent),
+    erase(moveEvent),
+    erase(declineEvent),
+    erase(deleteEvent),
+  ].map((k) => [k.kind, k]),
+);
+
+export function actionKind(kind: string): ActionKind {
+  const spec = ACTION_KINDS.get(kind);
+  if (!spec) throw new Error(`unknown action kind ${kind}`);
+  return spec;
+}

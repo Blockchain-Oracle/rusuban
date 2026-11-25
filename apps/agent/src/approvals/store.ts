@@ -1,0 +1,372 @@
+import { randomUUID } from 'node:crypto';
+import { APPROVAL } from '@rusuban/shared';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import type { Config } from '../config.ts';
+import { recordActivity } from '../core/activity.ts';
+import { clock } from '../core/clock.ts';
+import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
+import { scheduleTimer } from '../core/timers.ts';
+import type { Db } from '../db/client.ts';
+import { type ApprovalDecision, approvals, outbox, rules } from '../db/schema.ts';
+import { hashOf, withoutKeys } from './canonical.ts';
+import type { GateResult } from './gate.ts';
+import { type ActionKind, actionKind, type Resolved } from './kinds.ts';
+
+/**
+ * The approval lifecycle (PLAN §2.4): propose → pending → decide → outbox → executor. Every
+ * transition is a compare-and-set on `status`, so a double tap or a second device can't apply a
+ * decision twice. The model only ever reaches `propose`.
+ */
+
+export type Approval = typeof approvals.$inferSelect;
+
+/** Kind of the card that turns an "Always allow" into a rule; decided from another device. */
+export const RULE_ADD = 'rule.add';
+
+export interface ProposeInput {
+  runId: string | null;
+  toolCallId: string | null;
+  conversationId: string | null;
+  groupId?: string;
+  kind: string;
+  args: Record<string, unknown>;
+  /** The owner's words this rests on (shown as "Because you said …"). */
+  basis: string | null;
+  /** When the owner last wrote in this conversation (no re-asking after a "no" since then). */
+  ownerMessageAt: number;
+  gate: GateResult;
+  /** What the server looked up for this target (bound into the payload, shown on the card). */
+  resolved?: Resolved | null;
+  supersedesId?: string;
+}
+
+export type ProposeResult =
+  | { status: 'pending_approval'; approval: Approval; reused: boolean }
+  | { status: 'auto_approved'; approval: Approval; sendAt: number }
+  | { status: 'blocked_by_rule'; reasons: string[] }
+  | { status: 'already_declined'; approvalId: string }
+  | { status: 'already_done'; approvalId: string };
+
+const DONE_LIKE = ['approved', 'consumed', 'done', 'uncertain'] as const;
+
+export function previewFor(
+  spec: ActionKind,
+  args: Record<string, unknown>,
+  gate: GateResult,
+  resolved?: Resolved | null,
+) {
+  return {
+    title: spec.title,
+    fields: resolved?.fields ?? spec.fields(args),
+    reasons: gate.reasons,
+    undoWindowMs: spec.undoWindowMs,
+    irreversible: spec.irreversible ?? null,
+  };
+}
+
+function announce(db: Db, approval: Approval): void {
+  appendEvent(db, GLOBAL_STREAM, 'approval', approval);
+}
+
+export function getApproval(db: Db, id: string): Approval | undefined {
+  return db.select().from(approvals).where(eq(approvals.id, id)).get();
+}
+
+/** Called by propose tools only. Never causes an outside effect by itself. */
+export function propose(db: Db, config: Config, input: ProposeInput): ProposeResult {
+  const spec = actionKind(input.kind);
+  const args = spec.schema.parse(input.args) as Record<string, unknown>;
+  const payload = {
+    ...spec.render(args, config),
+    ...(input.resolved ? { binding: input.resolved.binding } : {}),
+  };
+  const actionHash = hashOf({ kind: spec.kind, payload });
+  const equivalenceHash = hashOf({ kind: spec.kind, args: withoutKeys(args, spec.volatile) });
+  const now = clock.now();
+
+  return db.transaction(
+    (tx): ProposeResult => {
+      if (input.runId && input.toolCallId) {
+        const same = tx
+          .select()
+          .from(approvals)
+          .where(and(eq(approvals.runId, input.runId), eq(approvals.toolCallId, input.toolCallId)))
+          .get();
+        if (same) {
+          if (same.actionHash !== actionHash)
+            throw new Error('tool call re-proposed with different content (§2.4.3)');
+          return { status: 'pending_approval', approval: same, reused: true };
+        }
+      }
+      if (input.gate.verdict === 'deny')
+        return { status: 'blocked_by_rule', reasons: input.gate.reasons };
+
+      const twins = tx
+        .select()
+        .from(approvals)
+        .where(eq(approvals.equivalenceHash, equivalenceHash))
+        .orderBy(desc(approvals.createdAt))
+        .all();
+      const open = twins.find((a) => a.status === 'pending');
+      if (open && open.id !== input.supersedesId)
+        return { status: 'pending_approval', approval: open, reused: true };
+      const declined = twins.find(
+        (a) => a.status === 'denied' && (a.decidedAt ?? 0) > input.ownerMessageAt,
+      );
+      if (declined) return { status: 'already_declined', approvalId: declined.id };
+      // §2.8.6: an interrupted run must not get the same thing approved twice.
+      const done = twins.find(
+        (a) =>
+          (DONE_LIKE as readonly string[]).includes(a.status) &&
+          (a.decidedAt ?? a.createdAt) > input.ownerMessageAt,
+      );
+      if (done) return { status: 'already_done', approvalId: done.id };
+
+      const auto = input.gate.verdict === 'run';
+      const row = tx
+        .insert(approvals)
+        .values({
+          id: randomUUID(),
+          runId: input.runId,
+          toolCallId: input.toolCallId,
+          conversationId: input.conversationId,
+          groupId: input.groupId,
+          kind: spec.kind,
+          action: args,
+          payload,
+          actionHash,
+          equivalenceHash,
+          preview: previewFor(spec, args, input.gate, input.resolved),
+          basis: input.basis,
+          status: auto ? 'approved' : 'pending',
+          decision: auto ? 'auto' : null,
+          ruleId: input.gate.ruleId ?? null,
+          decidedAt: auto ? now : null,
+          supersedesId: input.supersedesId ?? null,
+          remindAt: now + APPROVAL.remindAfterMs,
+          expiresAt: now + APPROVAL.expireAfterMs,
+          createdAt: now,
+        })
+        .returning()
+        .get();
+      if (input.supersedesId) {
+        tx.update(approvals)
+          .set({ status: 'superseded' })
+          .where(and(eq(approvals.id, input.supersedesId), eq(approvals.status, 'pending')))
+          .run();
+      }
+      let sendAt = 0;
+      if (auto) sendAt = enqueueSend(tx as unknown as Db, row, spec);
+      else scheduleApprovalTimers(tx as unknown as Db, row);
+      announce(tx as unknown as Db, row);
+      return auto
+        ? { status: 'auto_approved', approval: row, sendAt }
+        : { status: 'pending_approval', approval: row, reused: false };
+    },
+    { behavior: 'immediate' },
+  );
+}
+
+/** Reminder at 48 h and expiry at 72 h for any card that waits on the owner (§2.4.9). */
+function scheduleApprovalTimers(db: Db, row: Approval): void {
+  scheduleTimer(db, { kind: 'approval.remind', ref: row.id, dueAt: row.remindAt ?? row.expiresAt });
+  scheduleTimer(db, { kind: 'approval.expire', ref: row.id, dueAt: row.expiresAt });
+}
+
+function enqueueSend(db: Db, approval: Approval, spec: ActionKind): number {
+  const notBefore = clock.now() + spec.undoWindowMs;
+  db.insert(outbox)
+    .values({
+      approvalId: approval.id,
+      kind: approval.kind,
+      payload: approval.payload,
+      idempotencyKey: approval.id,
+      notBefore,
+    })
+    .onConflictDoNothing()
+    .run();
+  return notBefore;
+}
+
+export type DecideResult =
+  | { ok: true; approval: Approval; sendAt?: number; ruleCard?: Approval }
+  | { ok: false; reason: 'not_found' | 'not_pending' | 'expired' | 'same_device' };
+
+/**
+ * Applies a decision with compare-and-set on `pending`. "Always" approves this action once and
+ * opens a rule card that only a different paired device can confirm (§2.8.12).
+ */
+export function decide(
+  db: Db,
+  id: string,
+  decision: Exclude<ApprovalDecision, 'auto' | 'handled'> | 'handled',
+  deviceId: string,
+): DecideResult {
+  const now = clock.now();
+  return db.transaction(
+    (tx): DecideResult => {
+      const current = tx.select().from(approvals).where(eq(approvals.id, id)).get();
+      if (!current) return { ok: false, reason: 'not_found' };
+      if (current.status !== 'pending') return { ok: false, reason: 'not_pending' };
+      if (current.expiresAt <= now) return { ok: false, reason: 'expired' };
+
+      if (current.kind === RULE_ADD) {
+        const requestedBy = (current.action as { requestedByDeviceId?: string })
+          .requestedByDeviceId;
+        if (decision !== 'deny' && decision !== 'handled' && requestedBy === deviceId)
+          return { ok: false, reason: 'same_device' };
+      }
+
+      const status =
+        decision === 'deny' ? 'denied' : decision === 'handled' ? 'handled' : 'approved';
+      const updated = tx
+        .update(approvals)
+        .set({ status, decision, decidedByDeviceId: deviceId, decidedAt: now })
+        .where(and(eq(approvals.id, id), eq(approvals.status, 'pending')))
+        .returning()
+        .get();
+      if (!updated) return { ok: false, reason: 'not_pending' };
+      announce(tx as unknown as Db, updated);
+      if (status !== 'approved') return { ok: true, approval: updated };
+
+      if (updated.kind === RULE_ADD) {
+        const r = updated.action as { kind: string; target: string; originApprovalId: string };
+        tx.insert(rules)
+          .values({
+            scope: 'global',
+            kind: r.kind,
+            target: r.target,
+            effect: 'allow',
+            originApprovalId: r.originApprovalId,
+          })
+          .run();
+        tx.update(approvals)
+          .set({ status: 'done', result: { ruleAdded: true } })
+          .where(eq(approvals.id, id))
+          .run();
+        return { ok: true, approval: { ...updated, status: 'done' } };
+      }
+
+      const spec = actionKind(updated.kind);
+      if (decision === 'conversation' && updated.conversationId) {
+        tx.insert(rules)
+          .values({
+            scope: 'conversation',
+            conversationId: updated.conversationId,
+            kind: updated.kind,
+            target: spec.target(updated.action),
+            effect: 'allow',
+            originApprovalId: updated.id,
+          })
+          .run();
+      }
+      let ruleCard: Approval | undefined;
+      if (decision === 'always') {
+        const target = spec.target(updated.action);
+        ruleCard = tx
+          .insert(approvals)
+          .values({
+            id: randomUUID(),
+            conversationId: updated.conversationId,
+            kind: RULE_ADD,
+            action: {
+              kind: updated.kind,
+              target,
+              originApprovalId: updated.id,
+              requestedByDeviceId: deviceId,
+            },
+            payload: { kind: updated.kind, target, effect: 'allow' },
+            actionHash: hashOf({ kind: RULE_ADD, kind2: updated.kind, target }),
+            equivalenceHash: hashOf({ kind: RULE_ADD, kind2: updated.kind, target }),
+            preview: {
+              title: 'Always allow this without asking',
+              fields: [
+                { label: 'Action', value: spec.title },
+                { label: 'For', value: target },
+              ],
+              reasons: ['Confirm on a different paired device.'],
+              undoWindowMs: 0,
+              irreversible: null,
+            },
+            basis: updated.basis,
+            remindAt: now + APPROVAL.remindAfterMs,
+            expiresAt: now + APPROVAL.expireAfterMs,
+            createdAt: now,
+          })
+          .returning()
+          .get();
+        scheduleApprovalTimers(tx as unknown as Db, ruleCard);
+        announce(tx as unknown as Db, ruleCard);
+      }
+      const sendAt = enqueueSend(tx as unknown as Db, updated, spec);
+      return { ok: true, approval: updated, sendAt, ruleCard };
+    },
+    { behavior: 'immediate' },
+  );
+}
+
+/** Edit before approve (§2.4.6): a new approval with the edited fields supersedes the old one. */
+export function edit(
+  db: Db,
+  config: Config,
+  id: string,
+  args: Record<string, unknown>,
+): ProposeResult | { status: 'not_pending' } {
+  const current = getApproval(db, id);
+  if (current?.status !== 'pending' || current.kind === RULE_ADD) return { status: 'not_pending' };
+  return propose(db, config, {
+    runId: null,
+    toolCallId: null,
+    conversationId: current.conversationId,
+    groupId: current.groupId ?? undefined,
+    kind: current.kind,
+    args: { ...current.action, ...args },
+    basis: current.basis,
+    // An edit is the owner's own act: it never counts as re-asking after a "no".
+    ownerMessageAt: clock.now(),
+    gate: { verdict: 'ask', reasons: ['Edited by you.'] },
+    supersedesId: id,
+  });
+}
+
+export function pendingApprovals(db: Db): Approval[] {
+  return db
+    .select()
+    .from(approvals)
+    .where(and(eq(approvals.status, 'pending'), gt(approvals.expiresAt, clock.now())))
+    .orderBy(desc(approvals.createdAt))
+    .all();
+}
+
+export function recentApprovals(db: Db, limit: number): Approval[] {
+  return db.select().from(approvals).orderBy(desc(approvals.createdAt)).limit(limit).all();
+}
+
+/** 72-hour expiry (§2.4.9): nothing was sent; no run is started (§2.8.15). */
+export function expireApproval(db: Db, id: string): boolean {
+  const row = db
+    .update(approvals)
+    .set({ status: 'expired' })
+    .where(and(eq(approvals.id, id), eq(approvals.status, 'pending')))
+    .returning()
+    .get();
+  if (!row) return false;
+  announce(db, row);
+  recordActivity(db, {
+    kind: 'approval_expired',
+    title: `Expired without an answer: ${(row.preview as { title?: string }).title ?? row.kind}. Nothing was sent.`,
+    startedBy: 'system',
+    outcome: 'not_run',
+    detail: { approvalId: row.id },
+  });
+  return true;
+}
+
+export function stillPending(db: Db, ids: string[]): Approval[] {
+  if (!ids.length) return [];
+  return db
+    .select()
+    .from(approvals)
+    .where(and(inArray(approvals.id, ids), eq(approvals.status, 'pending')))
+    .all();
+}

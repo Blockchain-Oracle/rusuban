@@ -1,0 +1,264 @@
+import type { GatewayClient } from '@rusuban/sprites';
+import { type ToolSet, tool } from 'ai';
+import { z } from 'zod';
+import { armSend } from '../approvals/executor.ts';
+import { type GateDeps, gate } from '../approvals/gate.ts';
+import { ACTION_KINDS, type Resolved } from '../approvals/kinds.ts';
+import { type ProposeResult, propose } from '../approvals/store.ts';
+import type { Config } from '../config.ts';
+import type { Db } from '../db/client.ts';
+import { composioExecute } from '../integrations/composio.ts';
+import { ownerAsked } from '../integrations/jev.ts';
+import { wrapUntrusted } from './untrusted.ts';
+
+/**
+ * The brain's tools, by construction (PLAN §2.3): read tools run directly and return wrapped
+ * untrusted data; propose tools never cause an effect, they only create an approval card.
+ * There is no tool that decides or executes an approval.
+ */
+
+export interface RunScope {
+  db: Db;
+  config: Config;
+  gw: GatewayClient;
+  runId: string;
+  conversationId: string;
+  ownerText: string | null;
+  ownerMessageAt: number;
+  delimiter: string;
+  /** Set once untrusted content entered this conversation (§2.8.7). */
+  state: { untrustedSeen: boolean };
+  kick?: (reason: string) => Promise<unknown>;
+  log: (m: string) => void;
+}
+
+/** Read tools, by name: their output is untrusted, and history holding it taints a run. */
+export const READ_TOOLS = ['gmail_search', 'gmail_read_thread', 'find_contact', 'calendar_events'];
+
+const READ_LIMIT = 6_000;
+const clip = (s: string, n = READ_LIMIT) => (s.length > n ? `${s.slice(0, n)}…[cut]` : s);
+
+function pick(obj: unknown, keys: string[]): Record<string, unknown> {
+  const o = (obj ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+}
+
+function readTools(s: RunScope) {
+  const untrusted = (source: string, id: string, content: unknown) => {
+    s.state.untrustedSeen = true;
+    return wrapUntrusted(s.delimiter, source, id, clip(JSON.stringify(content)));
+  };
+  const call = <T>(
+    slug: string,
+    toolkit: 'gmail' | 'googlecalendar',
+    args: Record<string, unknown>,
+  ) => composioExecute<T>(s.gw, s.config, { slug, toolkit, args, retries: 1 });
+
+  return {
+    gmail_search: tool({
+      description:
+        'Search the owner\'s Gmail with Gmail query syntax (e.g. "from:dana newer_than:7d"). Returns sender, subject, date, thread id and a preview.',
+      inputSchema: z.object({
+        query: z.string().max(300),
+        max: z.number().int().min(1).max(10).default(5),
+      }),
+      execute: async ({ query, max }) => {
+        const data = await call<{ messages?: unknown[] }>('GMAIL_FETCH_EMAILS', 'gmail', {
+          query,
+          max_results: max,
+          verbose: false,
+        });
+        const messages = (data?.messages ?? []).map((m) =>
+          pick(m, [
+            'messageId',
+            'threadId',
+            'sender',
+            'to',
+            'subject',
+            'messageTimestamp',
+            'preview',
+          ]),
+        );
+        return untrusted('gmail', `search:${query}`, messages);
+      },
+    }),
+    gmail_read_thread: tool({
+      description: 'Read the messages of one Gmail thread (latest last).',
+      inputSchema: z.object({ threadId: z.string().max(100) }),
+      execute: async ({ threadId }) => {
+        const data = await call<{ messages?: unknown[] }>(
+          'GMAIL_FETCH_MESSAGE_BY_THREAD_ID',
+          'gmail',
+          {
+            thread_id: threadId,
+          },
+        );
+        const messages = (data?.messages ?? []).slice(-5).map((m) => {
+          const picked = pick(m, ['messageId', 'sender', 'to', 'subject', 'messageTimestamp']);
+          const text = (m as { messageText?: string }).messageText ?? '';
+          return { ...picked, text: clip(text, 2_000) };
+        });
+        return untrusted('gmail', `thread:${threadId}`, messages);
+      },
+    }),
+    find_contact: tool({
+      description: "Find a person's email address in the owner's contacts by name.",
+      inputSchema: z.object({ name: z.string().max(100) }),
+      execute: async ({ name }) => {
+        const data = await call<unknown>('GMAIL_SEARCH_PEOPLE', 'gmail', {
+          query: name,
+          page_size: 5,
+          person_fields: 'names,emailAddresses',
+        });
+        return untrusted('contacts', `people:${name}`, data);
+      },
+    }),
+    calendar_events: tool({
+      description: "List the owner's calendar events between two ISO date-times.",
+      inputSchema: z.object({
+        from: z.iso.datetime({ offset: true }),
+        to: z.iso.datetime({ offset: true }),
+      }),
+      execute: async ({ from, to }) => {
+        const data = await call<{ items?: unknown[] }>(
+          'GOOGLECALENDAR_EVENTS_LIST',
+          'googlecalendar',
+          {
+            calendarId: 'primary',
+            timeMin: from,
+            timeMax: to,
+            singleEvents: true,
+            orderBy: 'startTime',
+            maxResults: 20,
+          },
+        );
+        const events = (data?.items ?? []).map((e) =>
+          pick(e, [
+            'id',
+            'summary',
+            'start',
+            'end',
+            'status',
+            'location',
+            'attendees',
+            'organizer',
+          ]),
+        );
+        return untrusted('calendar', `events:${from}..${to}`, events);
+      },
+    }),
+  };
+}
+
+/** Propose tool name per action kind; these end the agent loop after their step. */
+export const PROPOSE_TOOLS: Record<string, string> = {
+  'email.send': 'propose_send_email',
+  'email.reply': 'propose_reply',
+  'email.draft': 'propose_draft',
+  'calendar.create': 'propose_create_event',
+  'calendar.move': 'propose_move_event',
+  'calendar.decline': 'propose_decline_event',
+  'calendar.delete': 'propose_delete_event',
+};
+
+function summary(r: ProposeResult) {
+  switch (r.status) {
+    case 'pending_approval':
+      return {
+        status: r.status,
+        approvalId: r.approval.id,
+        note: 'An approval card is waiting for the owner. Nothing has been sent or changed.',
+      };
+    case 'auto_approved':
+      return {
+        status: r.status,
+        approvalId: r.approval.id,
+        note: "Allowed by the owner's rule; it runs after the undo window.",
+      };
+    case 'blocked_by_rule':
+      return { status: r.status, note: r.reasons.join(' ') };
+    case 'already_declined':
+      return {
+        status: r.status,
+        approvalId: r.approvalId,
+        note: 'The owner already said no to this. Do not ask again.',
+      };
+    case 'already_done':
+      return {
+        status: r.status,
+        approvalId: r.approvalId,
+        note: 'This was already approved since the owner last wrote.',
+      };
+  }
+}
+
+function proposeTools(s: RunScope) {
+  const gateDeps: GateDeps = {
+    db: s.db,
+    knownRecipient: async (address) => {
+      try {
+        const data = await composioExecute<{ messages?: unknown[] }>(s.gw, s.config, {
+          slug: 'GMAIL_FETCH_EMAILS',
+          toolkit: 'gmail',
+          retries: 1,
+          args: { query: `in:sent to:${address}`, max_results: 1, ids_only: true },
+        });
+        return (data?.messages ?? []).length > 0;
+      } catch {
+        return false;
+      }
+    },
+    ownerAsked: (text, action) => ownerAsked(s.gw, text, action),
+  };
+
+  const tools: ToolSet = {};
+  for (const [kind, name] of Object.entries(PROPOSE_TOOLS)) {
+    const spec = ACTION_KINDS.get(kind);
+    if (!spec) continue;
+    tools[name] = tool({
+      description: `${spec.title}. Creates an approval card for the owner; nothing happens until they approve.`,
+      inputSchema: spec.schema as z.ZodType<Record<string, unknown>>,
+      execute: async (args, { toolCallId }) => {
+        // Look the target up first: the card shows what the server found, not the model's words.
+        let resolved: Resolved | null = null;
+        if (spec.resolve) {
+          resolved = await spec.resolve(args, { gw: s.gw, config: s.config });
+          if (!resolved)
+            return {
+              status: 'not_found',
+              note: 'Could not find that thread or event. Ask the owner.',
+            };
+        }
+        const verdict = await gate(
+          {
+            spec,
+            args,
+            conversationId: s.conversationId,
+            ownerText: s.ownerText,
+            untrustedSeen: s.state.untrustedSeen,
+            resolved,
+          },
+          gateDeps,
+        );
+        const result = propose(s.db, s.config, {
+          runId: s.runId,
+          toolCallId,
+          conversationId: s.conversationId,
+          kind,
+          args,
+          basis: s.ownerText,
+          ownerMessageAt: s.ownerMessageAt,
+          gate: verdict,
+          resolved,
+        });
+        if (result.status === 'auto_approved' && s.kick) armSend(s.kick, result.sendAt, s.log);
+        return summary(result);
+      },
+    });
+  }
+  return tools;
+}
+
+export function buildTools(scope: RunScope) {
+  return { ...readTools(scope), ...proposeTools(scope) };
+}

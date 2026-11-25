@@ -1,0 +1,191 @@
+import { STREAM } from '@rusuban/shared';
+import { desc, eq, lt } from 'drizzle-orm';
+import { Hono, type MiddlewareHandler } from 'hono';
+import { streamSSE } from 'hono/streaming';
+import { z } from 'zod';
+import { deviceForToken, deviceIsLive, listDevices, revokeDevice } from '../auth/pairing.ts';
+import { recordActivity } from '../core/activity.ts';
+import { follow, GLOBAL_STREAM, latestSeq } from '../core/events.ts';
+import { sendPush, vapidKeys } from '../core/push.ts';
+import { closeDeviceStreams, trackStream } from '../core/streams.ts';
+import { activity, pushReceipts, pushTokens } from '../db/schema.ts';
+import { approvalRoutes } from './approvals.ts';
+import { chatRoutes } from './chat.ts';
+import { type AppEnv, clientIp, type Deps } from './context.ts';
+import { deviceView } from './pair.ts';
+
+/** Bearer device token on every /api route (PLAN §2.7). */
+const auth =
+  ({ db }: Deps): MiddlewareHandler<AppEnv> =>
+  async (c, next) => {
+    const header = c.req.header('authorization') ?? '';
+    const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
+    const device = token ? deviceForToken(db, token) : undefined;
+    if (!device) return c.json({ error: 'unauthorized' }, 401);
+    c.set('device', device);
+    await next();
+  };
+
+const ownerOnly: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.get('device').role !== 'owner') return c.json({ error: 'forbidden' }, 403);
+  await next();
+};
+
+const pushTokenBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('expo'), token: z.string().min(10).max(200) }),
+  z.object({
+    kind: z.literal('webpush'),
+    subscription: z.object({
+      endpoint: z.url().max(1000),
+      keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
+    }),
+  }),
+]);
+
+const ACTIVITY_PAGE_MAX = 100;
+
+export function apiRoutes(deps: Deps) {
+  const { db, config } = deps;
+  const app = new Hono<AppEnv>();
+  app.use('*', auth(deps));
+
+  app.get('/whoami', (c) => {
+    const { ip, source } = clientIp(c);
+    return c.json({ device: deviceView(c.get('device')), ip, ipSource: source });
+  });
+
+  app.use('*', ownerOnly);
+
+  /**
+   * The global feed: replays everything after `?after=` (or Last-Event-ID), then follows live,
+   * with a comment ping every 15 s. Never throws inside the stream (an SSE error event would
+   * break clients that parse every event).
+   */
+  app.get('/stream', (c) => {
+    const asked = Number(c.req.query('after') ?? c.req.header('last-event-id') ?? 0) || 0;
+    // A cursor ahead of the log (after a Rewind restored an older database) would wait forever
+    // for numbers that were reused; the client is told to reload and follows from the end.
+    const newest = latestSeq(db, GLOBAL_STREAM);
+    const reset = asked > newest;
+    const after = reset ? newest : asked;
+    return streamSSE(c, async (stream) => {
+      // Listen for the close first: a client that leaves during the replay must still end the
+      // stream (and its ping timer), or both live on with nobody reading.
+      const closed = new Promise<void>((resolve) => stream.onAbort(resolve));
+      const deviceId = c.get('device').id;
+      const untrack = trackStream(deviceId, () => stream.abort());
+      const feed = follow(db, GLOBAL_STREAM, after, async (row) => {
+        if (stream.aborted) return;
+        await stream.writeSSE({
+          id: String(row.seq),
+          event: row.type,
+          data: JSON.stringify(row.payload),
+        });
+      });
+      // Each ping also re-checks the device, so a revoke made elsewhere (the CLI) ends the stream.
+      const ping = setInterval(() => {
+        if (!deviceIsLive(db, deviceId)) {
+          stream.abort();
+          return;
+        }
+        void stream.write(': ping\n\n').catch(() => stream.abort());
+      }, STREAM.keepAliveMs);
+      try {
+        await stream.writeSSE({ event: 'ready', data: JSON.stringify({ after, reset }) });
+        await Promise.race([feed.ready, closed]);
+        await closed;
+      } catch (err) {
+        deps.log(`[stream] ended: ${String(err)}`);
+      } finally {
+        clearInterval(ping);
+        feed.stop();
+        untrack();
+      }
+    });
+  });
+
+  app.get('/activity', (c) => {
+    const before = Number(c.req.query('before') ?? 0);
+    const limit = Math.min(Number(c.req.query('limit') ?? 50) || 50, ACTIVITY_PAGE_MAX);
+    const rows = db
+      .select()
+      .from(activity)
+      .where(before > 0 ? lt(activity.id, before) : undefined)
+      .orderBy(desc(activity.id))
+      .limit(limit)
+      .all();
+    return c.json({ items: rows, nextBefore: rows.length === limit ? rows.at(-1)?.id : null });
+  });
+
+  app.get('/devices', (c) => c.json({ items: listDevices(db).map(deviceView) }));
+
+  app.delete('/devices/:id', (c) => {
+    const id = c.req.param('id');
+    if (!revokeDevice(db, id)) return c.json({ error: 'not_found' }, 404);
+    closeDeviceStreams(id);
+    recordActivity(db, {
+      kind: 'device_revoked',
+      title: 'Removed a device',
+      startedBy: 'you',
+      outcome: 'done',
+      detail: { deviceId: id, by: c.get('device').id },
+    });
+    return c.json({ ok: true });
+  });
+
+  app.get('/push/vapid', (c) => c.json({ publicKey: vapidKeys(db).publicKey }));
+
+  app.post('/push/tokens', async (c) => {
+    const parsed = pushTokenBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
+    const deviceId = c.get('device').id;
+    const body = parsed.data;
+    const values =
+      body.kind === 'expo'
+        ? { deviceId, kind: body.kind, token: body.token, subscription: null }
+        : {
+            deviceId,
+            kind: body.kind,
+            token: body.subscription.endpoint,
+            subscription: body.subscription,
+          };
+    const row = db
+      .insert(pushTokens)
+      .values(values)
+      .onConflictDoUpdate({
+        target: pushTokens.token,
+        set: { deviceId, subscription: values.subscription, disabledAt: null },
+      })
+      .returning()
+      .get();
+    return c.json({ id: row.id }, 201);
+  });
+
+  app.delete('/push/tokens/:id', (c) => {
+    const id = Number(c.req.param('id'));
+    const changes = db.transaction(
+      (tx) => {
+        tx.delete(pushReceipts).where(eq(pushReceipts.pushTokenId, id)).run();
+        return tx.delete(pushTokens).where(eq(pushTokens.id, id)).run().changes;
+      },
+      { behavior: 'immediate' },
+    );
+    return changes ? c.json({ ok: true }) : c.json({ error: 'not_found' }, 404);
+  });
+
+  /** Sends a test notification to the calling device only. */
+  app.post('/push/test', async (c) => {
+    if (!config.PUBLIC_URL) return c.json({ error: 'public_url_unset' }, 503);
+    const summary = await sendPush(
+      db,
+      { title: 'Rusuban', body: 'Notifications work on this device.', url: '/' },
+      { publicUrl: config.PUBLIC_URL, deviceIds: [c.get('device').id] },
+    );
+    return c.json(summary);
+  });
+
+  app.route('/', chatRoutes(deps));
+  app.route('/', approvalRoutes(deps));
+
+  return app;
+}

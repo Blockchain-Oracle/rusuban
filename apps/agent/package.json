@@ -1,0 +1,40 @@
+{
+  "name": "@rusuban/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "node build.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc -p .",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.108",
+    "@ai-sdk/google": "4.0.126",
+    "@ai-sdk/openai": "4.0.123",
+    "@ai-sdk/openai-compatible": "3.0.94",
+    "@hono/node-server": "2.1.11",
+    "@rusuban/shared": "workspace:*",
+    "@rusuban/sprites": "workspace:*",
+    "@upstash/qstash": "2.13.0",
+    "ai": "7.0.181",
+    "better-sqlite3": "13.2.0",
+    "drizzle-orm": "0.45.4",
+    "expo-server-sdk": "8.0.0",
+    "hono": "4.13.22",
+    "hono-rate-limiter": "0.5.4",
+    "web-push": "4.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "24.19.4",
+    "@types/web-push": "3.6.4",
+    "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15"
+  }
+}

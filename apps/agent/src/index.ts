@@ -1,0 +1,61 @@
+import { serve } from '@hono/node-server';
+import { createApp } from './app.ts';
+import { recoverConversations, wireContinuations } from './brain/runs.ts';
+import { runCli } from './cli.ts';
+import { loadConfig } from './config.ts';
+import { recordActivity } from './core/activity.ts';
+import { vapidKeys } from './core/push.ts';
+import { closeAllStreams } from './core/streams.ts';
+import { ensureSystemTimers } from './core/system.ts';
+import { createWorker, recoverAtBoot } from './core/worker.ts';
+import { dbFile, openDb } from './db/client.ts';
+
+const config = loadConfig();
+const db = openDb(dbFile(config.DATA_DIR));
+const log = (msg: string) => console.log(msg);
+
+const command = process.argv[2];
+if (command) process.exit(await runCli(db, config, process.argv.slice(2)));
+
+// Boot (PLAN §2.1): recover from whatever the last process left, make sure the housekeeping
+// timers exist, then serve. Every cold start is a wake, recorded for the live view.
+const { conversations: cut, ...recovered } = recoverAtBoot(db);
+recoverConversations(db, cut);
+ensureSystemTimers(db);
+vapidKeys(db);
+recordActivity(db, {
+  kind: 'boot',
+  title: `Started ${config.RUSUBAN_VERSION}`,
+  startedBy: 'system',
+  detail: { ...recovered, tickConfigured: Boolean(config.QSTASH_CURRENT_SIGNING_KEY) },
+});
+
+const worker = createWorker({ db, config, log });
+wireContinuations(db, (reason) => worker.kick(reason));
+const app = createApp({ db, config, worker, log });
+
+const server = serve({ fetch: app.fetch, port: config.PORT }, (info) => {
+  log(`[agent] rusuban ${config.RUSUBAN_VERSION} listening on :${info.port}`);
+  void worker.kick('boot').catch((err) => log(`[worker] boot drain failed: ${String(err)}`));
+});
+
+/** A stuck shutdown is cut off after this long so a restart is never held up. */
+const SHUTDOWN_GRACE_MS = 5_000;
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    log(`[agent] ${signal}, shutting down`);
+    // Open SSE streams never end on their own; close them so server.close() can finish.
+    closeAllStreams();
+    const exit = (code: number) => {
+      try {
+        db.$client.close();
+      } finally {
+        process.exit(code);
+      }
+    };
+    server.close(() => exit(0));
+    if ('closeIdleConnections' in server) server.closeIdleConnections();
+    setTimeout(() => exit(0), SHUTDOWN_GRACE_MS).unref();
+  });
+}
