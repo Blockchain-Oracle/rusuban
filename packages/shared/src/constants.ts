@@ -167,3 +167,40 @@ export const BROWSER = {
 export const PUSH = {
   receiptCheckAfterMs: 15 * MS.minute,
 } as const;
+
+/** The workshop Sprite: code tasks and mini-app builds (PLAN S08, §2.8.5). */
+export const WORKSHOP = {
+  /** A whole job, from the repo arriving to the diff leaving. */
+  jobTimeoutMs: 25 * MS.minute,
+  /** Dependency install before the coding agent starts (scripts off). */
+  installTimeoutMs: 4 * MS.minute,
+  /** Ctrl+C first, then a hard stop this long after. */
+  cancelGraceMs: 10 * MS.second,
+  /** Device-code sign-in: the code OpenAI shows is valid this long. */
+  loginTtlMs: 15 * MS.minute,
+  maxRepoBytes: 60 * 1024 * 1024,
+  maxDiffBytes: 1024 * 1024,
+  maxFileBytes: 2 * 1024 * 1024,
+  maxChangedBytes: 25 * 1024 * 1024,
+  maxChangedFiles: 300,
+  /** A mini-app is one self-contained HTML file. */
+  maxAppBytes: 400 * 1024,
+  /** Lines of command output kept per step. */
+  outputTailChars: 4_000,
+  /** Finished jobs kept on the workshop disk. */
+  keepJobs: 20,
+} as const;
+
+/** Code tasks and mini-apps on the agent side (PLAN S08). */
+export const CODE = {
+  /** Repos the owner can pick from (most recently pushed first). */
+  repoListLimit: 100,
+  /** Repos the agent may work on at once. */
+  maxPickedRepos: 30,
+  /** The branch prefix for pull requests Rusuban opens. */
+  branchPrefix: 'rusuban/',
+  /** Blob uploads in parallel when publishing a pull request. */
+  blobConcurrency: 4,
+  /** Rows a mini-app's data snapshot may carry per dataset. */
+  appRowLimit: 500,
+} as const;

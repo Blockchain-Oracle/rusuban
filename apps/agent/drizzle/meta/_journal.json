@@ -50,6 +50,13 @@
       "when": 1795641004758,
       "tag": "0006_s07_web",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795645000511,
+      "tag": "0007_s08_code_apps",
+      "breakpoints": true
     }
   ]
 }

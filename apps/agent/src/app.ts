@@ -10,6 +10,8 @@ import type { AppEnv, Deps } from './http/context.ts';
 import { hookRoutes } from './http/hooks.ts';
 import { pairRoutes } from './http/pair.ts';
 import { publicRoutes } from './http/public.ts';
+import { activeShare } from './modules/apps/apps.ts';
+import { renderApp, SHARE_CSP } from './modules/apps/render.ts';
 
 /** A request after this much silence means the Sprite had gone to sleep (it idles out at ~30 s). */
 const WAKE_GAP_MS = MS.minute;
@@ -64,6 +66,20 @@ export function createApp(deps: Deps) {
       insideSprite: insideSprite(),
     }),
   );
+
+  /**
+   * A shared mini-app (PLAN §2.8.13): read-only, the frozen snapshot the share card approved,
+   * served with a sandbox CSP so the page has an opaque origin and no network.
+   */
+  app.get('/s/:token', (c) => {
+    const share = activeShare(db, c.req.param('token'));
+    c.header('Cache-Control', 'no-store');
+    c.header('Referrer-Policy', 'no-referrer');
+    c.header('X-Content-Type-Options', 'nosniff');
+    if (!share) return c.text('This link was turned off or never existed.', 404);
+    c.header('Content-Security-Policy', SHARE_CSP);
+    return c.html(renderApp(share.html, share.link.snapshot));
+  });
 
   app.route('/pair', pairRoutes(deps));
   app.route('/api', apiRoutes(deps));

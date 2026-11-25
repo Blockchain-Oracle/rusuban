@@ -51,6 +51,7 @@ const STEPS = [
   'elevenlabs',
   'qstash',
   'deploy',
+  'workshop',
   'probe',
 ] as const;
 type StepName = (typeof STEPS)[number];
@@ -713,8 +714,12 @@ async function elevenlabsSetup(): Promise<void> {
   }
 }
 
-async function pushFiles(files: string[], remoteDir: string): Promise<boolean> {
-  const mk = await sprite(['exec', '-s', SPRITE.agentName, '--', 'mkdir', '-p', remoteDir]);
+async function pushFiles(
+  files: string[],
+  remoteDir: string,
+  target: string = SPRITE.agentName,
+): Promise<boolean> {
+  const mk = await sprite(['exec', '-s', target, '--', 'mkdir', '-p', remoteDir]);
   if (mk.code !== 0) {
     fail(`mkdir ${remoteDir}: ${mk.stderr.trim() || mk.stdout.trim()}`);
     return false;
@@ -723,13 +728,19 @@ async function pushFiles(files: string[], remoteDir: string): Promise<boolean> {
   // slash, so a single file gets its full remote path; several files go into the directory.
   const [only] = files;
   const dest = files.length === 1 && only ? `${remoteDir}/${basename(only)}` : `${remoteDir}/`;
-  const res = await sprite(['file', 'push', '-p', ...files, `${SPRITE.agentName}:${dest}`]);
+  const res = await sprite(['file', 'push', '-p', ...files, `${target}:${dest}`]);
   if (res.code !== 0) fail(`push to ${remoteDir}: ${res.stderr.trim() || res.stdout.trim()}`);
   return res.code === 0;
 }
 
 /** Verify-only secrets for the agent (QStash signing keys), loaded after agent.env. */
 const SECRETS_ENV = `${REMOTE_ROOT}/secrets.env`;
+/**
+ * The workshop's address and the request-signing secret it shares with the agent (PLAN §2.8.5).
+ * The same path on both Sprites: the agent's copy holds the URL and secret, the workshop's its
+ * service settings and the secret.
+ */
+const WORKSHOP_ENV = `${REMOTE_ROOT}/workshop.env`;
 /** Upstash tokens belong to a region; the default host first, then the regional ones. */
 const QSTASH_URLS = [
   'https://qstash.upstash.io',
@@ -955,7 +966,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
     '--cmd',
     'node',
     '--args',
-    `--env-file=${REMOTE_ROOT}/agent.env,--env-file-if-exists=${SECRETS_ENV},${remote}/server.mjs`,
+    `--env-file=${REMOTE_ROOT}/agent.env,--env-file-if-exists=${SECRETS_ENV},--env-file-if-exists=${WORKSHOP_ENV},${remote}/server.mjs`,
     '--dir',
     remote,
     '--http-port',
@@ -995,6 +1006,177 @@ async function deployAgent(state: State, root: string): Promise<void> {
   }
   fail(
     '/health did not answer; check `sprite exec -s rusuban-agent -- cat /.sprite/logs/services/agent.log`',
+  );
+}
+
+/** Writes a private file (mode 600) on a Sprite without the contents touching the process list. */
+async function pushPrivate(target: string, path: string, text: string): Promise<boolean> {
+  const tmp = join(tmpdir(), `rusuban-${randomBytes(6).toString('hex')}.env`);
+  await writeFile(tmp, text, { mode: 0o600 });
+  try {
+    const res = await sprite(['file', 'push', tmp, `${target}:${path}`]);
+    if (res.code !== 0) {
+      fail(`write ${path} on ${target}: ${res.stderr.trim()}`);
+      return false;
+    }
+  } finally {
+    await rm(tmp, { force: true });
+  }
+  await sprite(['exec', '-s', target, '--', 'chmod', '600', path]);
+  return true;
+}
+
+/**
+ * Where the workshop may reach (PLAN §2.8.5): the connector gateway, the npm registry for
+ * dependency installs (scripts off), and OpenAI's sign-in and ChatGPT hosts for Codex on a
+ * subscription. Nothing else resolves, so code a job runs has nowhere to send anything.
+ */
+const WORKSHOP_EGRESS = [
+  'api.sprites.dev',
+  'registry.npmjs.org',
+  'auth.openai.com',
+  'api.openai.com',
+  'chatgpt.com',
+  '*.chatgpt.com',
+];
+
+/**
+ * The workshop (PLAN S08): its service, a fresh signing secret on both Sprites, a public URL
+ * (every route but /health checks the agent's signature), and the egress allowlist.
+ */
+async function deployWorkshop(state: State, root: string): Promise<void> {
+  const dist = join(root, 'apps/workshop/dist');
+  if (!existsSync(join(dist, 'server.mjs'))) {
+    fail(
+      'apps/workshop/dist/server.mjs missing — run `pnpm --filter @rusuban/workshop build` first',
+    );
+    return;
+  }
+  const remote = `${REMOTE_ROOT}/workshop`;
+  const target = SPRITE.workshopName;
+  if (
+    !(await pushFiles(
+      [join(dist, 'server.mjs'), join(dist, 'server.mjs.map'), join(dist, 'package.json')],
+      remote,
+      target,
+    ))
+  )
+    return;
+  const install = await sprite([
+    'exec',
+    '-s',
+    target,
+    '--dir',
+    remote,
+    '--',
+    'npm',
+    'install',
+    '--omit=dev',
+    '--no-audit',
+    '--no-fund',
+  ]);
+  if (install.code !== 0) {
+    fail(`npm install on the workshop: ${install.stderr.trim().slice(-400)}`);
+    return;
+  }
+  ok('workshop bundle pushed and its dependencies installed');
+
+  const pub = await sprite(['url', 'update', '--auth', 'public', '-s', target]);
+  if (pub.code !== 0) {
+    fail(`making the workshop URL public: ${pub.stderr.trim()}`);
+    return;
+  }
+  const workshopUrl = (await sprite(['url', '-s', target])).stdout.match(
+    /https:\/\/\S+\.sprites\.app/,
+  )?.[0];
+  if (!workshopUrl) {
+    fail('could not read the workshop URL');
+    return;
+  }
+  ok(`workshop URL ${workshopUrl} (public; every route but /health needs the agent's signature)`);
+
+  // A fresh secret on every run: both Sprites get it in the same step, so they always match.
+  const secret = randomBytes(32).toString('hex');
+  const version = `v${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
+  const workshopEnv = [
+    `PORT=${SPRITE.httpPort}`,
+    'NODE_ENV=production',
+    `RUSUBAN_VERSION=${version}`,
+    `DATA_DIR=${REMOTE_ROOT}/workshop-data`,
+    `WORKSHOP_SECRET=${secret}`,
+  ].join('\n');
+  if (!(await pushPrivate(target, WORKSHOP_ENV, `${workshopEnv}\n`))) return;
+  if (
+    !(await pushPrivate(
+      SPRITE.agentName,
+      WORKSHOP_ENV,
+      `WORKSHOP_URL=${workshopUrl}\nWORKSHOP_SECRET=${secret}\n`,
+    ))
+  )
+    return;
+  ok('signing secret written to both Sprites (never shown, never saved on this Mac)');
+
+  await sprite(['exec', '-s', target, '--', 'sprite-env', 'services', 'delete', 'workshop']);
+  const created = await sprite([
+    'exec',
+    '-s',
+    target,
+    '--',
+    'sprite-env',
+    'services',
+    'create',
+    'workshop',
+    '--cmd',
+    'node',
+    '--args',
+    `--env-file=${WORKSHOP_ENV},${remote}/server.mjs`,
+    '--dir',
+    remote,
+    '--http-port',
+    String(SPRITE.httpPort),
+    '--no-stream',
+  ]);
+  if (created.code !== 0) {
+    fail(`workshop service: ${created.stderr.trim() || created.stdout.trim()}`);
+    return;
+  }
+  ok('workshop service registered on port 8080');
+
+  const policy = await spritesApi('POST', `/v1/sprites/${target}/policy/network`, {
+    rules: WORKSHOP_EGRESS.map((domain) => ({ domain, action: 'allow' })),
+  });
+  if (policy.status < 300) ok(`workshop egress limited to ${WORKSHOP_EGRESS.join(', ')}`);
+  else warn(`network policy: HTTP ${policy.status} ${policy.text.slice(0, 200)}`);
+
+  const cp = await sprite([
+    'checkpoint',
+    'create',
+    '--comment',
+    `workshop ${version}`,
+    '-s',
+    target,
+  ]);
+  if (cp.code === 0) ok(`checkpoint "workshop ${version}"`);
+  else warn(`checkpoint: ${cp.stderr.trim()}`);
+
+  // The agent reads workshop.env at start: restart it so it has the new secret.
+  await restartAgentService();
+  info('calling the workshop /health (this wakes it)…');
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const res = await fetch(`${workshopUrl}/health`, { signal: AbortSignal.timeout(15_000) });
+      if (res.ok) {
+        ok(`/health → ${await res.text()}`);
+        return;
+      }
+      warn(`/health → HTTP ${res.status}`);
+    } catch (err) {
+      warn(`/health → ${String(err)}`);
+    }
+    await sleep(3_000);
+  }
+  fail(
+    `the workshop did not answer; check \`sprite exec -s ${target} -- cat /.sprite/logs/services/workshop.log\``,
   );
 }
 
@@ -1132,6 +1314,11 @@ async function main(): Promise<void> {
   if (run('deploy')) {
     step(++n, total, 'Deploy the agent and check /health');
     await deployAgent(state, root);
+    await saveState(state);
+  }
+  if (run('workshop')) {
+    step(++n, total, 'Workshop for code tasks and mini-apps');
+    await deployWorkshop(state, root);
     await saveState(state);
   }
   if (run('probe')) {

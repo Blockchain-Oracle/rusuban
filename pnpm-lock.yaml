@@ -269,6 +269,31 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
 
+  apps/workshop:
+    dependencies:
+      '@hono/node-server':
+        specifier: 2.1.11
+        version: 2.1.11(hono@4.13.22)
+      '@rusuban/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@rusuban/sprites':
+        specifier: workspace:*
+        version: link:../../packages/sprites
+      hono:
+        specifier: 4.13.22
+        version: 4.13.22
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.4
+        version: 24.19.4
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
   packages/brand: {}
 
   packages/shared:

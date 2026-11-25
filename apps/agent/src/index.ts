@@ -4,12 +4,15 @@ import { recoverConversations, wireContinuations } from './brain/runs.ts';
 import { runCli } from './cli.ts';
 import { loadConfig } from './config.ts';
 import { recordActivity } from './core/activity.ts';
+import { gateway } from './core/gateway.ts';
 import { vapidKeys } from './core/push.ts';
 import { closeAllStreams } from './core/streams.ts';
 import { ensureSystemTimers } from './core/system.ts';
 import { createWorker, recoverAtBoot } from './core/worker.ts';
 import { dbFile, openDb } from './db/client.ts';
+import { wireApps } from './modules/apps/apps.ts';
 import { wireCalls } from './modules/calls/calls.ts';
+import { wireCode } from './modules/code/code.ts';
 import { wireErrands } from './modules/errands/errands.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
@@ -51,6 +54,8 @@ recordActivity(db, {
 const worker = createWorker({ db, config, log });
 wireCalls(db, config, log);
 wireErrands(db, config, log);
+wireCode(db, config, () => gateway(db, log), log);
+wireApps(db, config, () => gateway(db, log), log);
 wireContinuations(db, (reason) => worker.kick(reason));
 const app = createApp({ db, config, worker, log });
 

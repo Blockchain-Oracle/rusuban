@@ -1,5 +1,14 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
 
 /**
  * SQLite schema, S01 core (PLAN §2.2). Times are epoch milliseconds; JSON columns are text.
@@ -669,4 +678,164 @@ export const errands = sqliteTable(
     updatedAt: integer('updated_at').notNull().default(nowMs),
   },
   (t) => [index('errands_status_idx').on(t.status, t.updatedAt)],
+);
+
+// ── S08: code tasks and mini-apps ──────────────────────────────────────────
+
+export type CodeEngine = 'codex' | 'claude';
+export type CodeAuth = 'chatgpt' | 'api_key';
+export type CodeTaskStatus =
+  | 'queued'
+  | 'fetching'
+  | 'running'
+  | 'ready'
+  | 'no_changes'
+  | 'failed'
+  | 'cancelled'
+  | 'pr_open'
+  | 'pr_closed';
+
+/** One line of a job's live steps, as the app shows it. */
+export interface CodeStep {
+  seq: number;
+  at: number;
+  kind: 'status' | 'note' | 'message' | 'command' | 'files' | 'plan' | 'error';
+  text: string;
+  /** Commands: running or done, the exit code and the output's tail. */
+  ref?: string;
+  state?: 'running' | 'done';
+  exitCode?: number | null;
+  output?: string | null;
+  items?: { text: string; done: boolean }[];
+}
+
+export const codeTasks = sqliteTable(
+  'code_tasks',
+  {
+    id: text('id').primaryKey(),
+    repo: text('repo').notNull(),
+    baseBranch: text('base_branch').notNull(),
+    baseSha: text('base_sha'),
+    task: text('task').notNull(),
+    engine: text('engine').$type<CodeEngine>().notNull(),
+    auth: text('auth').$type<CodeAuth>().notNull(),
+    status: text('status').$type<CodeTaskStatus>().notNull().default('queued'),
+    conversationId: text('conversation_id'),
+    steps: text('steps', { mode: 'json' }).$type<CodeStep[]>().notNull().default([]),
+    /** Last workshop event read, so a dropped stream picks up where it was. */
+    lastSeq: integer('last_seq').notNull().default(0),
+    summary: text('summary'),
+    notes: text('notes', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    diff: text('diff'),
+    diffTruncated: integer('diff_truncated', { mode: 'boolean' }).notNull().default(false),
+    stat: text('stat', { mode: 'json' }).$type<{
+      files: number;
+      additions: number;
+      deletions: number;
+    } | null>(),
+    tests: text('tests', { mode: 'json' }).$type<{
+      command: string;
+      exitCode: number | null;
+      output: string;
+    } | null>(),
+    usage: text('usage', { mode: 'json' }).$type<{ input: number; output: number } | null>(),
+    error: text('error'),
+    approvalId: text('approval_id'),
+    prNumber: integer('pr_number'),
+    prUrl: text('pr_url'),
+    branch: text('branch'),
+    startedAt: integer('started_at'),
+    endedAt: integer('ended_at'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [index('code_tasks_status_idx').on(t.status, t.updatedAt)],
+);
+
+/** Every file a code task changed, in full: the pull request is built from these rows. */
+export const codeFiles = sqliteTable(
+  'code_files',
+  {
+    taskId: text('task_id').notNull(),
+    path: text('path').notNull(),
+    status: text('status').$type<'added' | 'modified' | 'deleted'>().notNull(),
+    mode: text('mode').$type<'100644' | '100755' | '120000'>().notNull(),
+    sha256: text('sha256'),
+    content: blob('content', { mode: 'buffer' }),
+    binary: integer('binary', { mode: 'boolean' }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.path] })],
+);
+
+export type MiniAppStatus = 'building' | 'review' | 'published' | 'failed' | 'archived';
+
+export const miniApps = sqliteTable(
+  'mini_apps',
+  {
+    id: text('id').primaryKey(),
+    title: text('title').notNull(),
+    want: text('want').notNull(),
+    /** Datasets the page may see (money, calls, watchers…); part of what publishing approves. */
+    scopes: text('scopes', { mode: 'json' }).$type<string[]>().notNull(),
+    status: text('status').$type<MiniAppStatus>().notNull().default('building'),
+    engine: text('engine').$type<CodeEngine>().notNull(),
+    auth: text('auth').$type<CodeAuth>().notNull(),
+    /** The latest build, waiting for (or past) review. */
+    draftHtml: text('draft_html'),
+    draftHash: text('draft_hash'),
+    /** What is live in the app: only ever set by an approved publish card. */
+    publishedVersion: integer('published_version'),
+    publishedHtml: text('published_html'),
+    publishedHash: text('published_hash'),
+    publishedScopes: text('published_scopes', { mode: 'json' }).$type<string[] | null>(),
+    publishedAt: integer('published_at'),
+    approvalId: text('approval_id'),
+    /** The workshop job of the latest build (a new one per build). */
+    jobId: text('job_id'),
+    steps: text('steps', { mode: 'json' }).$type<CodeStep[]>().notNull().default([]),
+    lastSeq: integer('last_seq').notNull().default(0),
+    summary: text('summary'),
+    error: text('error'),
+    conversationId: text('conversation_id'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [index('mini_apps_status_idx').on(t.status, t.updatedAt)],
+);
+
+export const appVersions = sqliteTable(
+  'app_versions',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    appId: text('app_id').notNull(),
+    version: integer('version').notNull(),
+    html: text('html').notNull(),
+    htmlHash: text('html_hash').notNull(),
+    scopes: text('scopes', { mode: 'json' }).$type<string[]>().notNull(),
+    approvalId: text('approval_id'),
+    publishedAt: integer('published_at').notNull(),
+  },
+  (t) => [uniqueIndex('app_versions_app_version_idx').on(t.appId, t.version)],
+);
+
+/**
+ * Read-only share links: a frozen snapshot of the approved data, served with the page under a
+ * sandbox CSP (PLAN §2.8.13). Revoking stops the link at once.
+ */
+export const shareLinks = sqliteTable(
+  'share_links',
+  {
+    id: text('id').primaryKey(),
+    appId: text('app_id').notNull(),
+    token: text('token').unique(),
+    status: text('status').$type<'pending' | 'active' | 'revoked'>().notNull().default('pending'),
+    version: integer('version').notNull(),
+    snapshot: text('snapshot', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
+    snapshotHash: text('snapshot_hash').notNull(),
+    approvalId: text('approval_id'),
+    views: integer('views').notNull().default(0),
+    createdAt: createdAt(),
+    revokedAt: integer('revoked_at'),
+  },
+  (t) => [index('share_links_app_idx').on(t.appId)],
 );

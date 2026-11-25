@@ -176,7 +176,7 @@ async function runOne(
     finish(deps.db, o, a, 'not_run', { error: 'connector gateway unavailable' });
     return true;
   }
-  const ctx = { gw, config: deps.config };
+  const ctx = { gw, config: deps.config, db: deps.db };
   try {
     if (a.kind === UNDO_KIND) {
       const p = a.payload as { of: string; ofKind: string; undo: Record<string, unknown> };

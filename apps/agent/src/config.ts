@@ -53,6 +53,16 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  /** The workshop's public URL and the request-signing secret it shares with the agent (S08). */
+  WORKSHOP_URL: z
+    .string()
+    .url()
+    .optional()
+    .transform((v) => (v ? v.replace(/\/+$/, '') : undefined)),
+  WORKSHOP_SECRET: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.length >= 32 ? v : undefined)),
 });
 
 export type Config = z.infer<typeof schema>;

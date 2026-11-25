@@ -11,7 +11,7 @@
     "fix": "biome check --write .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "build:sprite": "pnpm --filter @rusuban/agent --filter @rusuban/scripts --filter @rusuban/installer build",
+    "build:sprite": "pnpm --filter @rusuban/agent --filter @rusuban/workshop --filter @rusuban/scripts --filter @rusuban/installer build",
     "setup:owner": "pnpm build:sprite && node apps/installer/dist/install.mjs",
     "deploy:agent": "pnpm build:sprite && node apps/installer/dist/install.mjs --step=deploy"
   },

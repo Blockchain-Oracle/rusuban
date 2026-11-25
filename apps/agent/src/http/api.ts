@@ -12,6 +12,7 @@ import { activity, pushReceipts, pushTokens } from '../db/schema.ts';
 import { approvalRoutes } from './approvals.ts';
 import { callRoutes } from './calls.ts';
 import { chatRoutes } from './chat.ts';
+import { codeRoutes } from './code.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 import { errandRoutes } from './errands.ts';
 import { itemRoutes } from './items.ts';
@@ -196,6 +197,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', callRoutes(deps));
   app.route('/', watcherRoutes(deps));
   app.route('/', errandRoutes(deps));
+  app.route('/', codeRoutes(deps));
 
   return app;
 }

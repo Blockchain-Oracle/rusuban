@@ -2,6 +2,7 @@ import { APPROVAL } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { z } from 'zod';
 import type { Config } from '../config.ts';
+import type { Db } from '../db/client.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import {
   agentIsIntact,
@@ -12,6 +13,7 @@ import {
   outsideCallingHours,
   placeCall,
 } from '../integrations/elevenlabs.ts';
+import { appPublishKind, appShareKind, codePrKind } from './kinds-code.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
 
 /**
@@ -21,17 +23,15 @@ import { resolveEvent, resolveThread } from './targets.ts';
  * taken back. The executor runs these; the model never can.
  */
 
-/** An executor saying, for certain, that nothing happened (the provider refused before acting). */
-export class NotRunError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'NotRunError';
-  }
-}
+import { NotRunError } from './not-run.ts';
+
+export { NotRunError };
 
 export interface ExecContext {
   gw: GatewayClient;
   config: Config;
+  /** The executor passes the database for kinds whose payload points at stored rows (code.pr). */
+  db?: Db;
 }
 
 export interface Executed {
@@ -705,6 +705,9 @@ export const ACTION_KINDS = new Map<string, ActionKind>(
     erase(placeCallKind),
     erase(errandPlanKind),
     erase(browserActKind),
+    erase(codePrKind),
+    erase(appPublishKind),
+    erase(appShareKind),
   ].map((k) => [k.kind, k]),
 );
 

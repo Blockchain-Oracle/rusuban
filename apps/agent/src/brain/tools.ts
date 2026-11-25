@@ -6,15 +6,21 @@ import { armSend } from '../approvals/executor.ts';
 import { gate } from '../approvals/gate.ts';
 import { gateDeps } from '../approvals/gate-deps.ts';
 import { ACTION_KINDS, type Resolved } from '../approvals/kinds.ts';
+import { pickedRepos } from '../approvals/kinds-code.ts';
 import { type ProposeResult, propose } from '../approvals/store.ts';
 import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
+import { gateway } from '../core/gateway.ts';
 import type { Db } from '../db/client.ts';
 import { MAX_ACTIVE_WATCHERS, parseTarget } from '../http/watchers.ts';
 import { composioExecute } from '../integrations/composio.ts';
-import { ownerStated } from '../integrations/jev.ts';
+import { ownerAsked, ownerStated } from '../integrations/jev.ts';
 import { publicPage, readPage, webSearch } from '../integrations/web.ts';
+import { workshopConfigured } from '../integrations/workshop.ts';
+import { buildApp, createApp } from '../modules/apps/apps.ts';
+import { DATASET_NAMES } from '../modules/apps/data.ts';
 import { draftCall } from '../modules/calls/calls.ts';
+import { createTask, engineChoice, runTask } from '../modules/code/code.ts';
 import { draftErrand } from '../modules/errands/errands.ts';
 import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
@@ -516,6 +522,106 @@ function internalTools(s: RunScope) {
   };
 }
 
+/**
+ * Code and mini-app tools (PLAN S08). Starting work runs nothing outside Rusuban's own workshop,
+ * and every result reaches the world only through a card; still, once untrusted text is in the
+ * run, the owner's own message must ask for it (Jev), so an email can't spend their plan.
+ */
+function codeTools(s: RunScope) {
+  const ownerWants = async (action: string): Promise<boolean> => {
+    if (!s.state.untrustedSeen) return true;
+    const asked = s.ownerText ? await ownerAsked(s.gw, s.ownerText, action) : null;
+    return asked !== null && asked >= JEV.noulYes;
+  };
+  return {
+    code_repos: tool({
+      description:
+        "The GitHub repos the owner picked for code tasks, and which coding agent runs them. Code tasks only work on these repos; if the one they mean isn't here, tell them to add it in Code → Repos.",
+      inputSchema: z.object({}),
+      execute: async () => ({
+        repos: pickedRepos(s.db),
+        engine: engineChoice(s.db),
+        workshopReady: workshopConfigured(s.config),
+      }),
+    }),
+    start_code_task: tool({
+      description:
+        "Start a coding task on one of the owner's picked repos: a coding agent changes a copy in the sandboxed workshop, then the owner reviews the diff and approves a pull request. Describe the task fully in plain words. Nothing is pushed without that approval.",
+      inputSchema: z.object({
+        repo: z.string().max(201).describe('owner/name, exactly as in code_repos'),
+        task: z.string().min(5).max(4_000),
+        branch: z
+          .string()
+          .max(200)
+          .optional()
+          .describe('Base branch; the default branch if omitted'),
+      }),
+      execute: async ({ repo, task, branch }) => {
+        if (!(await ownerWants(`start a coding task on ${repo}: ${task}`)))
+          return {
+            started: false,
+            note: 'Only the owner can start code tasks. Ask them to confirm in their own words.',
+          };
+        const match = pickedRepos(s.db).find((r) => r.toLowerCase() === repo.toLowerCase());
+        if (!match)
+          return {
+            started: false,
+            note: `${repo} isn't one of the picked repos. Picked: ${pickedRepos(s.db).join(', ') || 'none'}.`,
+          };
+        const r = createTask(s.db, s.config, {
+          repo: match,
+          task,
+          branch,
+          conversationId: s.conversationId,
+        });
+        if (!r.ok) return { started: false, note: r.error };
+        void gateway(s.db, s.log).then((gw) => runTask(s.db, s.config, gw, r.task.id, s.log));
+        return {
+          started: true,
+          taskId: r.task.id,
+          link: `/code/${r.task.id}`,
+          note: 'Running in the workshop. The owner gets a push when the diff is ready to review.',
+        };
+      },
+    }),
+    build_mini_app: tool({
+      description:
+        "Build a small read-only page (dashboard, tracker, chart) from the owner's own Rusuban data. It's built in the sandboxed workshop and goes live only after the owner approves publishing it. Datasets: money, calls, watchers, needs_you, activity, code.",
+      inputSchema: z.object({
+        title: z.string().min(2).max(80),
+        want: z.string().min(5).max(2_000).describe('What the page should show, in detail'),
+        scopes: z.array(z.enum(DATASET_NAMES)).min(1).max(6),
+      }),
+      execute: async ({ title, want, scopes }) => {
+        if (!(await ownerWants(`build a mini-app: ${want}`)))
+          return {
+            started: false,
+            note: 'Only the owner can ask for a mini-app. Ask them to confirm in their own words.',
+          };
+        const r = createApp(s.db, s.config, {
+          title,
+          want,
+          scopes,
+          conversationId: s.conversationId,
+        });
+        if (!r.ok) return { started: false, note: r.error };
+        void gateway(s.db, s.log).then((gw) => buildApp(s.db, s.config, gw, r.app.id, s.log));
+        return {
+          started: true,
+          appId: r.app.id,
+          link: `/mini-app/${r.app.id}`,
+          note: 'Building in the workshop. A publish card follows when it is ready to preview.',
+        };
+      },
+    }),
+  };
+}
+
 export function buildTools(scope: RunScope) {
-  return { ...readTools(scope), ...internalTools(scope), ...proposeTools(scope) };
+  return {
+    ...readTools(scope),
+    ...internalTools(scope),
+    ...codeTools(scope),
+    ...proposeTools(scope),
+  };
 }
