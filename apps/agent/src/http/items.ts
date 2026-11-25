@@ -7,7 +7,13 @@ import { getSetting } from '../core/settings.ts';
 import { briefs } from '../db/schema.ts';
 import { briefTimeAndZone, buildBrief } from '../modules/items/brief.ts';
 import type { AgentInbox } from '../modules/items/sources.ts';
-import { openItems, pollStatuses, setItemState, upcomingEvents } from '../modules/items/store.ts';
+import {
+  getItem,
+  openItems,
+  pollStatuses,
+  setItemState,
+  upcomingEvents,
+} from '../modules/items/store.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const HIDE_DAYS = 30;
@@ -26,6 +32,11 @@ export function itemRoutes({ db, config }: Deps) {
   app.get('/items', (c) => {
     const bucket = c.req.query('bucket') === 'can_wait' ? 'can_wait' : 'needs_you';
     return c.json({ items: openItems(db, bucket, 50) });
+  });
+
+  app.get('/items/:id', (c) => {
+    const row = getItem(db, c.req.param('id'));
+    return row ? c.json(row) : c.json({ error: 'not_found' }, 404);
   });
 
   app.get('/brief', (c) => {

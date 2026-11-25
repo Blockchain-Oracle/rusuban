@@ -69,6 +69,10 @@ export function upcomingEvents(db: Db, fromMs: number, toMs: number): Item[] {
     .all();
 }
 
+export function getItem(db: Db, id: string): Item | undefined {
+  return db.select().from(items).where(eq(items.id, id)).get();
+}
+
 export function setItemState(
   db: Db,
   id: string,

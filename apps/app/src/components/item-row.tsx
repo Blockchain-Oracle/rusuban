@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { timeAgo } from '@/lib/format';
-import { canReply, type Item, SOURCE_LOGO, startPrompt, useItemAction } from '@/lib/items';
+import { canReply, type Item, SOURCE_LOGO, useItemAction } from '@/lib/items';
 
 /**
  * One needs-you row (surfaces §2): logo, sender, why, and the actions that fit the item.
@@ -22,7 +22,7 @@ export function ItemRow({ group }: { group: Item[] }) {
   const start = () =>
     router.push({
       pathname: '/chat/[id]',
-      params: { id: crypto.randomUUID(), prompt: startPrompt(item) },
+      params: { id: crypto.randomUUID(), item: item.id },
     });
   return (
     <View className="gap-3 rounded-tile px-3 py-3">

@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
 import { useApproval } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
+import { startPrompt, useItem } from '@/lib/items';
 import { streamingFetch } from '@/lib/net';
 import { RequirePaired, useAgent } from '@/lib/session';
 
@@ -70,7 +71,10 @@ function useHistory(id: string) {
 }
 
 function ChatThread() {
-  const { id, prompt } = useLocalSearchParams<{ id: string; prompt?: string }>();
+  // Opened from a needs-you item: only its id travels in the URL, never the sender or subject.
+  const { id, item } = useLocalSearchParams<{ id: string; item?: string }>();
+  const source = useItem(item);
+  const prompt = source.data ? startPrompt(source.data) : undefined;
   const history = useHistory(id);
   if (!history.data) return <DottedCanvas />;
   return <Thread id={id} initial={toUi(history.data.items)} prompt={prompt} />;
@@ -98,6 +102,13 @@ function Thread({ id, initial, prompt }: { id: string; initial: UIMessage[]; pro
   }, [history.data, busy, chat]);
   // "Reply / Start" on a needs-you item opens here with the request written out, ready to send.
   const [text, setText] = useState(prompt ?? '');
+  const seeded = useRef(Boolean(prompt));
+  useEffect(() => {
+    if (prompt && !seeded.current) {
+      seeded.current = true;
+      setText(prompt);
+    }
+  }, [prompt]);
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
 
   const send = () => {

@@ -49,6 +49,20 @@ export function useNeedsYou() {
   });
 }
 
+/** One item, seeded from the Home list so a chat opened from it fills in at once. */
+export function useItem(id: string | undefined) {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['item', id],
+    enabled: Boolean(id),
+    queryFn: () => api<Item>(agent, `/api/items/${encodeURIComponent(id as string)}`),
+    initialData: () =>
+      queryClient
+        .getQueryData<{ items: Item[] }>(['home', 'items'])
+        ?.items.find((i) => i.id === id),
+  });
+}
+
 export function useBrief() {
   const agent = useAgent();
   return useQuery({ queryKey: ['home', 'brief'], queryFn: () => api<Brief>(agent, '/api/brief') });
@@ -100,11 +114,20 @@ export function useItemAction() {
 /** Mail from a machine (alerts, receipts, notices): nobody reads a reply, so the action is "Ask". */
 const AUTOMATED =
   /^(no-?reply|do-?not-?reply|notifications?|notify|alerts?|security|accounts?|mailer-daemon|billing|updates?|info|news(letter)?)([+.@_-]|$)/i;
-export const canReply = (i: Item) =>
-  (i.source === 'gmail' || i.source === 'agentmail') &&
-  !!i.senderAddress &&
-  !AUTOMATED.test(i.senderAddress) &&
-  !/noreply|no-reply/i.test(i.senderAddress);
+/** Gmail's own tabs: Updates, Promotions, Social and Forums are machine-sent; Primary is people. */
+const MACHINE_TABS = [
+  'CATEGORY_UPDATES',
+  'CATEGORY_PROMOTIONS',
+  'CATEGORY_SOCIAL',
+  'CATEGORY_FORUMS',
+];
+export function canReply(i: Item): boolean {
+  if (i.source !== 'gmail' && i.source !== 'agentmail') return false;
+  if (!i.senderAddress || AUTOMATED.test(i.senderAddress) || /no-?reply/i.test(i.senderAddress))
+    return false;
+  const labels = (i.detail.labels as string[] | undefined) ?? [];
+  return !labels.some((l) => MACHINE_TABS.includes(l));
+}
 
 /** Repeats of the same notice (three "Security alert"s from Google) show as one row. */
 export function groupItems(list: Item[]): Item[][] {
