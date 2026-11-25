@@ -167,3 +167,38 @@ test('a calendar refresh keeps the prep the agent added', () => {
   assert.equal(row?.title, 'Budget (moved)');
   assert.deepEqual(row?.detail, { start: 'y', prep: { key: 'k' } });
 });
+
+test('Box events: others’ comments and shares become items; the owner’s own are skipped', async () => {
+  const { boxItem } = await import('../src/modules/items/box.ts');
+  const comment = boxItem(
+    {
+      event_id: 'ev1',
+      event_type: 'COMMENT_CREATE',
+      created_at: '2026-11-25T10:00:00Z',
+      created_by: { id: 'u2', name: 'Dana', login: 'Dana@Example.com' },
+      source: {
+        type: 'comment',
+        message: 'Can you check row 4?',
+        item: { type: 'file', id: '9', name: 'Budget.xlsx' },
+      },
+    },
+    'u1',
+  );
+  assert.equal(comment?.title, 'Dana commented on "Budget.xlsx"');
+  assert.equal(comment?.url, 'https://app.box.com/file/9');
+  assert.equal(comment?.senderAddress, 'dana@example.com');
+  const own = boxItem(
+    {
+      event_id: 'ev2',
+      event_type: 'ITEM_UPLOAD',
+      created_by: { id: 'u1' },
+      source: { type: 'file', id: '3', name: 'ledger.jsonl' },
+    },
+    'u1',
+  );
+  assert.equal(own, null, 'the agent uploads as the owner');
+  assert.equal(
+    boxItem({ event_id: 'ev3', event_type: 'ITEM_PREVIEW', created_by: { id: 'u2' } }, 'u1'),
+    null,
+  );
+});

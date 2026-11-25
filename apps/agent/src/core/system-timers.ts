@@ -17,6 +17,8 @@ const SYSTEM_TIMERS = [
   { kind: 'poll.calendar', firstMs: MS.minute },
   { kind: 'poll.drive', firstMs: 2 * MS.minute },
   { kind: 'poll.agentmail', firstMs: MS.minute },
+  { kind: 'poll.slack', firstMs: 2 * MS.minute },
+  { kind: 'poll.box', firstMs: 3 * MS.minute },
 ] as const;
 
 export function ensureSystemTimers(db: Db): void {

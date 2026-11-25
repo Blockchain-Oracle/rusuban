@@ -20,7 +20,7 @@ const OVERLAP_S = 10 * 60;
 const FIRST_LOOKBACK_MS = 2 * MS.day;
 const MAX_PAGES = 4;
 const TEXT_LIMIT = 4_000;
-const clip = (s: unknown, n = TEXT_LIMIT) => String(s ?? '').slice(0, n);
+export const clip = (s: unknown, n = TEXT_LIMIT) => String(s ?? '').slice(0, n);
 
 const ADDRESS = /<([^>]+)>/;
 export function splitSender(raw: unknown): { name: string; address: string } {
@@ -30,7 +30,7 @@ export function splitSender(raw: unknown): { name: string; address: string } {
   return { name, address };
 }
 
-function toMs(v: unknown): number {
+export function toMs(v: unknown): number {
   if (typeof v === 'number') return v < 1e12 ? v * 1000 : v;
   const n = Number(v);
   if (Number.isFinite(n) && n > 0) return n < 1e12 ? n * 1000 : n;
@@ -38,7 +38,7 @@ function toMs(v: unknown): number {
   return Number.isNaN(t) ? clock.now() : t;
 }
 
-async function withPoll(
+export async function withPoll(
   ctx: WorkerContext,
   source: string,
   needs: (config: Config, gw: GatewayClient) => boolean,
@@ -349,7 +349,7 @@ export async function pollAgentmail(ctx: WorkerContext): Promise<void> {
   );
 }
 
-const minutes = (n: number) => clock.now() + n * MS.minute;
+export const minutes = (n: number) => clock.now() + n * MS.minute;
 
 onTimer('poll.gmail', async (_t, ctx) => {
   await pollGmail(ctx);
