@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { ApiError } from '@/lib/api';
 import {
   type Approval,
   EDITABLE,
@@ -122,6 +123,16 @@ export function ApprovalCard({
 
       {a.preview.reasons.length && a.status === 'pending' ? (
         <Text className="text-[13px] leading-5 text-muted">{a.preview.reasons.join(' ')}</Text>
+      ) : null}
+
+      {decide.isError && a.status === 'pending' ? (
+        <Text className="text-[13px] leading-5 text-danger">
+          {decide.error instanceof ApiError && decide.error.code === 'expired'
+            ? 'This card expired, so nothing was done.'
+            : decide.error instanceof ApiError && decide.error.code === 'not_pending'
+              ? 'This card was already decided elsewhere.'
+              : "That didn't reach your agent. Check your connection and try again."}
+        </Text>
       ) : null}
 
       {draft ? (
