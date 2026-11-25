@@ -103,7 +103,7 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
       await live.goto('https://automationexercise.com/products');
       const snap = await live.snapshot();
       const ref =
-        snap.match(/"Add to cart"[^\n]*\[ref=(e\d+)\]/)?.[1] ?? snap.match(/\[ref=(e\d+)\]/)?.[1];
+        snap.match(/Add to cart[^\n]*\[ref=(e\d+)\]/i)?.[1] ?? snap.match(/\[ref=(e\d+)\]/)?.[1];
       const facts = ref ? await live.describe(ref) : null;
       console.log(
         `snapshot: ${snap.length} chars · ref ${ref} → ${facts?.tag} "${facts?.text.slice(0, 40)}" inForm=${facts?.inForm}`,

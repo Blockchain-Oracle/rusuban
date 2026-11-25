@@ -157,6 +157,7 @@ test('errands (Codex S07): the DOM decides what needs a card, and the total is t
     formIsSearch: false,
     formAction: 'https://shop.example.com/order',
     formFields: [],
+    frameUrl: 'https://shop.example.com/cart',
     ...o,
   });
   assert.equal(
