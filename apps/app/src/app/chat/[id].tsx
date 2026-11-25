@@ -2,7 +2,7 @@ import { useChat } from '@ai-sdk/react';
 import { useQuery } from '@tanstack/react-query';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUp, ChevronLeft, Phone, Square } from 'lucide-react-native';
+import { ArrowUp, ArrowUpRight, ChevronLeft, Phone, Square } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -53,6 +53,9 @@ const READ_LABEL: Record<string, string> = {
   web_search: 'Searched the web',
   web_read: 'Read a page',
   create_watcher: 'Set up a watcher',
+  code_repos: 'Checked your code repos',
+  start_code_task: 'Started a code task',
+  build_mini_app: 'Started building a mini-app',
   memory_search: 'Checked what it remembers',
   remember: 'Remembered that',
 };
@@ -284,16 +287,42 @@ function Message({ message: m }: { message: UIMessage }) {
               </View>
             );
           }
+          const link = (part.output as { link?: unknown } | undefined)?.link;
           return (
-            <Text key={key} className="text-[13px] text-muted">
-              {READ_LABEL[name] ?? 'Working'}
-              {part.state === 'output-available' ? '' : '…'}
-            </Text>
+            <View key={key} className="gap-1.5">
+              <Text className="text-[13px] text-muted">
+                {READ_LABEL[name] ?? 'Working'}
+                {part.state === 'output-available' ? '' : '…'}
+              </Text>
+              {typeof link === 'string' && LINK.test(link) ? (
+                <LinkChip link={link} name={name} />
+              ) : null}
+            </View>
           );
         }
         return null;
       })}
     </View>
+  );
+}
+
+/** Only the app's own screens: a tool output is never allowed to send the owner elsewhere. */
+const LINK = /^\/(code|mini-app|watcher)\/[\w-]{1,80}$/;
+const LINK_LABEL: Record<string, string> = {
+  start_code_task: 'Open the code task',
+  build_mini_app: 'Open the mini-app',
+  create_watcher: 'Open the watcher',
+};
+
+function LinkChip({ link, name }: { link: string; name: string }) {
+  return (
+    <Pressable
+      onPress={() => router.push(link as never)}
+      className="flex-row items-center gap-2 self-start rounded-full bg-tab-card px-3 py-1.5 active:opacity-80"
+    >
+      <ArrowUpRight size={13} color="#097BFF" />
+      <Text className="text-[13px] text-ink">{LINK_LABEL[name] ?? 'Open'}</Text>
+    </Pressable>
   );
 }
 
