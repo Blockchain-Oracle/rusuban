@@ -148,7 +148,9 @@ export function startPrompt(i: Item): string {
     return `Help me reply to the email from ${who}: "${i.title}" (Gmail thread ${i.threadId}).`;
   if (i.source === 'gmail' && i.threadId)
     return `Read the email from ${who}: "${i.title}" (Gmail thread ${i.threadId}) and tell me what I need to do.`;
+  if (i.source === 'calendar' && i.detail.needsAnswer)
+    return `Help me answer the calendar invite "${i.title}" (event ${i.externalId}).`;
   if (i.source === 'calendar')
-    return `Help me with the calendar invite "${i.title}" (event ${i.externalId}).`;
+    return `Prep me for "${i.title}" (event ${i.externalId}): what's it about, the related Drive docs, and my last emails with the people in it.`;
   return `Help me with "${i.title}" from ${who}.`;
 }

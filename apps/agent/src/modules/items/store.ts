@@ -12,7 +12,10 @@ export type NewItem = Omit<typeof items.$inferInsert, 'id'>;
 
 export const itemId = (source: ItemSource, externalId: string) => `${source}:${externalId}`;
 
-/** Inserts a new item; an existing one is left alone unless `refresh` (calendar events change). */
+/**
+ * Inserts a new item; an existing one is left alone unless `refresh` (calendar events change),
+ * which updates its fields and merges its detail.
+ */
 export function upsertItem(db: Db, item: NewItem, refresh = false): boolean {
   const id = itemId(item.source, item.externalId);
   const q = db.insert(items).values({ ...item, id });
@@ -23,7 +26,8 @@ export function upsertItem(db: Db, item: NewItem, refresh = false): boolean {
           set: {
             title: item.title,
             occurredAt: item.occurredAt,
-            detail: item.detail,
+            // Merge, so what the agent added to an event (its prep) survives the next poll.
+            detail: sql`json_patch(${items.detail}, ${JSON.stringify(item.detail ?? {})})`,
             url: item.url,
           },
         })

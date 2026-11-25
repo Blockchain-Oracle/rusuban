@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgentPill } from '@/components/agent-pill';
 import { DottedCanvas } from '@/components/canvas';
 import { ItemRow } from '@/components/item-row';
+import { MeetingPrep } from '@/components/meeting-prep';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
@@ -151,18 +152,21 @@ export default function Home() {
                 <CalendarDays size={16} color="#097BFF" />
                 <Text className="font-sans-medium text-[15px] text-ink">Next on your calendar</Text>
               </View>
-              {upcoming.map((e) => {
-                const d = e.detail as { start?: string; meet?: string | null };
+              {upcoming.map((e, n) => {
+                const d = e.detail as { start?: string };
                 return (
-                  <View key={e.id} className="flex-row items-center gap-3">
-                    <View className="rounded-lg bg-cyan/15 px-2 py-1">
-                      <Text className="font-sans-medium text-[12px] text-ink">
-                        {timeOf(d.start ?? '')}
+                  <View key={e.id} className="gap-2">
+                    <View className="flex-row items-center gap-3">
+                      <View className="rounded-lg bg-cyan/15 px-2 py-1">
+                        <Text className="font-sans-medium text-[12px] text-ink">
+                          {timeOf(d.start ?? '')}
+                        </Text>
+                      </View>
+                      <Text className="flex-1 text-[14px] text-ink" numberOfLines={1}>
+                        {e.title}
                       </Text>
                     </View>
-                    <Text className="flex-1 text-[14px] text-ink" numberOfLines={1}>
-                      {e.title}
-                    </Text>
+                    {n === 0 ? <MeetingPrep event={e} /> : null}
                   </View>
                 );
               })}

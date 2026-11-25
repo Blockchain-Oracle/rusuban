@@ -43,6 +43,9 @@ const READ_LABEL: Record<string, string> = {
   gmail_read_thread: 'Read an email thread',
   find_contact: 'Looked up a contact',
   calendar_events: 'Checked your calendar',
+  drive_search: 'Searched Drive',
+  memory_search: 'Checked what it remembers',
+  remember: 'Remembered that',
 };
 
 /** One conversation (surfaces §3). History lives on the agent; the stream resumes on reopen. */

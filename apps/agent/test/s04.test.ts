@@ -113,3 +113,57 @@ test('one-time codes are a code rule for "can wait", never needs-you', async () 
   assert.equal(codeSaysCanWait({ title: 'Your verification code', preview: '' }), true);
   assert.equal(codeSaysCanWait({ title: 'Can we move Thursday?', preview: 'Dana here' }), false);
 });
+
+test('calendar prep: Drive query from title words and people, quotes escaped', async () => {
+  const { driveQuery, driveQuote, titleWords } = await import('../src/modules/items/prep.ts');
+  assert.deepEqual(titleWords('Weekly sync with Dana: Q3 budget review'), ['budget', 'dana']);
+  assert.equal(
+    driveQuery('Pricing call', ['ob@example.com']),
+    "trashed = false and (fullText contains 'pricing' or 'ob@example.com' in owners or 'ob@example.com' in writers)",
+  );
+  assert.equal(driveQuote("O'Brien \\ co"), "'O\\'Brien \\\\ co'");
+  assert.equal(driveQuery('1:1', []), null);
+});
+
+test('calendar prep runs for meetings with others, once per version of the event', async () => {
+  const { meetingsToPrep } = await import('../src/modules/items/prep.ts');
+  const ev = (detail: Record<string, unknown>) =>
+    ({ id: 'calendar:e1', title: 'Budget', detail }) as never;
+  const now = Date.UTC(2026, 10, 26, 7, 0);
+  const solo = ev({ start: 'x', attendees: ['me@example.com'] });
+  assert.equal(meetingsToPrep([solo], 'me@example.com', now).length, 0, 'solo blocks skipped');
+  const meeting = ev({ start: 'x', attendees: ['me@example.com', 'Dana@Example.com'] });
+  const [due] = meetingsToPrep([meeting], 'me@example.com', now);
+  assert.deepEqual(due?.people, ['dana@example.com']);
+  const prepared = ev({
+    start: 'x',
+    attendees: ['me@example.com', 'dana@example.com'],
+    prep: { key: due?.key, at: now },
+  });
+  assert.equal(meetingsToPrep([prepared], 'me@example.com', now).length, 0, 'already prepared');
+  const moved = ev({
+    start: 'y',
+    attendees: ['me@example.com', 'dana@example.com'],
+    prep: { key: due?.key, at: now },
+  });
+  assert.equal(meetingsToPrep([moved], 'me@example.com', now).length, 1, 'moved: prepare again');
+});
+
+test('a calendar refresh keeps the prep the agent added', () => {
+  const env = setup();
+  const base = {
+    source: 'calendar' as const,
+    externalId: 'e1',
+    title: 'Budget',
+    occurredAt: Date.now() + 3_600_000,
+    bucket: 'can_wait' as const,
+  };
+  upsertItem(env.db, { ...base, detail: { start: 'x' } }, true);
+  env.db.$client
+    .prepare(`update items set detail = json_set(detail, '$.prep', json('{"key":"k"}'))`)
+    .run();
+  upsertItem(env.db, { ...base, title: 'Budget (moved)', detail: { start: 'y' } }, true);
+  const row = openItems(env.db, 'can_wait')[0];
+  assert.equal(row?.title, 'Budget (moved)');
+  assert.deepEqual(row?.detail, { start: 'y', prep: { key: 'k' } });
+});

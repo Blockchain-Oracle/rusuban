@@ -10,6 +10,7 @@ import { recordActivity } from '../core/activity.ts';
 import type { Db } from '../db/client.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerAsked } from '../integrations/jev.ts';
+import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
@@ -40,6 +41,7 @@ export const READ_TOOLS = [
   'gmail_read_thread',
   'find_contact',
   'calendar_events',
+  'drive_search',
   'memory_search',
 ];
 
@@ -58,7 +60,7 @@ function readTools(s: RunScope) {
   };
   const call = <T>(
     slug: string,
-    toolkit: 'gmail' | 'googlecalendar',
+    toolkit: 'gmail' | 'googlecalendar' | 'googledrive',
     args: Record<string, unknown>,
   ) => composioExecute<T>(s.gw, s.config, { slug, toolkit, args, retries: 1 });
 
@@ -119,6 +121,31 @@ function readTools(s: RunScope) {
           person_fields: 'names,emailAddresses',
         });
         return untrusted('contacts', `people:${name}`, data);
+      },
+    }),
+    drive_search: tool({
+      description:
+        "Search the owner's Google Drive by words in the file (e.g. a meeting's topic) or by a person's email. Returns names, types, links and when each changed.",
+      inputSchema: z.object({
+        words: z.string().max(100).optional(),
+        person: z.email().max(200).optional(),
+      }),
+      execute: async ({ words, person }) => {
+        const clauses = [
+          ...(words ? [`fullText contains ${driveQuote(words)}`] : []),
+          ...(person
+            ? [`${driveQuote(person)} in owners`, `${driveQuote(person)} in writers`]
+            : []),
+        ];
+        if (!clauses.length) return 'Give words or a person to search for.';
+        const data = await call<{ files?: unknown[] }>('GOOGLEDRIVE_FIND_FILE', 'googledrive', {
+          q: `trashed = false and (${clauses.join(' or ')})`,
+          pageSize: 8,
+        });
+        const files = (data?.files ?? []).map((f) =>
+          pick(f, ['id', 'name', 'mimeType', 'modifiedTime', 'webViewLink']),
+        );
+        return untrusted('drive', `search:${words ?? ''}|${person ?? ''}`, files);
       },
     }),
     memory_search: tool({
