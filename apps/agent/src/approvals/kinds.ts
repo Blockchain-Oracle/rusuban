@@ -4,9 +4,12 @@ import { z } from 'zod';
 import type { Config } from '../config.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import {
+  agentIsIntact,
   callerAgent,
+  cleanVariable,
   FIRST_MESSAGE,
   outboundNumber,
+  outsideCallingHours,
   placeCall,
 } from '../integrations/elevenlabs.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
@@ -532,12 +535,16 @@ const placeCallKind: ActionKind<CallArgs> = {
       target: `tel:${a.to}`,
     };
   },
+  // Right before dialing: same number, the agent still says what the card says, and it is not
+  // the middle of the night where the phone rings (the card may have waited for hours).
   async revalidate(p, ctx) {
-    const bound = p.binding as { phoneNumberId: string } | undefined;
+    const bound = p.binding as { phoneNumberId: string; agentId: string } | undefined;
     const number = await outboundNumber(ctx.gw);
     if (!bound || number?.phone_number_id !== bound.phoneNumberId)
       return 'the number it calls from changed';
-    return null;
+    if (!(await agentIsIntact(ctx.gw, bound.agentId)))
+      return 'the caller agent was changed outside Rusuban';
+    return outsideCallingHours(String(p.to), Date.now(), ctx.config.OWNER_TIMEZONE);
   },
   async execute(p, ctx) {
     const bound = p.binding as { agentId: string; phoneNumberId: string };
@@ -546,17 +553,20 @@ const placeCallKind: ActionKind<CallArgs> = {
       phoneNumberId: bound.phoneNumberId,
       to: String(p.to),
       variables: {
-        owner_name: String(p.ownerName),
-        business: String(p.business),
-        topic: String(p.topic),
-        goal: String(p.goal),
-        may_agree: String(p.mayAgree),
-        approval_id: String(p.callId),
+        owner_name: cleanVariable(String(p.ownerName), 80),
+        business: cleanVariable(String(p.business), 80),
+        topic: cleanVariable(String(p.topic), 120),
+        goal: cleanVariable(String(p.goal), 400),
+        may_agree: cleanVariable(String(p.mayAgree), 300),
+        call_id: String(p.callId),
       },
     });
     // ElevenLabs answered and said no: nothing rang.
     if (res.success === false)
       throw new NotRunError(callError(res.message ?? 'The call did not start.'));
+    // "Placed" without an id to follow: it may be ringing; never call it done (Codex S06 #7).
+    if (res.success !== true || !res.conversation_id)
+      throw new Error('The call service gave no id to follow this call; it may have started.');
     return {
       result: { conversationId: res.conversation_id, callSid: res.callSid, callId: p.callId },
       externalRef: res.conversation_id,

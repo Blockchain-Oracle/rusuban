@@ -125,6 +125,20 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
       );
       if (done) return { status: 'already_done', approvalId: done.id };
 
+      // An edit replaces its card only if that card is still waiting: approved meanwhile (the edit
+      // took a moment to look the target up) means the edit loses and nothing new is created, so
+      // two cards can never both run (Codex S06 #1).
+      if (input.supersedesId) {
+        const old = tx
+          .update(approvals)
+          .set({ status: 'superseded' })
+          .where(and(eq(approvals.id, input.supersedesId), eq(approvals.status, 'pending')))
+          .returning()
+          .get();
+        if (!old) return { status: 'already_done', approvalId: input.supersedesId };
+        // Devices drop the replaced card from their lists at once.
+        announce(tx as unknown as Db, old);
+      }
       const auto = input.gate.verdict === 'run';
       const row = tx
         .insert(approvals)
@@ -153,16 +167,6 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
         })
         .returning()
         .get();
-      if (input.supersedesId) {
-        const old = tx
-          .update(approvals)
-          .set({ status: 'superseded' })
-          .where(and(eq(approvals.id, input.supersedesId), eq(approvals.status, 'pending')))
-          .returning()
-          .get();
-        // Devices drop the replaced card from their lists at once.
-        if (old) announce(tx as unknown as Db, old);
-      }
       let sendAt = 0;
       if (auto) sendAt = enqueueSend(tx as unknown as Db, row, spec);
       else scheduleApprovalTimers(tx as unknown as Db, row);
@@ -350,6 +354,7 @@ export async function edit(
     supersedesId: id,
     resolved,
   });
+  if (result.status === 'already_done') return { status: 'not_pending' };
   if (result.status === 'pending_approval' && !result.reused) replaced(current, result.approval);
   return result;
 }

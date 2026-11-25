@@ -23,6 +23,9 @@ import { cn } from '@/lib/cn';
 
 const ICON: Record<string, typeof Mail> = { email: Mail, calendar: CalendarDays, call: Phone };
 const LONG_FIELDS = new Set(['Message', 'Description', 'Opens with', 'Goal']);
+/** In a compact card only these may be cut short; terms (goal, limits, numbers) never are. */
+const TRUNCATE = new Set(['Message', 'Description']);
+const CUT_AT = 220;
 
 function useCountdown(until: number | null): number {
   const [now, setNow] = useState(Date.now());
@@ -67,7 +70,10 @@ export function ApprovalCard({
     a.status === 'approved' && a.decidedAt ? a.decidedAt + a.preview.undoWindowMs : null;
   const secondsLeft = useCountdown(windowEnds);
   const canUndoAfter = a.status === 'done' && a.undo && !(a.undo as { undone?: boolean }).undone;
-  const fields = compact ? a.preview.fields.slice(0, 3) : a.preview.fields;
+  // Every field shows, even in chat. If a long text had to be cut, approving happens on the full
+  // card: nobody approves what they couldn't read (Codex S06 #2).
+  const fields = a.preview.fields;
+  const cut = compact && fields.some((f) => TRUNCATE.has(f.label) && f.value.length > CUT_AT);
 
   return (
     <View className="gap-4 rounded-card border border-line bg-surface p-4">
@@ -95,7 +101,7 @@ export function ApprovalCard({
             <Text className="w-20 text-[13px] text-muted">{f.label}</Text>
             <Text
               selectable
-              numberOfLines={compact && LONG_FIELDS.has(f.label) ? 4 : undefined}
+              numberOfLines={compact && TRUNCATE.has(f.label) ? 4 : undefined}
               className={cn(
                 'flex-1 text-[15px] leading-5 text-ink',
                 LONG_FIELDS.has(f.label) && 'rounded-tile bg-tab-card p-3',
@@ -157,13 +163,19 @@ export function ApprovalCard({
               : (a.preview.irreversible ?? 'You can undo this afterwards.')}
           </Text>
           <View className="flex-row gap-2">
-            <Button
-              className="flex-1"
-              disabled={decide.isPending}
-              onPress={() => decide.mutate({ id: a.id, decision: 'once' })}
-            >
-              <Text>Approve</Text>
-            </Button>
+            {cut ? (
+              <Button className="flex-1" onPress={() => router.push(`/approval/${a.id}`)}>
+                <Text>Review and approve</Text>
+              </Button>
+            ) : (
+              <Button
+                className="flex-1"
+                disabled={decide.isPending}
+                onPress={() => decide.mutate({ id: a.id, decision: 'once' })}
+              >
+                <Text>Approve</Text>
+              </Button>
+            )}
             {editable.length && !compact ? (
               <Button
                 variant="outline"
