@@ -381,3 +381,79 @@ export const rules = sqliteTable(
   },
   (t) => [index('rules_kind_idx').on(t.kind, t.revokedAt)],
 );
+
+// ── S04: needs-you items, briefs, memory (PLAN §2.2, S04) ────────────────────
+
+export type ItemSource = 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack';
+export type ItemBucket = 'pending' | 'needs_you' | 'can_wait' | 'ignore';
+export type ItemStatus = 'open' | 'done' | 'hidden' | 'snoozed';
+
+export const items = sqliteTable(
+  'items',
+  {
+    id: text('id').primaryKey(),
+    source: text('source').$type<ItemSource>().notNull(),
+    externalId: text('external_id').notNull(),
+    threadId: text('thread_id'),
+    url: text('url'),
+    title: text('title').notNull(),
+    sender: text('sender'),
+    senderAddress: text('sender_address'),
+    /** Short source text for the card and for triage; never rendered as markup. */
+    preview: text('preview'),
+    occurredAt: integer('occurred_at').notNull(),
+    /** Trimmed source fields used by triage and the detail view. */
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    bucket: text('bucket').$type<ItemBucket>().notNull().default('pending'),
+    urgency: real('urgency'),
+    /** One plain line: why this needs the owner (written by the fast model, shown as text). */
+    why: text('why'),
+    /** Jev's raw answers. */
+    triage: text('triage', { mode: 'json' }).$type<Record<string, unknown>>(),
+    status: text('status').$type<ItemStatus>().notNull().default('open'),
+    hiddenUntil: integer('hidden_until'),
+    snoozedUntil: integer('snoozed_until'),
+    triagedAt: integer('triaged_at'),
+    triageAttempts: integer('triage_attempts').notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('items_source_ext_uniq').on(t.source, t.externalId),
+    index('items_bucket_idx').on(t.bucket, t.status, t.occurredAt),
+    index('items_occurred_idx').on(t.occurredAt),
+  ],
+);
+
+export const briefs = sqliteTable('briefs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  /** The owner's local date (YYYY-MM-DD). */
+  day: text('day').notNull().unique(),
+  body: text('body', { mode: 'json' })
+    .$type<{
+      needsYou: string[];
+      canWait: number;
+      today: { id: string; title: string; start: string; end?: string }[];
+      couldntCheck: { source: string; reason: string }[];
+    }>()
+    .notNull(),
+  pushedAt: integer('pushed_at'),
+  createdAt: createdAt(),
+});
+
+export const memories = sqliteTable(
+  'memories',
+  {
+    // INTEGER PRIMARY KEY so the FTS5 index can use it as rowid (PLAN §2.2).
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    source: text('source').notNull(),
+    fact: text('fact').notNull(),
+    provenance: text('provenance', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    pineconeId: text('pinecone_id'),
+    createdAt: createdAt(),
+    deletedAt: integer('deleted_at'),
+  },
+  (t) => [index('memories_source_idx').on(t.source, t.deletedAt)],
+);

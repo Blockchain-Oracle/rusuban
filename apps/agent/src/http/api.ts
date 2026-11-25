@@ -12,6 +12,7 @@ import { activity, pushReceipts, pushTokens } from '../db/schema.ts';
 import { approvalRoutes } from './approvals.ts';
 import { chatRoutes } from './chat.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
+import { itemRoutes } from './items.ts';
 import { deviceView } from './pair.ts';
 
 /** Bearer device token on every /api route (PLAN §2.7). */
@@ -186,6 +187,7 @@ export function apiRoutes(deps: Deps) {
 
   app.route('/', chatRoutes(deps));
   app.route('/', approvalRoutes(deps));
+  app.route('/', itemRoutes(deps));
 
   return app;
 }

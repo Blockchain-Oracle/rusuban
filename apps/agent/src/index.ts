@@ -9,6 +9,7 @@ import { closeAllStreams } from './core/streams.ts';
 import { ensureSystemTimers } from './core/system.ts';
 import { createWorker, recoverAtBoot } from './core/worker.ts';
 import { dbFile, openDb } from './db/client.ts';
+import { ensureBriefTimer } from './modules/items/brief.ts';
 
 const config = loadConfig();
 const db = openDb(dbFile(config.DATA_DIR));
@@ -22,6 +23,7 @@ if (command) process.exit(await runCli(db, config, process.argv.slice(2)));
 const { conversations: cut, ...recovered } = recoverAtBoot(db);
 recoverConversations(db, cut);
 ensureSystemTimers(db);
+ensureBriefTimer(db, config.OWNER_TIMEZONE);
 vapidKeys(db);
 recordActivity(db, {
   kind: 'boot',

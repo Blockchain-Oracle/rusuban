@@ -15,6 +15,20 @@
       "when": 1795621138168,
       "tag": "0001_s02_approvals",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795631645363,
+      "tag": "0002_s04_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795631645992,
+      "tag": "0003_s04_memories_fts",
+      "breakpoints": true
     }
   ]
 }

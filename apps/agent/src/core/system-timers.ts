@@ -4,17 +4,22 @@ import { clock } from './clock.ts';
 import { ensureTimer } from './timers.ts';
 
 /**
- * Housekeeping timers every agent runs. Ensured at boot and on every drain, so one that gave up
- * after repeated failures (a long Box or Expo outage) comes back on the next wake.
+ * Housekeeping and polling timers every agent runs. Ensured at boot and on every drain, so one
+ * that gave up after repeated failures (a long outage) comes back on the next wake. Pollers start
+ * a minute after boot so a fresh agent fills Home quickly.
  */
 const SYSTEM_TIMERS = [
-  { kind: 'events.prune', everyMs: MS.day },
-  { kind: 'gateway.refresh', everyMs: MS.hour },
-  { kind: 'ledger.flush', everyMs: 15 * MS.minute },
-  { kind: 'push.receipts', everyMs: 15 * MS.minute },
+  { kind: 'events.prune', firstMs: MS.day },
+  { kind: 'gateway.refresh', firstMs: MS.hour },
+  { kind: 'ledger.flush', firstMs: 15 * MS.minute },
+  { kind: 'push.receipts', firstMs: 15 * MS.minute },
+  { kind: 'poll.gmail', firstMs: MS.minute },
+  { kind: 'poll.calendar', firstMs: MS.minute },
+  { kind: 'poll.drive', firstMs: 2 * MS.minute },
+  { kind: 'poll.agentmail', firstMs: MS.minute },
 ] as const;
 
 export function ensureSystemTimers(db: Db): void {
   const now = clock.now();
-  for (const t of SYSTEM_TIMERS) ensureTimer(db, { kind: t.kind, dueAt: now + t.everyMs });
+  for (const t of SYSTEM_TIMERS) ensureTimer(db, { kind: t.kind, dueAt: now + t.firstMs });
 }

@@ -1,0 +1,76 @@
+import { MS } from '@rusuban/shared';
+import { desc } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { clock } from '../core/clock.ts';
+import { getSetting } from '../core/settings.ts';
+import { briefs } from '../db/schema.ts';
+import { briefTimeAndZone, buildBrief } from '../modules/items/brief.ts';
+import type { AgentInbox } from '../modules/items/sources.ts';
+import { openItems, pollStatuses, setItemState, upcomingEvents } from '../modules/items/store.ts';
+import type { AppEnv, Deps } from './context.ts';
+
+const HIDE_DAYS = 30;
+const snoozeBody = z.object({
+  hours: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 14),
+});
+
+/** Needs-you items, the brief and today's calendar for Home (PLAN S04, surfaces §2). */
+export function itemRoutes({ db, config }: Deps) {
+  const app = new Hono<AppEnv>();
+
+  app.get('/items', (c) => {
+    const bucket = c.req.query('bucket') === 'can_wait' ? 'can_wait' : 'needs_you';
+    return c.json({ items: openItems(db, bucket, 50) });
+  });
+
+  app.get('/brief', (c) => {
+    const { tz, time } = briefTimeAndZone(db, config.OWNER_TIMEZONE);
+    const last = db.select().from(briefs).orderBy(desc(briefs.id)).limit(1).get() ?? null;
+    return c.json({
+      live: buildBrief(db, tz),
+      last,
+      time,
+      timezone: tz,
+      sources: pollStatuses(db),
+    });
+  });
+
+  app.get('/calendar/next', (c) => {
+    const now = clock.now();
+    return c.json({ items: upcomingEvents(db, now - 15 * MS.minute, now + 36 * MS.hour) });
+  });
+
+  app.get('/inbox', (c) =>
+    c.json({ inbox: getSetting<AgentInbox>(db, 'agentmail.inbox') ?? null }),
+  );
+
+  app.post('/items/:id/hide', (c) => {
+    const row = setItemState(db, c.req.param('id'), {
+      status: 'hidden',
+      hiddenUntil: clock.now() + HIDE_DAYS * MS.day,
+    });
+    return row ? c.json(row) : c.json({ error: 'not_found' }, 404);
+  });
+
+  app.post('/items/:id/snooze', async (c) => {
+    const parsed = snoozeBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
+    const row = setItemState(db, c.req.param('id'), {
+      status: 'snoozed',
+      snoozedUntil: clock.now() + parsed.data.hours * MS.hour,
+    });
+    return row ? c.json(row) : c.json({ error: 'not_found' }, 404);
+  });
+
+  app.post('/items/:id/done', (c) => {
+    const row = setItemState(db, c.req.param('id'), { status: 'done' });
+    return row ? c.json(row) : c.json({ error: 'not_found' }, 404);
+  });
+
+  return app;
+}
