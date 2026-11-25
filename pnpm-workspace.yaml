@@ -23,3 +23,9 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/google@4.0.126'
   - '@ai-sdk/openai@4.0.123'
   - lucide-react-native@1.80.0
+# react-native-css-interop names this Babel plugin by string without declaring it; locally pnpm's
+# hidden hoisting hid that, but the EAS build failed on it. Declare it for the package.
+packageExtensions:
+  react-native-css-interop:
+    dependencies:
+      '@babel/plugin-transform-react-jsx': '^7.29.7'
