@@ -2,7 +2,7 @@ import { useChat } from '@ai-sdk/react';
 import { useQuery } from '@tanstack/react-query';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUp, ChevronLeft, Square } from 'lucide-react-native';
+import { ArrowUp, ChevronLeft, Phone, Square } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import { ItemChip } from '@/components/item-chip';
 import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
 import { useApproval } from '@/lib/approvals';
+import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
 import { cn } from '@/lib/cn';
 import { startPrompt, useItem } from '@/lib/items';
 import { streamingFetch } from '@/lib/net';
@@ -271,9 +272,14 @@ function Message({ message: m }: { message: UIMessage }) {
         }
         if (p.type.startsWith('tool-')) {
           const name = p.type.slice(5);
-          const part = p as { state?: string; output?: { approvalId?: string } };
+          const part = p as { state?: string; output?: { approvalId?: string; callId?: string } };
           if (name.startsWith('propose_') && part.output?.approvalId) {
-            return <InlineApproval key={key} id={part.output.approvalId} />;
+            return (
+              <View key={key} className="gap-2">
+                <InlineApproval id={part.output.approvalId} />
+                {part.output.callId ? <CallChip id={part.output.callId} /> : null}
+              </View>
+            );
           }
           return (
             <Text key={key} className="text-[13px] text-muted">
@@ -285,6 +291,37 @@ function Message({ message: m }: { message: UIMessage }) {
         return null;
       })}
     </View>
+  );
+}
+
+/** The live call under its card (C7): status and elapsed time, tap for the transcript. */
+function CallChip({ id }: { id: string }) {
+  const q = useCall(id);
+  const c = q.data?.call;
+  const [now, setNow] = useState(Date.now());
+  const live = c ? callIsLive(c) : false;
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [live]);
+  if (!c || c.status === 'awaiting_ok') return null;
+  const s = c.startedAt ? Math.max(0, Math.round((now - c.startedAt) / 1000)) : 0;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/call/[id]', params: { id } })}
+      className={cn(
+        'flex-row items-center gap-2 self-start rounded-full px-3 py-1.5 active:opacity-80',
+        live ? 'bg-primary' : 'bg-tab-card',
+      )}
+    >
+      <Phone size={13} color={live ? '#FFFFFF' : '#097BFF'} />
+      <Text className={cn('text-[13px]', live ? 'text-primary-ink' : 'text-ink')}>
+        {CALL_STATUS[c.status]}
+        {live && c.startedAt ? ` · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''}
+        {!live && c.summary ? ` · ${c.summary.slice(0, 60)}` : ''}
+      </Text>
+    </Pressable>
   );
 }
 

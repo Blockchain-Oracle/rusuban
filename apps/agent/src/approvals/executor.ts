@@ -9,7 +9,7 @@ import type { Db } from '../db/client.ts';
 import { approvals, outbox, sideEffects } from '../db/schema.ts';
 import { ComposioError } from '../integrations/composio.ts';
 import { hashOf } from './canonical.ts';
-import { actionKind } from './kinds.ts';
+import { actionKind, callError, NotRunError } from './kinds.ts';
 import type { Approval } from './store.ts';
 
 /**
@@ -70,12 +70,19 @@ function claim(db: Db, row: OutboxRow): { o: OutboxRow; a: Approval } | null {
 
 function classify(err: unknown): { outcome: Outcome; message: string } {
   if (err instanceof ComposioError) return { outcome: 'not_run', message: err.message };
+  if (err instanceof NotRunError) return { outcome: 'not_run', message: err.message };
   if (err instanceof GatewayError) {
     // Refused before reaching the provider, or a provider 4xx: nothing happened.
     if (['endpoint_not_allowed', 'not_connected', 'not_in_sprite'].includes(err.kind))
-      return { outcome: 'not_run', message: err.message };
+      return {
+        outcome: 'not_run',
+        message: callError(`${err.message} ${err.bodySnippet ?? ''}`.trim()),
+      };
     if (err.status !== undefined && err.status < 500)
-      return { outcome: 'not_run', message: err.message };
+      return {
+        outcome: 'not_run',
+        message: callError(`${err.message} ${err.bodySnippet ?? ''}`.trim()),
+      };
     return { outcome: 'uncertain', message: err.message };
   }
   // Anything else happened somewhere after we started: assume it may have run.

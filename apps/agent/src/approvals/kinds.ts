@@ -18,6 +18,14 @@ import { resolveEvent, resolveThread } from './targets.ts';
  * taken back. The executor runs these; the model never can.
  */
 
+/** An executor saying, for certain, that nothing happened (the provider refused before acting). */
+export class NotRunError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NotRunError';
+  }
+}
+
 export interface ExecContext {
   gw: GatewayClient;
   config: Config;
@@ -546,13 +554,22 @@ const placeCallKind: ActionKind<CallArgs> = {
         approval_id: String(p.callId),
       },
     });
-    if (res.success === false) throw new Error(res.message ?? 'the call did not start');
+    // ElevenLabs answered and said no: nothing rang.
+    if (res.success === false)
+      throw new NotRunError(callError(res.message ?? 'The call did not start.'));
     return {
       result: { conversationId: res.conversation_id, callSid: res.callSid, callId: p.callId },
       externalRef: res.conversation_id,
     };
   },
 };
+
+/** Twilio's geo-permission refusals, in words the owner can act on (PLAN S06). */
+export function callError(message: string): string {
+  if (/\b(21215|32205|13227)\b|geo.?permission/i.test(message))
+    return "This country isn't enabled in your Twilio geo permissions (Twilio Console → Voice → Settings → Geo permissions).";
+  return message;
+}
 
 /** Kinds are typed per argument shape; the registry holds them by name with the shape erased. */
 const erase = <A extends Record<string, unknown>>(k: ActionKind<A>) => k as unknown as ActionKind;

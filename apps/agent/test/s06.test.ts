@@ -103,3 +103,12 @@ test('a call follows its card, and a finished conversation files the outcome and
   assert.equal(done?.transcript?.length, 2, 'empty lines dropped');
   assert.ok(caseTimeline(env.db, 'c1').some((e) => e.title === 'Called Bolt: Refund issued'));
 });
+
+test('Twilio geo-permission refusals read as a fix the owner can make', async () => {
+  const { callError } = await import('../src/approvals/kinds.ts');
+  assert.match(
+    callError('Twilio error 21215: Account not authorized to call +234…'),
+    /geo permissions/,
+  );
+  assert.equal(callError('busy'), 'busy');
+});

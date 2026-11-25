@@ -128,7 +128,7 @@ export async function outboundNumber(gw: GatewayClient): Promise<PhoneNumber | n
 }
 
 /** Places the call. Never retried: a timeout after sending may already be ringing someone. */
-export async function placeCall(
+export function placeCall(
   gw: GatewayClient,
   p: { agentId: string; phoneNumberId: string; to: string; variables: CallVariables },
 ) {
