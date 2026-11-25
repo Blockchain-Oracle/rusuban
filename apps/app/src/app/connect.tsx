@@ -37,7 +37,7 @@ export default function Connect() {
     setError(null);
     try {
       await pair({ url, code: code.trim(), name: name.trim() || 'My device' });
-      router.replace(Platform.OS === 'web' ? '/(tabs)' : '/notifications');
+      router.replace(Platform.OS === 'web' ? '/first-day' : '/notifications');
     } catch (err) {
       if (err instanceof ApiError && err.status === 429)
         setError('Too many tries. Wait 10 minutes.');

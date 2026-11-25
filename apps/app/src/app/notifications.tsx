@@ -28,7 +28,7 @@ function Notifications() {
   const [note, setNote] = useState<string | null>(null);
   const turnOn = async () => {
     const state = await enablePush(agent).catch(() => 'unsupported' as const);
-    if (state === 'granted') router.replace('/(tabs)');
+    if (state === 'granted') router.replace('/first-day');
     else if (state === 'denied')
       setNote('Notifications are off. Turn them on in Settings → Rusuban → Notifications.');
     else setNote("This device can't receive notifications. You can still approve in the app.");
@@ -54,7 +54,7 @@ function Notifications() {
             <Button size="lg" onPress={turnOn}>
               <Text>Turn on</Text>
             </Button>
-            <Button size="lg" variant="ghost" onPress={() => router.replace('/(tabs)')}>
+            <Button size="lg" variant="ghost" onPress={() => router.replace('/first-day')}>
               <Text>Not now</Text>
             </Button>
           </View>

@@ -5,6 +5,8 @@ import { streamingFetch } from './net';
  * callers show "Waking your agent…" only after WAKING_AFTER_MS (PLAN §2.6).
  */
 export const WAKING_AFTER_MS = 400;
+/** A Sprite pauses after about 30 s with no requests; anything heard more recently means awake. */
+const AWAKE_FOR_MS = 25_000;
 const TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
@@ -25,15 +27,25 @@ export interface Agent {
 let wakingListener: ((waking: boolean) => void) | undefined;
 let inFlight = 0;
 let wakingTimer: ReturnType<typeof setTimeout> | undefined;
+let lastHeardAt = 0;
 
-/** The app shows a "Waking your agent…" bar while any request has taken longer than 400 ms. */
+/** Any answer from the agent (a response, a live-feed ping) proves it is awake right now. */
+export function markAlive() {
+  lastHeardAt = Date.now();
+}
+
+/**
+ * "Waking your agent…" shows only when the agent may be asleep (nothing heard for 25 s) and a
+ * request has taken longer than 400 ms. A slow network to an awake agent never shows it.
+ */
 export function onWaking(fn: (waking: boolean) => void) {
   wakingListener = fn;
 }
 
 function begin() {
   inFlight++;
-  if (inFlight === 1) wakingTimer = setTimeout(() => wakingListener?.(true), WAKING_AFTER_MS);
+  if (inFlight === 1 && Date.now() - lastHeardAt > AWAKE_FOR_MS)
+    wakingTimer = setTimeout(() => wakingListener?.(true), WAKING_AFTER_MS);
 }
 function end() {
   inFlight = Math.max(0, inFlight - 1);
@@ -59,6 +71,7 @@ export async function api<T>(
       body: init.body ? JSON.stringify(init.body) : undefined,
       signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
     });
+    markAlive();
     if (res.status === 204) return undefined as T;
     const data = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');

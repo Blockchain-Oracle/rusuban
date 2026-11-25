@@ -73,6 +73,17 @@ export function upcomingEvents(db: Db, fromMs: number, toMs: number): Item[] {
     .all();
 }
 
+/** How many items are still waiting for triage (First day shows "still reading"). */
+export function pendingCount(db: Db): number {
+  return (
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(items)
+      .where(and(eq(items.bucket, 'pending'), eq(items.status, 'open')))
+      .get()?.n ?? 0
+  );
+}
+
 export function getItem(db: Db, id: string): Item | undefined {
   return db.select().from(items).where(eq(items.id, id)).get();
 }

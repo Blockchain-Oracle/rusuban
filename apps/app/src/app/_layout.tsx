@@ -65,6 +65,7 @@ function Shell() {
         <Stack.Screen name="welcome" />
         <Stack.Screen name="connect" />
         <Stack.Screen name="notifications" />
+        <Stack.Screen name="first-day" />
         <Stack.Screen name="viewer" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen

@@ -38,6 +38,9 @@ const toUi = (rows: Row[]): UIMessage[] =>
     ...(m.metadata ? { metadata: m.metadata } : {}),
   }));
 
+/** Fixed openers a screen can ask for by key (the URL never carries free text). */
+const STARTERS = { off: "Something's off in today's brief: " } as const;
+
 const READ_LABEL: Record<string, string> = {
   gmail_search: 'Searched Gmail',
   gmail_read_thread: 'Read an email thread',
@@ -75,9 +78,17 @@ function useHistory(id: string) {
 
 function ChatThread() {
   // Opened from a needs-you item: only its id travels in the URL, never the sender or subject.
-  const { id, item } = useLocalSearchParams<{ id: string; item?: string }>();
+  const { id, item, starter } = useLocalSearchParams<{
+    id: string;
+    item?: string;
+    starter?: string;
+  }>();
   const source = useItem(item);
-  const prompt = source.data ? startPrompt(source.data) : undefined;
+  const prompt = source.data
+    ? startPrompt(source.data)
+    : starter && starter in STARTERS
+      ? STARTERS[starter as keyof typeof STARTERS]
+      : undefined;
   const history = useHistory(id);
   if (!history.data) return <DottedCanvas />;
   return <Thread id={id} initial={toUi(history.data.items)} prompt={prompt} />;

@@ -31,6 +31,8 @@ export interface Brief {
   };
   time: string;
   timezone: string;
+  /** Items still waiting for triage. */
+  pending: number;
 }
 
 export const SOURCE_LOGO: Record<Item['source'], { slug: string; name: string }> = {

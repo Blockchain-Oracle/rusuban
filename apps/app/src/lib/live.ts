@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { openStream } from './api';
+import { markAlive, openStream } from './api';
 import { queryClient } from './query';
 import { useSession } from './session';
 
@@ -91,6 +91,7 @@ export function useLiveFeed() {
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
+          markAlive(); // every chunk, pings included, proves the agent is awake
           buffer += decoder.decode(value, { stream: true });
           let cut = buffer.indexOf('\n\n');
           while (cut >= 0) {

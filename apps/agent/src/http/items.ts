@@ -11,6 +11,7 @@ import type { AgentInbox } from '../modules/items/sources.ts';
 import {
   getItem,
   openItems,
+  pendingCount,
   pollStatuses,
   setItemState,
   upcomingEvents,
@@ -51,6 +52,7 @@ export function itemRoutes({ db, config }: Deps) {
       time,
       timezone: tz,
       sources: pollStatuses(db),
+      pending: pendingCount(db),
     });
   });
 
