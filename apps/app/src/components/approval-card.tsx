@@ -1,10 +1,18 @@
-import { Link } from 'expo-router';
-import { CalendarDays, Mail, RotateCcw, ShieldCheck } from 'lucide-react-native';
+import { Link, router } from 'expo-router';
+import { CalendarDays, Mail, PenLine, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { type Approval, STATUS_LABEL, useDecide, useUndo, verbOf } from '@/lib/approvals';
+import {
+  type Approval,
+  EDITABLE,
+  STATUS_LABEL,
+  useDecide,
+  useEditApproval,
+  useUndo,
+  verbOf,
+} from '@/lib/approvals';
 import { cn } from '@/lib/cn';
 
 /**
@@ -29,12 +37,31 @@ function useCountdown(until: number | null): number {
 export function ApprovalCard({
   approval: a,
   compact = false,
+  onReplaced,
 }: {
   approval: Approval;
   compact?: boolean;
+  /** Where the edited card opens; by default its own detail page. */
+  onReplaced?: (id: string) => void;
 }) {
   const decide = useDecide();
   const undo = useUndo();
+  const editCard = useEditApproval();
+  const editable = EDITABLE.filter((e) => typeof a.action?.[e.key] === 'string');
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const save = () => {
+    if (!draft) return;
+    editCard.mutate(
+      { id: a.id, args: draft },
+      {
+        onSuccess: (r) => {
+          setDraft(null);
+          const next = r.approval?.id;
+          if (next) (onReplaced ?? ((id: string) => router.push(`/approval/${id}`)))(next);
+        },
+      },
+    );
+  };
   const Icon = ICON[a.kind.split('.')[0] ?? ''] ?? ShieldCheck;
   const windowEnds =
     a.status === 'approved' && a.decidedAt ? a.decidedAt + a.preview.undoWindowMs : null;
@@ -91,7 +118,38 @@ export function ApprovalCard({
         <Text className="text-[13px] leading-5 text-muted">{a.preview.reasons.join(' ')}</Text>
       ) : null}
 
-      {a.status === 'pending' ? (
+      {draft ? (
+        <View className="gap-3">
+          {editable.map((e) => (
+            <View key={e.key} className="gap-1.5">
+              <Text className="text-[13px] text-muted">{e.label}</Text>
+              <TextInput
+                value={draft[e.key] ?? ''}
+                onChangeText={(v) => setDraft({ ...draft, [e.key]: v })}
+                multiline={e.long}
+                className={cn(
+                  'rounded-tile border border-line bg-canvas px-3 py-2.5 font-sans text-[15px] leading-5 text-ink',
+                  e.long && 'min-h-[140px]',
+                )}
+                style={e.long ? { textAlignVertical: 'top' } : undefined}
+              />
+            </View>
+          ))}
+          {editCard.isError ? (
+            <Text className="text-[13px] text-danger">
+              Couldn't save the edit. The thread may have changed; try again.
+            </Text>
+          ) : null}
+          <View className="flex-row gap-2">
+            <Button className="flex-1" disabled={editCard.isPending} onPress={save}>
+              <Text>{editCard.isPending ? 'Saving…' : 'Save as a new card'}</Text>
+            </Button>
+            <Button variant="outline" onPress={() => setDraft(null)}>
+              <Text>Cancel</Text>
+            </Button>
+          </View>
+        </View>
+      ) : a.status === 'pending' ? (
         <>
           <Text className="text-[13px] text-muted">
             {a.preview.undoWindowMs > 0
@@ -106,6 +164,19 @@ export function ApprovalCard({
             >
               <Text>Approve</Text>
             </Button>
+            {editable.length && !compact ? (
+              <Button
+                variant="outline"
+                onPress={() =>
+                  setDraft(
+                    Object.fromEntries(editable.map((e) => [e.key, String(a.action[e.key])])),
+                  )
+                }
+              >
+                <PenLine size={14} color="#A3A3A3" />
+                <Text>Edit</Text>
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               disabled={decide.isPending}

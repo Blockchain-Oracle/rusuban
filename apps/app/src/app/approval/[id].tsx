@@ -33,7 +33,14 @@ function ApprovalDetail() {
           <X size={18} color="#A3A3A3" />
         </Pressable>
       </View>
-      {q.data ? <ApprovalCard approval={q.data} /> : null}
+      {q.data ? (
+        <ApprovalCard
+          approval={q.data}
+          onReplaced={(next) =>
+            router.replace({ pathname: '/approval/[id]', params: { id: next } })
+          }
+        />
+      ) : null}
       {q.isError ? (
         <Text className="text-[15px] text-danger">Couldn't load this approval.</Text>
       ) : null}

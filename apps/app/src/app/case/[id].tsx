@@ -147,7 +147,8 @@ function Detail({
           <Text className="font-sans-medium text-[13px] text-muted">
             {c.stage === 'sent' ? 'Follow-up, waiting for your OK' : 'Claim, waiting for your OK'}
           </Text>
-          <ApprovalCard approval={approval} />
+          {/* The case follows an edited card on its own (it refetches), so stay here. */}
+          <ApprovalCard approval={approval} onReplaced={() => undefined} />
         </View>
       ) : null}
 

@@ -23,6 +23,8 @@ export interface Approval {
     | 'uncertain';
   decision: string | null;
   conversationId: string | null;
+  /** The stored call's arguments (the fields the owner may edit before approving). */
+  action: Record<string, unknown>;
   basis: string | null;
   preview: {
     title: string;
@@ -129,9 +131,20 @@ export function useEditApproval() {
       api<{ status: string; approval?: Approval }>(agent, `/api/approvals/${id}/edit`, {
         body: { args },
       }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      void queryClient.invalidateQueries({ queryKey: ['case'] });
+    },
   });
 }
+
+/** Text arguments the owner can rewrite before approving (R4), with their card labels. */
+export const EDITABLE: { key: string; label: string; long?: boolean }[] = [
+  { key: 'subject', label: 'Subject' },
+  { key: 'summary', label: 'Title' },
+  { key: 'body', label: 'Message', long: true },
+  { key: 'description', label: 'Description', long: true },
+];
 
 /** "send an email" from the card title, for "Rusuban wants to …". */
 export const verbOf = (a: Approval) => a.preview.title.replace(/^./, (c) => c.toLowerCase());
