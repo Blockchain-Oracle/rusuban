@@ -19,6 +19,7 @@ export interface Item {
   bucket: 'pending' | 'needs_you' | 'can_wait' | 'ignore';
   urgency: number | null;
   why: string | null;
+  triage: Record<string, unknown> | null;
 }
 
 export interface Brief {
@@ -111,6 +112,30 @@ export function useItemAction() {
   });
 }
 
+const URGENCY = ['No deadline', 'This week', 'Within 24 hours', 'Right now'];
+
+/** What triage decided, for the detail panel: Jev's confidence and urgency, or the code rule. */
+export function jevVerdict(i: Item): {
+  confidence: number | null;
+  urgency: string | null;
+  rule: string | null;
+} {
+  const t = (i.triage ?? {}) as {
+    rule?: string;
+    bucket?: { choice?: string; confidence?: number; probabilities?: Record<string, number> };
+  };
+  const chosen = t.bucket?.choice;
+  const p = chosen ? t.bucket?.probabilities?.[chosen] : undefined;
+  return {
+    rule: t.rule ?? null,
+    confidence: p ?? t.bucket?.confidence ?? null,
+    urgency:
+      i.urgency === null
+        ? null
+        : (URGENCY[Math.max(0, Math.min(3, Math.round(i.urgency)))] ?? null),
+  };
+}
+
 /** Mail from a machine (alerts, receipts, notices): nobody reads a reply, so the action is "Ask". */
 const AUTOMATED =
   /^(no-?reply|do-?not-?reply|notifications?|notify|alerts?|security|accounts?|mailer-daemon|billing|updates?|info|news(letter)?)([+.@_-]|$)/i;
@@ -139,6 +164,30 @@ export function groupItems(list: Item[]): Item[][] {
     else groups.set(key, [i]);
   }
   return [...groups.values()];
+}
+
+/** Corrects triage: the item leaves the Home list at once and Activity records the move. */
+export function useMoveItem() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (a: { id: string; bucket: 'needs_you' | 'can_wait' | 'ignore' }) =>
+      api<Item>(agent, `/api/items/${encodeURIComponent(a.id)}/move`, {
+        method: 'POST',
+        body: { bucket: a.bucket },
+      }),
+    onMutate: (a) => {
+      const prev = queryClient.getQueryData<{ items: Item[] }>(['home', 'items']);
+      if (a.bucket !== 'needs_you')
+        queryClient.setQueryData<{ items: Item[] }>(['home', 'items'], (old) => ({
+          items: (old?.items ?? []).filter((i) => i.id !== a.id),
+        }));
+      return { prev };
+    },
+    onError: (_e, _a, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['home', 'items'], ctx.prev);
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['home'] }),
+  });
 }
 
 /** What "Reply / Ask" says to the agent: plain words plus the ids it needs to read the thread. */

@@ -26,7 +26,11 @@ export function ItemRow({ group }: { group: Item[] }) {
     });
   return (
     <View className="gap-3 rounded-tile px-3 py-3">
-      <View className="flex-row items-start gap-3">
+      <Pressable
+        onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
+        accessibilityRole="button"
+        className="flex-row items-start gap-3 active:opacity-70"
+      >
         <LogoTile slug={logo.slug} name={logo.name} size={36} />
         <View className="flex-1 gap-0.5">
           <View className="flex-row items-center gap-2">
@@ -47,7 +51,7 @@ export function ItemRow({ group }: { group: Item[] }) {
           </View>
           {item.why ? <Text className="text-[14px] leading-5 text-muted">{item.why}</Text> : null}
         </View>
-      </View>
+      </Pressable>
       <View className="flex-row flex-wrap gap-2 pl-12">
         <Pressable onPress={start} className="rounded-lg bg-primary px-3 py-1.5 active:opacity-80">
           <Text className="font-sans-medium text-[13px] text-primary-ink">

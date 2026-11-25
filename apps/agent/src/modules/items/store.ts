@@ -80,7 +80,12 @@ export function getItem(db: Db, id: string): Item | undefined {
 export function setItemState(
   db: Db,
   id: string,
-  state: { status: Item['status']; hiddenUntil?: number | null; snoozedUntil?: number | null },
+  state: {
+    status?: Item['status'];
+    bucket?: Item['bucket'];
+    hiddenUntil?: number | null;
+    snoozedUntil?: number | null;
+  },
 ): Item | undefined {
   const row = db.update(items).set(state).where(eq(items.id, id)).returning().get();
   if (row) appendEvent(db, GLOBAL_STREAM, 'item', row);

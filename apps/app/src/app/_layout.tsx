@@ -84,6 +84,19 @@ function Shell() {
                 }
           }
         />
+        <Stack.Screen
+          name="item/[id]"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.6, 1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
+        />
       </Stack>
       <WakingBar />
       <PortalHost />

@@ -2,6 +2,7 @@ import { MS } from '@rusuban/shared';
 import { desc } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { getSetting } from '../core/settings.ts';
 import { briefs } from '../db/schema.ts';
@@ -17,6 +18,8 @@ import {
 import type { AppEnv, Deps } from './context.ts';
 
 const HIDE_DAYS = 30;
+const moveBody = z.object({ bucket: z.enum(['needs_you', 'can_wait', 'ignore']) });
+const BUCKET_WORDS = { needs_you: 'Needs you', can_wait: 'Can wait', ignore: 'Ignore' } as const;
 const snoozeBody = z.object({
   hours: z
     .number()
@@ -66,6 +69,22 @@ export function itemRoutes({ db, config }: Deps) {
       hiddenUntil: clock.now() + HIDE_DAYS * MS.day,
     });
     return row ? c.json(row) : c.json({ error: 'not_found' }, 404);
+  });
+
+  /** The owner corrects triage ("this can wait"); the item moves and Activity says who moved it. */
+  app.post('/items/:id/move', async (c) => {
+    const parsed = moveBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
+    const row = setItemState(db, c.req.param('id'), { bucket: parsed.data.bucket, status: 'open' });
+    if (!row) return c.json({ error: 'not_found' }, 404);
+    recordActivity(db, {
+      kind: 'item_moved',
+      title: `Moved "${row.title.slice(0, 80)}" to ${BUCKET_WORDS[parsed.data.bucket]}`,
+      startedBy: 'you',
+      outcome: 'done',
+      detail: { itemId: row.id, bucket: parsed.data.bucket },
+    });
+    return c.json(row);
   });
 
   app.post('/items/:id/snooze', async (c) => {
