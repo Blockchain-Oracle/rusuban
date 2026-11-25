@@ -6,7 +6,7 @@ import { useAgent } from './session';
 /** A needs-you item (PLAN C2) as the agent stores it. Text fields are shown as plain text only. */
 export interface Item {
   id: string;
-  source: 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack';
+  source: 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack' | 'watcher';
   externalId: string;
   threadId: string | null;
   url: string | null;
@@ -43,6 +43,7 @@ export const SOURCE_LOGO: Record<Item['source'], { slug: string; name: string }>
   agentmail: { slug: 'agentmail', name: 'Rusuban inbox' },
   box: { slug: 'box', name: 'Box' },
   slack: { slug: 'slack', name: 'Slack' },
+  watcher: { slug: 'watcher', name: 'Watcher' },
 };
 
 export function useNeedsYou() {

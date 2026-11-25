@@ -272,7 +272,7 @@ export function startErrand(db: Db, config: Config, id: string, log: (m: string)
 
 async function runErrand(db: Db, config: Config, id: string, log: (m: string) => void) {
   const e = getErrand(db, id);
-  if (!e || e.status !== 'awaiting_ok') return;
+  if (e?.status !== 'awaiting_ok') return;
   const gw = await gateway(db, log);
   if (!gw?.has('browserbase')) throw new Error('Browserbase is not connected to this Sprite');
   const brain = await loadBrain(db, config, log);

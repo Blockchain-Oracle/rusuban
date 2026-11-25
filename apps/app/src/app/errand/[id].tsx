@@ -1,0 +1,318 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowLeft, ChevronDown, ChevronUp, CornerDownLeft, Globe, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ApprovalCard } from '@/components/approval-card';
+import { LogoTile } from '@/components/logo-tile';
+import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
+import { money } from '@/lib/money';
+import { RequirePaired } from '@/lib/session';
+import {
+  ERRAND_STATUS,
+  type Errand,
+  errandIsLive,
+  useErrand,
+  useErrandControl,
+  useErrandInput,
+  useLiveFrames,
+} from '@/lib/web';
+
+/**
+ * A web errand (surfaces §5, C8): the plan card until it's approved, then the browser live —
+ * watch it work, take over to tap and type yourself (and pay, when shopping), hand it back, or
+ * stop it. Step notes and page text are plain text.
+ */
+export default function ErrandScreen() {
+  return (
+    <RequirePaired>
+      <ErrandDetail />
+    </RequirePaired>
+  );
+}
+
+function ErrandDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const q = useErrand(id);
+  const body = (
+    <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-[13px] text-muted">Web errand</Text>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={12}
+          accessibilityLabel="Close"
+          className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
+        >
+          <X size={18} color="#A3A3A3" />
+        </Pressable>
+      </View>
+      {q.data ? <Detail e={q.data.errand} approval={q.data.approval} /> : null}
+      {q.isError ? (
+        <Text className="text-[15px] text-danger">Couldn't load this errand.</Text>
+      ) : null}
+    </ScrollView>
+  );
+  if (Platform.OS !== 'web') return <View className="flex-1 bg-canvas">{body}</View>;
+  return (
+    <View className="flex-1 flex-row">
+      <Pressable
+        onPress={() => router.back()}
+        className="flex-1 bg-black/40"
+        accessibilityLabel="Close"
+      />
+      <View className="w-full max-w-[760px] border-l border-line bg-canvas shadow-2xl">{body}</View>
+    </View>
+  );
+}
+
+function Detail({
+  e,
+  approval,
+}: {
+  e: Errand;
+  approval: Parameters<typeof ApprovalCard>[0]['approval'] | null;
+}) {
+  const control = useErrandControl();
+  const live = errandIsLive(e);
+  const driving = e.status === 'owner_driving' || e.status === 'needs_you';
+  const budget =
+    e.plan.budgetMinor !== null && e.plan.currency
+      ? money(e.plan.budgetMinor, e.plan.currency)
+      : null;
+
+  return (
+    <View className="gap-5">
+      <View className="flex-row items-center gap-3">
+        <LogoTile slug="browserbase" name="Browserbase" size={44} />
+        <View className="flex-1">
+          <Text className="font-sans-medium text-[20px] leading-6 text-ink">{e.plan.goal}</Text>
+          <Text className="text-[13px] text-muted">
+            {e.plan.domains.join(', ')}
+            {budget ? ` · budget ${budget}` : ''}
+          </Text>
+        </View>
+      </View>
+
+      <View
+        className={cn(
+          'flex-row items-center gap-3 rounded-tile px-4 py-3',
+          e.status === 'needs_you' || e.status === 'waiting_card'
+            ? 'bg-orange/15'
+            : live
+              ? 'bg-primary'
+              : 'bg-surface',
+        )}
+      >
+        {e.status === 'running' ? <View className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
+        <Text
+          className={cn(
+            'flex-1 font-sans-medium text-[15px]',
+            e.status === 'running' || e.status === 'owner_driving'
+              ? 'text-primary-ink'
+              : 'text-ink',
+          )}
+        >
+          {ERRAND_STATUS[e.status]}
+        </Text>
+      </View>
+
+      {e.result ? (
+        <View className="rounded-tile bg-surface p-4">
+          <Text className="text-[15px] leading-6 text-ink">{e.result}</Text>
+        </View>
+      ) : null}
+      {e.error ? <Text className="text-[14px] leading-5 text-danger">{e.error}</Text> : null}
+
+      {approval && approval.status === 'pending' ? <ApprovalCard approval={approval} /> : null}
+
+      {live ? <LiveView id={e.id} driving={driving} /> : null}
+
+      {live ? (
+        <View className="flex-row flex-wrap gap-2">
+          {e.status === 'running' || e.status === 'waiting_card' ? (
+            <Control
+              label="Take over"
+              primary
+              onPress={() => control.mutate({ id: e.id, action: 'takeover' })}
+            />
+          ) : null}
+          {driving ? (
+            <Control
+              label="Hand back"
+              onPress={() => control.mutate({ id: e.id, action: 'handback' })}
+            />
+          ) : null}
+          {driving && e.plan.shopping ? (
+            <Control
+              label="I paid"
+              primary
+              onPress={() => control.mutate({ id: e.id, action: 'paid' })}
+            />
+          ) : null}
+          <Control label="Stop" onPress={() => control.mutate({ id: e.id, action: 'stop' })} />
+        </View>
+      ) : e.status === 'awaiting_ok' ? (
+        <Control label="Cancel" onPress={() => control.mutate({ id: e.id, action: 'stop' })} />
+      ) : null}
+
+      {e.steps.length ? (
+        <View className="gap-2">
+          <Text className="font-sans-medium text-[13px] text-muted">Steps</Text>
+          <View className="rounded-tile bg-surface p-4">
+            {[...e.steps].reverse().map((s) => (
+              <View key={`${s.at}-${s.text.slice(0, 32)}`} className="flex-row gap-3 pb-3">
+                <View className="mt-1.5 h-2 w-2 rounded-full bg-primary" />
+                <View className="flex-1">
+                  <Text className="text-[14px] leading-5 text-ink">{s.text}</Text>
+                  <Text className="text-[12px] text-muted">{timeAgo(s.at)}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The browser, live (D26). Driving: tap on the page to click, type below, scroll, go back. */
+function LiveView({ id, driving }: { id: string; driving: boolean }) {
+  const { frame } = useLiveFrames(id, true);
+  const input = useErrandInput(id);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const [text, setText] = useState('');
+  if (!frame) {
+    return (
+      <View className="aspect-[16/10] items-center justify-center gap-2 rounded-tile border border-line bg-surface">
+        <Globe size={22} color="#A3A3A3" />
+        <Text className="text-[14px] text-muted">Opening the browser…</Text>
+      </View>
+    );
+  }
+  return (
+    <View className="gap-2">
+      <Text className="text-[12px] text-muted" numberOfLines={1}>
+        {frame.url}
+      </Text>
+      <Pressable
+        disabled={!driving}
+        onLayout={(ev) => setBox(ev.nativeEvent.layout)}
+        onPress={(ev) => {
+          if (!box.width) return;
+          input.mutate({
+            type: 'click',
+            x: ev.nativeEvent.locationX,
+            y: ev.nativeEvent.locationY,
+            frameWidth: box.width,
+            frameHeight: box.height,
+          });
+        }}
+        className={cn(
+          'overflow-hidden rounded-tile border',
+          driving ? 'border-primary' : 'border-line',
+        )}
+      >
+        <Image
+          source={{ uri: `data:image/jpeg;base64,${frame.data}` }}
+          style={{ width: '100%', aspectRatio: frame.width / frame.height }}
+          resizeMode="contain"
+          fadeDuration={0}
+          accessibilityLabel="Live view of the errand's browser"
+        />
+      </Pressable>
+      {driving ? (
+        <View className="gap-2">
+          <View className="flex-row items-center gap-2">
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder="Type into the page"
+              placeholderTextColor="#A3A3A3"
+              className="flex-1 rounded-xl border border-line bg-surface px-3 py-2.5 font-sans text-[15px] text-ink"
+            />
+            <Pressable
+              disabled={!text}
+              onPress={() => {
+                input.mutate({ type: 'text', text });
+                setText('');
+              }}
+              className="rounded-xl bg-primary px-3.5 py-2.5 active:opacity-80"
+            >
+              <Text className="font-sans-medium text-[14px] text-primary-ink">Type</Text>
+            </Pressable>
+          </View>
+          <View className="flex-row gap-2">
+            <Tool
+              icon={CornerDownLeft}
+              label="Enter"
+              onPress={() => input.mutate({ type: 'key', key: 'Enter' })}
+            />
+            <Tool
+              icon={ChevronUp}
+              label="Up"
+              onPress={() => input.mutate({ type: 'scroll', dy: -500 })}
+            />
+            <Tool
+              icon={ChevronDown}
+              label="Down"
+              onPress={() => input.mutate({ type: 'scroll', dy: 500 })}
+            />
+            <Tool icon={ArrowLeft} label="Back" onPress={() => input.mutate({ type: 'back' })} />
+          </View>
+          <Text className="text-[12px] text-muted">
+            Tap the page to click. What you type goes straight to the page; Rusuban doesn't keep it.
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Tool({
+  icon: Icon,
+  label,
+  onPress,
+}: {
+  icon: typeof X;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityLabel={label}
+      className="flex-row items-center gap-1.5 rounded-xl bg-tab-card px-3 py-2 active:opacity-70"
+    >
+      <Icon size={14} color="#A3A3A3" />
+      <Text className="text-[13px] text-muted">{label}</Text>
+    </Pressable>
+  );
+}
+
+function Control({
+  label,
+  onPress,
+  primary,
+}: {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className={cn(
+        'rounded-xl px-4 py-2.5 active:opacity-80',
+        primary ? 'bg-primary' : 'bg-tab-card',
+      )}
+    >
+      <Text
+        className={cn('font-sans-medium text-[14px]', primary ? 'text-primary-ink' : 'text-ink')}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

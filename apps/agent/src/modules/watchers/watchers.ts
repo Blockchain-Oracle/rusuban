@@ -299,7 +299,7 @@ async function recordHit(
 
 onTimer('watcher.check', async (timer, ctx: WorkerContext) => {
   const w = getWatcher(ctx.db, timer.ref);
-  if (!w || w.status !== 'active') return undefined;
+  if (w?.status !== 'active') return undefined;
   const next = clock.now() + w.cadenceMinutes * MS.minute;
   const gw = await gateway(ctx.db, ctx.log);
   if (!gw) return clock.now() + 15 * MS.minute;

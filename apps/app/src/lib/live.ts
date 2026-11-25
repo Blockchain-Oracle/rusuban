@@ -16,7 +16,7 @@ interface SseEvent {
   data?: string;
 }
 
-function parseBlock(block: string): SseEvent | null {
+export function parseBlock(block: string): SseEvent | null {
   if (!block.trim() || block.startsWith(':')) return null;
   const ev: SseEvent = {};
   for (const line of block.split('\n')) {
@@ -38,6 +38,7 @@ function apply(event: string, payload: unknown) {
       const a = payload as Row & { status: string };
       queryClient.setQueryData(['approval', a.id], a);
       void queryClient.invalidateQueries({ queryKey: ['case'] });
+      void queryClient.invalidateQueries({ queryKey: ['errand'] });
       void queryClient.invalidateQueries({ queryKey: ['call'] });
       queryClient.setQueryData<{ items: Row[] }>(['approvals', 'pending'], (old) => {
         const items = (old?.items ?? []).filter((x) => x.id !== a.id);
@@ -56,6 +57,18 @@ function apply(event: string, payload: unknown) {
     case 'brief':
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
+    case 'errand': {
+      const e = payload as { id?: string };
+      if (e.id) void queryClient.invalidateQueries({ queryKey: ['errand', e.id] });
+      void queryClient.invalidateQueries({ queryKey: ['errands'] });
+      break;
+    }
+    case 'watcher': {
+      const w = payload as { id?: string };
+      if (w.id) void queryClient.invalidateQueries({ queryKey: ['watcher', w.id] });
+      void queryClient.invalidateQueries({ queryKey: ['watchers'] });
+      break;
+    }
     case 'call': {
       const k = payload as { id?: string; caseId?: string | null };
       if (k.id) void queryClient.invalidateQueries({ queryKey: ['call', k.id] });

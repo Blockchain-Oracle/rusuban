@@ -10,6 +10,7 @@ const SYMBOLS: [string, string][] = [
   ['A$', 'AUD'],
   ['US$', 'USD'],
   ['KSh', 'KES'],
+  ['Rs.', 'INR'],
   ['₦', 'NGN'],
   ['€', 'EUR'],
   ['£', 'GBP'],

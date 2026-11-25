@@ -340,7 +340,7 @@ onTimer('money.scan', async (_t, ctx) => scanPage(ctx));
 /** Day 3 / day 7: no answer from the merchant → a follow-up card (or a note to call). */
 onTimer('case.chase', async (timer, ctx) => {
   const c = getCase(ctx.db, timer.ref);
-  if (!c || c.stage !== 'sent' || c.approvalId) return undefined;
+  if (c?.stage !== 'sent' || c.approvalId) return undefined;
   const gw = await gateway(ctx.db, ctx.log);
   if (!gw) return clock.now() + MS.hour;
   const brain = await loadBrain(ctx.db, ctx.config, ctx.log);

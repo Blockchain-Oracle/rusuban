@@ -1,0 +1,245 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { api, openStream } from './api';
+import type { Approval } from './approvals';
+import { parseBlock } from './live';
+import { queryClient } from './query';
+import { useAgent } from './session';
+
+/** Watchers and web errands (PLAN C8). Page text and step notes are shown as plain text. */
+
+export type WatcherKind = 'price_below' | 'in_stock' | 'change' | 'match';
+export interface Watcher {
+  id: string;
+  url: string;
+  domain: string;
+  want: string;
+  kind: WatcherKind;
+  targetMinor: number | null;
+  currency: string | null;
+  cadenceMinutes: number;
+  status: 'active' | 'paused' | 'done';
+  title: string | null;
+  lastCheckedAt: number | null;
+  lastValue: {
+    price?: { minor: number; currency: string } | null;
+    inStock?: boolean | null;
+    summary?: string;
+  } | null;
+  lastError: string | null;
+  hitCount: number;
+  createdAt: number;
+}
+
+export const WATCH_KIND: Record<WatcherKind, string> = {
+  price_below: 'Price drops under',
+  in_stock: 'Back in stock',
+  change: 'Any change',
+  match: 'Matches what I want',
+};
+
+export type ErrandStatus =
+  | 'awaiting_ok'
+  | 'not_started'
+  | 'running'
+  | 'waiting_card'
+  | 'owner_driving'
+  | 'needs_you'
+  | 'done'
+  | 'failed'
+  | 'stopped';
+
+export interface Errand {
+  id: string;
+  plan: {
+    goal: string;
+    startUrl: string;
+    domains: string[];
+    allowed: string[];
+    budgetMinor: number | null;
+    currency: string | null;
+    shopping: boolean;
+  };
+  status: ErrandStatus;
+  approvalId: string | null;
+  steps: { at: number; text: string }[];
+  result: string | null;
+  cartTotalMinor: number | null;
+  error: string | null;
+  startedAt: number | null;
+  endedAt: number | null;
+  createdAt: number;
+}
+
+export const ERRAND_STATUS: Record<ErrandStatus, string> = {
+  awaiting_ok: 'Waiting for your OK',
+  not_started: 'Not started',
+  running: 'Working',
+  waiting_card: 'Waiting for your OK on a button',
+  owner_driving: "You're driving",
+  needs_you: 'Needs you',
+  done: 'Done',
+  failed: 'Failed',
+  stopped: 'Stopped',
+};
+
+export const errandIsLive = (e: Errand) =>
+  ['running', 'waiting_card', 'owner_driving', 'needs_you'].includes(e.status);
+
+export function useWatchers() {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['watchers'],
+    queryFn: () => api<{ items: Watcher[] }>(agent, '/api/watchers'),
+  });
+}
+
+export function useWatcher(id: string | undefined) {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['watcher', id],
+    enabled: Boolean(id),
+    queryFn: () =>
+      api<{ watcher: Watcher; hits: { id: number; summary: string; at: number }[] }>(
+        agent,
+        `/api/watchers/${encodeURIComponent(id as string)}`,
+      ),
+  });
+}
+
+export function useNewWatcher() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (b: {
+      url: string;
+      want: string;
+      kind: WatcherKind;
+      target?: string;
+      cadenceMinutes?: number;
+    }) => api<Watcher>(agent, '/api/watchers', { method: 'POST', body: b }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['watchers'] }),
+  });
+}
+
+export function useWatcherAction() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (a: { id: string; action: 'pause' | 'resume' | 'stop' | 'check' }) =>
+      api(agent, `/api/watchers/${encodeURIComponent(a.id)}/${a.action}`, { method: 'POST' }),
+    onSettled: (_d, _e, a) => {
+      void queryClient.invalidateQueries({ queryKey: ['watcher', a.id] });
+      void queryClient.invalidateQueries({ queryKey: ['watchers'] });
+    },
+  });
+}
+
+export function useErrands() {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['errands'],
+    queryFn: () => api<{ items: Errand[] }>(agent, '/api/errands'),
+  });
+}
+
+export function useErrand(id: string | undefined) {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['errand', id],
+    enabled: Boolean(id),
+    queryFn: () =>
+      api<{ errand: Errand; approval: Approval | null }>(
+        agent,
+        `/api/errands/${encodeURIComponent(id as string)}`,
+      ),
+  });
+}
+
+export function useErrandControl() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (a: { id: string; action: 'takeover' | 'handback' | 'paid' | 'stop' }) =>
+      api<Errand>(agent, `/api/errands/${encodeURIComponent(a.id)}/${a.action}`, {
+        method: 'POST',
+      }),
+    onSettled: (_d, _e, a) => {
+      void queryClient.invalidateQueries({ queryKey: ['errand', a.id] });
+      void queryClient.invalidateQueries({ queryKey: ['errands'] });
+    },
+  });
+}
+
+export type OwnerInput =
+  | { type: 'click'; x: number; y: number; frameWidth: number; frameHeight: number }
+  | { type: 'text'; text: string }
+  | { type: 'key'; key: 'Enter' | 'Backspace' | 'Tab' | 'Escape' }
+  | { type: 'scroll'; dy: number }
+  | { type: 'back' };
+
+export function useErrandInput(id: string) {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (input: OwnerInput) =>
+      api(agent, `/api/errands/${encodeURIComponent(id)}/input`, { method: 'POST', body: input }),
+  });
+}
+
+export interface Frame {
+  data: string;
+  width: number;
+  height: number;
+  url: string;
+  at: number;
+}
+
+/**
+ * The live view stream (D26): screencast frames from the errand's browser, while the screen is
+ * open and the app is in the foreground. Frames are never stored.
+ */
+export function useLiveFrames(
+  id: string,
+  enabled: boolean,
+): { frame: Frame | null; ended: boolean } {
+  const agent = useAgent();
+  const [frame, setFrame] = useState<Frame | null>(null);
+  const [ended, setEnded] = useState(false);
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!enabled || !active) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await openStream(
+          agent,
+          `/api/errands/${encodeURIComponent(id)}/live`,
+          controller.signal,
+        );
+        if (!res.ok || !res.body) return;
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let cut = buffer.indexOf('\n\n');
+          while (cut >= 0) {
+            const ev = parseBlock(buffer.slice(0, cut));
+            buffer = buffer.slice(cut + 2);
+            if (ev?.event === 'frame' && ev.data) setFrame(JSON.parse(ev.data) as Frame);
+            if (ev?.event === 'end') setEnded(true);
+            cut = buffer.indexOf('\n\n');
+          }
+        }
+      } catch {
+        // Closed by leaving the screen or by the network; the errand itself is unaffected.
+      }
+    })();
+    return () => controller.abort();
+  }, [agent, id, enabled, active]);
+  return { frame, ended };
+}

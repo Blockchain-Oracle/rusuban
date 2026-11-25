@@ -262,3 +262,10 @@ test('an older card never undoes newer news: a reply stays, a resolved case stay
   assert.equal(getCase(env.db, 'z')?.approvalId, null);
   assert.equal(reconcileCases(env.db), 0, 'nothing left to repair');
 });
+
+test('amounts: rupees written "Rs."', () => {
+  assert.deepEqual(validateAmount('Rs. 500', 'Blue Top Rs. 500 Add to cart'), {
+    minor: 50_000,
+    currency: 'INR',
+  });
+});
