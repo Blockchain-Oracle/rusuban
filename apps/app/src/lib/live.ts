@@ -97,6 +97,8 @@ function apply(event: string, payload: unknown) {
     }
     case 'ready':
       if ((payload as { reset?: boolean }).reset) void queryClient.invalidateQueries();
+      // Cards are what the owner acts on: after any gap, read the waiting ones fresh.
+      else void queryClient.invalidateQueries({ queryKey: ['approvals'] });
       break;
   }
 }
