@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { AlertTriangle, ArrowRight, CalendarDays, Sparkles } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
@@ -202,7 +203,7 @@ export default function Home() {
           </View>
 
           <Pressable
-            onPress={() => router.push(`/chat/${crypto.randomUUID()}`)}
+            onPress={() => router.push(`/chat/${randomUUID()}`)}
             className="flex-row items-center gap-3 rounded-card border border-line bg-surface px-5 py-4 active:opacity-80"
           >
             <Sparkles size={18} color="#097BFF" />

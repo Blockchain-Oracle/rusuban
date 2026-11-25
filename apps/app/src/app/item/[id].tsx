@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowDownToLine, Check, Clock3, ExternalLink, EyeOff, X } from 'lucide-react-native';
@@ -100,7 +101,7 @@ function Detail({ item }: { item: Item }) {
   const done = (a: Parameters<typeof act.mutate>[0]) =>
     act.mutate(a, { onSuccess: () => router.back() });
   const ask = () =>
-    router.replace({ pathname: '/chat/[id]', params: { id: crypto.randomUUID(), item: item.id } });
+    router.replace({ pathname: '/chat/[id]', params: { id: randomUUID(), item: item.id } });
   const chip = BUCKET_CHIP[item.bucket];
   // Plain-text mail often carries runs of blank lines; keep at most one empty line between.
   const text = (item.source === 'calendar' ? d.description : (d.text ?? item.preview))
@@ -202,14 +203,18 @@ function Detail({ item }: { item: Item }) {
         <Action
           icon={Clock3}
           label="Tomorrow"
-          onPress={() => done({ id: item.id, action: 'snooze', hours: 24 })}
+          onPress={() => done({ ids: [item.id], action: 'snooze', hours: 24 })}
         />
         <Action
           icon={EyeOff}
           label="Hide 30 d"
-          onPress={() => done({ id: item.id, action: 'hide' })}
+          onPress={() => done({ ids: [item.id], action: 'hide' })}
         />
-        <Action icon={Check} label="Done" onPress={() => done({ id: item.id, action: 'done' })} />
+        <Action
+          icon={Check}
+          label="Done"
+          onPress={() => done({ ids: [item.id], action: 'done' })}
+        />
       </View>
       {text ? (
         <View className="gap-2">

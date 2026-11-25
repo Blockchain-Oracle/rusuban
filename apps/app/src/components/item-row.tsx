@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
 import { Check, Clock3, ExternalLink, EyeOff } from 'lucide-react-native';
@@ -16,13 +17,13 @@ export function ItemRow({ group }: { group: Item[] }) {
   const act = useItemAction();
   const item = group[0] as Item;
   const logo = SOURCE_LOGO[item.source];
-  const all = (a: { action: 'hide' | 'done' } | { action: 'snooze'; hours: number }) => {
-    for (const i of group) act.mutate({ id: i.id, ...a });
-  };
+  const ids = group.map((i) => i.id);
+  const all = (a: { action: 'hide' | 'done' } | { action: 'snooze'; hours: number }) =>
+    act.mutate({ ids, ...a });
   const start = () =>
     router.push({
       pathname: '/chat/[id]',
-      params: { id: crypto.randomUUID(), item: item.id },
+      params: { id: randomUUID(), item: item.id },
     });
   return (
     <View className="gap-3 rounded-tile px-3 py-3">

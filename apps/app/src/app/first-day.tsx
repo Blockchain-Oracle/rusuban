@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -36,7 +37,7 @@ export default function FirstDayScreen() {
 }
 
 const newChat = (params: Record<string, string>) =>
-  router.push({ pathname: '/chat/[id]', params: { id: crypto.randomUUID(), ...params } });
+  router.push({ pathname: '/chat/[id]', params: { id: randomUUID(), ...params } });
 
 function FirstDay() {
   const brief = useBrief();

@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
 import { Sparkles, Video } from 'lucide-react-native';
@@ -23,7 +24,7 @@ export function MeetingPrep({ event }: { event: Item }) {
   const prep = d.prep && !d.prep.failed ? d.prep : null;
   const others = Math.max(0, (d.attendees?.length ?? 1) - 1);
   const ask = () =>
-    router.push({ pathname: '/chat/[id]', params: { id: crypto.randomUUID(), item: event.id } });
+    router.push({ pathname: '/chat/[id]', params: { id: randomUUID(), item: event.id } });
 
   return (
     <View className="gap-3 rounded-tile bg-tab-card p-3">

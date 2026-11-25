@@ -88,27 +88,43 @@ export function useInboxAddress() {
 }
 
 type ItemAction =
-  | { id: string; action: 'hide' | 'done' }
-  | { id: string; action: 'snooze'; hours: number };
+  | { ids: string[]; action: 'hide' | 'done' }
+  | { ids: string[]; action: 'snooze'; hours: number };
 
-/** Hide (30 days), snooze or mark done; the card leaves the list at once and comes back on error. */
+/**
+ * Hide (30 days), snooze or mark done — for one item or a whole group in one mutation. The rows
+ * leave the list at once; on failure exactly those rows come back, whatever else changed in the
+ * meantime (Codex S04 #16).
+ */
 export function useItemAction() {
   const agent = useAgent();
   return useMutation({
     mutationFn: (a: ItemAction) =>
-      api(agent, `/api/items/${encodeURIComponent(a.id)}/${a.action}`, {
-        method: 'POST',
-        body: a.action === 'snooze' ? { hours: a.hours } : {},
-      }),
-    onMutate: (a) => {
-      const prev = queryClient.getQueryData<{ items: Item[] }>(['home', 'items']);
+      Promise.all(
+        a.ids.map((id) =>
+          api(agent, `/api/items/${encodeURIComponent(id)}/${a.action}`, {
+            method: 'POST',
+            body: a.action === 'snooze' ? { hours: a.hours } : {},
+          }),
+        ),
+      ),
+    onMutate: async (a) => {
+      await queryClient.cancelQueries({ queryKey: ['home', 'items'] });
+      const removed = (
+        queryClient.getQueryData<{ items: Item[] }>(['home', 'items'])?.items ?? []
+      ).filter((i) => a.ids.includes(i.id));
       queryClient.setQueryData<{ items: Item[] }>(['home', 'items'], (old) => ({
-        items: (old?.items ?? []).filter((i) => i.id !== a.id),
+        items: (old?.items ?? []).filter((i) => !a.ids.includes(i.id)),
       }));
-      return { prev };
+      return { removed };
     },
     onError: (_e, _a, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(['home', 'items'], ctx.prev);
+      if (!ctx?.removed.length) return;
+      queryClient.setQueryData<{ items: Item[] }>(['home', 'items'], (old) => {
+        const items = old?.items ?? [];
+        const back = ctx.removed.filter((r) => !items.some((i) => i.id === r.id));
+        return { items: [...items, ...back] };
+      });
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['home'] }),
   });

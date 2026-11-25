@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -29,7 +30,7 @@ export default function ChatList() {
         <ScrollView contentContainerClassName="mx-auto w-full max-w-[820px] gap-4 px-5 pb-10 pt-6">
           <View className="flex-row items-center justify-between">
             <Text className="font-sans-medium text-[28px] text-ink">Chats</Text>
-            <Button size="sm" onPress={() => router.push(`/chat/${crypto.randomUUID()}`)}>
+            <Button size="sm" onPress={() => router.push(`/chat/${randomUUID()}`)}>
               <Plus size={16} color="#FFFFFF" />
               <Text>New chat</Text>
             </Button>

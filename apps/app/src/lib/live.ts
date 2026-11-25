@@ -44,7 +44,13 @@ function apply(event: string, payload: unknown) {
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
     }
-    case 'item':
+    case 'item': {
+      // An open detail panel follows changes made on another device (Codex S04 #17).
+      const it = payload as { id?: string };
+      if (it.id) queryClient.setQueryData(['item', it.id], payload);
+      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      break;
+    }
     case 'brief':
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
