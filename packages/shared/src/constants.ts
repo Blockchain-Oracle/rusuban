@@ -130,6 +130,10 @@ export const JEV = {
 export const PINECONE = {
   apiVersion: '2026-07',
   upsertBatch: 96,
+  /** The integrated (Records API) index the installer creates; D25 picked it after the probe. */
+  memoryIndex: 'rusuban-memory-legacy',
+  /** Its embedded text field (field_map text → chunk_text). */
+  textField: 'chunk_text',
 } as const;
 
 /** ElevenLabs calls (PLAN S06). */

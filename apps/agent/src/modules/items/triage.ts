@@ -11,6 +11,7 @@ import { gateway } from '../../core/gateway.ts';
 import { onDrain, type WorkerContext } from '../../core/worker.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
+import { remember } from '../memory/memory.ts';
 import { bumpTriageAttempt, type Item, pendingTriage } from './store.ts';
 
 /**
@@ -130,6 +131,15 @@ async function triageOne(
     .returning()
     .get();
   if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+  // Memory v1 (PLAN S04): who writes about what, so later chats can recall people.
+  if (bucket === 'needs_you' && item.sender && item.senderAddress) {
+    const day = new Date(item.occurredAt).toISOString().slice(0, 10);
+    await remember(ctx.db, gw, {
+      source: item.source,
+      fact: `${item.sender} <${item.senderAddress}> wrote about "${item.title}" on ${day}`,
+      provenance: { itemId: item.id },
+    }).catch(() => undefined);
+  }
 }
 
 async function eachLimited<T>(

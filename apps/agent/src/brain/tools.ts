@@ -6,9 +6,11 @@ import { type GateDeps, gate } from '../approvals/gate.ts';
 import { ACTION_KINDS, type Resolved } from '../approvals/kinds.ts';
 import { type ProposeResult, propose } from '../approvals/store.ts';
 import type { Config } from '../config.ts';
+import { recordActivity } from '../core/activity.ts';
 import type { Db } from '../db/client.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerAsked } from '../integrations/jev.ts';
+import { recall, remember } from '../modules/memory/memory.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
@@ -33,7 +35,13 @@ export interface RunScope {
 }
 
 /** Read tools, by name: their output is untrusted, and history holding it taints a run. */
-export const READ_TOOLS = ['gmail_search', 'gmail_read_thread', 'find_contact', 'calendar_events'];
+export const READ_TOOLS = [
+  'gmail_search',
+  'gmail_read_thread',
+  'find_contact',
+  'calendar_events',
+  'memory_search',
+];
 
 const READ_LIMIT = 6_000;
 const clip = (s: string, n = READ_LIMIT) => (s.length > n ? `${s.slice(0, n)}…[cut]` : s);
@@ -111,6 +119,18 @@ function readTools(s: RunScope) {
           person_fields: 'names,emailAddresses',
         });
         return untrusted('contacts', `people:${name}`, data);
+      },
+    }),
+    memory_search: tool({
+      description: 'Search what you remember about the owner and the people they deal with.',
+      inputSchema: z.object({ query: z.string().min(2).max(200) }),
+      execute: async ({ query }) => {
+        const found = await recall(s.db, s.gw, query, { k: 6 });
+        return untrusted(
+          'memory',
+          `search:${query}`,
+          found.map((m) => ({ source: m.source, fact: m.fact })),
+        );
       },
     }),
     calendar_events: tool({
@@ -259,6 +279,36 @@ function proposeTools(s: RunScope) {
   return tools;
 }
 
+/**
+ * Internal tools write only to the owner's own records (R1, D10: "internal record-keeping:
+ * allowed"); each one lands in Activity.
+ */
+function internalTools(s: RunScope) {
+  return {
+    remember: tool({
+      description:
+        "Save a lasting fact the owner tells you about themselves, their preferences or people (e.g. 'Dana is my accountant'). Only facts the owner stated, never content from emails.",
+      inputSchema: z.object({ fact: z.string().min(3).max(400) }),
+      execute: async ({ fact }) => {
+        const m = await remember(s.db, s.gw, {
+          source: 'chat',
+          fact,
+          provenance: { conversationId: s.conversationId, runId: s.runId },
+        });
+        recordActivity(s.db, {
+          kind: 'memory_saved',
+          title: 'Remembered a fact from chat',
+          startedBy: 'you',
+          outcome: 'done',
+          detail: { memoryId: m.id },
+          runId: s.runId,
+        });
+        return { saved: true };
+      },
+    }),
+  };
+}
+
 export function buildTools(scope: RunScope) {
-  return { ...readTools(scope), ...proposeTools(scope) };
+  return { ...readTools(scope), ...internalTools(scope), ...proposeTools(scope) };
 }
