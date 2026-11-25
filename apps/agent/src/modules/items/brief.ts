@@ -4,7 +4,7 @@ import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { sendPush } from '../../core/push.ts';
 import { getSetting } from '../../core/settings.ts';
 import { ensureTimer } from '../../core/timers.ts';
-import { onTimer } from '../../core/worker.ts';
+import { onDrain, onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { briefs } from '../../db/schema.ts';
 import { openItems, pollStatuses, upcomingEvents } from './store.ts';
@@ -21,6 +21,8 @@ const SOURCES: Record<string, string> = {
   calendar: 'Calendar',
   drive: 'Drive',
   agentmail: "Rusuban's inbox",
+  slack: 'Slack',
+  box: 'Box',
 };
 
 /** The local date ("YYYY-MM-DD") and the zone's UTC offset at an instant. */
@@ -44,15 +46,33 @@ function localParts(at: number, tz: string): { day: string; offsetMs: number } {
   };
 }
 
-/** The next instant the wall clock in `tz` shows `hhmm` (DST shifts land within the hour). */
+/**
+ * The instant a wall-clock time (expressed as if it were UTC) happens in `tz`. The zone's offset
+ * is taken at the target itself, not at "now", so a brief across a DST change still lands at the
+ * owner's 08:00 (Codex S04 #13). Two passes settle the offset next to a transition.
+ */
+function wallToInstant(wallMs: number, tz: string): number {
+  const first = wallMs - localParts(wallMs, tz).offsetMs;
+  return wallMs - localParts(first, tz).offsetMs;
+}
+
+/** Midnight that starts the owner's local day containing `now`, as wall-clock ms. */
+function localMidnightWall(now: number, tz: string): number {
+  const localNow = now + localParts(now, tz).offsetMs;
+  return localNow - (localNow % MS.day);
+}
+
+/** The next instant the wall clock in `tz` shows `hhmm`. */
 export function nextLocalTime(hhmm: string, tz: string, now = clock.now()): number {
   const [h = 8, m = 0] = hhmm.split(':').map(Number);
-  const { offsetMs } = localParts(now, tz);
-  const localNow = now + offsetMs;
-  const localMidnight = localNow - (localNow % MS.day);
-  let at = localMidnight + (h * 60 + m) * MS.minute - offsetMs;
-  if (at <= now) at += MS.day;
-  return at;
+  const wall = localMidnightWall(now, tz) + (h * 60 + m) * MS.minute;
+  const at = wallToInstant(wall, tz);
+  return at > now ? at : wallToInstant(wall + MS.day, tz);
+}
+
+/** When the owner's local day that contains `now` ends. */
+export function localDayEnd(now: number, tz: string): number {
+  return wallToInstant(localMidnightWall(now, tz) + MS.day, tz);
 }
 
 export interface BriefBody {
@@ -65,7 +85,8 @@ export interface BriefBody {
 export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
   const needs = openItems(db, 'needs_you', 20);
   const canWait = openItems(db, 'can_wait', 200).filter((i) => i.source !== 'calendar').length;
-  const today = upcomingEvents(db, now - MS.hour, now + 24 * MS.hour).map((e) => {
+  // "Today" is the owner's local day, not the next 24 hours.
+  const today = upcomingEvents(db, now - MS.hour, localDayEnd(now, tz)).map((e) => {
     const d = e.detail as { start?: string; end?: string };
     return {
       id: e.id,
@@ -83,7 +104,6 @@ export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
       source: label,
       reason: status[key]?.ok ? 'not checked in the last 3 hours' : 'it failed when last checked',
     }));
-  void tz;
   return { needsYou: needs.map((i) => i.id), canWait, today, couldntCheck };
 }
 
@@ -98,6 +118,13 @@ export function ensureBriefTimer(db: Db, fallbackTz: string): void {
   const { time, tz } = briefTimeAndZone(db, fallbackTz);
   ensureTimer(db, { kind: 'brief.daily', dueAt: nextLocalTime(time, tz) });
 }
+
+// Re-ensured on every drain, so a brief timer that gave up after repeated failures comes back on
+// the next wake instead of only at the next cold start (Codex S04 #15).
+onDrain('brief.ensure', async ({ db, config }) => {
+  ensureBriefTimer(db, config.OWNER_TIMEZONE);
+  return 0;
+});
 
 onTimer('brief.daily', async (_t, { db, config }) => {
   const { time, tz } = briefTimeAndZone(db, config.OWNER_TIMEZONE);

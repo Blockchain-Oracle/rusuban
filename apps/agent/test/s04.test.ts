@@ -17,6 +17,13 @@ test('code applies the thresholds to Jev answers', () => {
     'can_wait',
     'unclear fit is never pushed',
   );
+  assert.equal(
+    decideBucket({ needsOwner: 0.69, choice: 'ignore', fits: 0.9 }),
+    'can_wait',
+    'uncertain is never hidden',
+  );
+  assert.equal(decideBucket({ needsOwner: null, choice: 'needs_you', fits: 0.9 }), 'can_wait');
+  assert.equal(decideBucket({ needsOwner: 0.9, choice: null, fits: null }), 'can_wait');
 });
 
 test('the brief time follows the owner timezone', () => {
@@ -224,4 +231,40 @@ test('Box: shares and changes by other people become items; the owner’s own ne
     ['11:2026-11-25'],
   );
   assert.equal(changes[0]?.title, 'Dana updated "Budget.xlsx" in "Q3"');
+});
+
+test('the brief time holds across a DST change, and "today" ends at local midnight', async () => {
+  const { localDayEnd } = await import('../src/modules/items/brief.ts');
+  // US clocks go back on Sunday 1 November 2026: 08:00 EST is 13:00Z, not 12:00Z.
+  const sat = Date.UTC(2026, 9, 31, 13, 0); // 09:00 EDT on Saturday
+  assert.equal(
+    new Date(nextLocalTime('08:00', 'America/New_York', sat)).toISOString(),
+    '2026-11-01T13:00:00.000Z',
+  );
+  assert.equal(
+    new Date(localDayEnd(Date.UTC(2026, 10, 25, 19, 0), 'Africa/Lagos')).toISOString(),
+    '2026-11-25T23:00:00.000Z',
+  );
+});
+
+test('calendar: a vanished event closes and reopens when it comes back; answered invites stop needing you', async () => {
+  const { markVanished } = await import('../src/modules/items/store.ts');
+  const env = setup();
+  const at = Date.now() + 3_600_000;
+  const ev = (bucket: 'pending' | 'can_wait') => ({
+    source: 'calendar' as const,
+    externalId: 'e1',
+    title: 'Sync',
+    occurredAt: at,
+    bucket,
+    detail: { start: 'x', gone: null },
+  });
+  upsertItem(env.db, ev('pending'), true);
+  env.db.$client.prepare(`update items set bucket = 'needs_you'`).run();
+  assert.equal(markVanished(env.db, new Set(), Date.now(), at + 1000), 1);
+  assert.equal(openItems(env.db, 'needs_you').length, 0, 'gone from Home');
+  upsertItem(env.db, ev('can_wait'), true); // back, and the invite was answered elsewhere
+  const row = openItems(env.db, 'can_wait')[0];
+  assert.equal(row?.id, 'calendar:e1');
+  assert.equal((row?.detail as { gone?: unknown }).gone, undefined);
 });

@@ -13,7 +13,8 @@ import { upsertItem } from './store.ts';
  */
 
 const FIRST_LOOKBACK_S = 2 * 24 * 3600;
-const PER_QUERY = 50;
+const PER_PAGE = 100; // Slack's maximum for search.messages
+const MAX_PAGES = 3;
 
 interface SlackMatch {
   iid?: string;
@@ -56,30 +57,41 @@ export async function pollSlack(ctx: WorkerContext): Promise<void> {
       // `after:` is day-granular and exclusive, so ask from the day before and filter on ts.
       const afterDay = new Date((cursor - 24 * 3600) * 1000).toISOString().slice(0, 10);
       let newest = cursor;
+      const matches: SlackMatch[] = [];
       for (const query of slackQueries(me.user_id, afterDay)) {
-        const res = await slack<{ messages?: { matches?: SlackMatch[] } }>(gw, 'search.messages', {
-          query,
-          sort: 'timestamp',
-          sort_dir: 'desc',
-          count: String(PER_QUERY),
-        });
-        for (const m of res.messages?.matches ?? []) {
-          const ts = Number(m.ts);
-          if (!(ts > cursor) || m.user === me.user_id || !m.channel) continue;
-          newest = Math.max(newest, Math.floor(ts));
-          const dm = Boolean(m.channel.is_im || m.channel.is_mpim);
-          upsertItem(db, {
-            source: 'slack',
-            externalId: `${m.channel.id}:${m.ts}`,
-            url: m.permalink ?? null,
-            title: dm ? 'Direct message' : `#${m.channel.name ?? m.channel.id}`,
-            sender: m.username ?? m.user ?? null,
-            senderAddress: null,
-            preview: clip(m.text, 280),
-            occurredAt: toMs(ts),
-            detail: { text: clip(m.text), channel: m.channel.id, ts: m.ts, dm },
+        for (let page = 1; page <= MAX_PAGES; page++) {
+          const res = await slack<{
+            messages?: { matches?: SlackMatch[]; paging?: { pages?: number } };
+          }>(gw, 'search.messages', {
+            query,
+            sort: 'timestamp',
+            sort_dir: 'desc',
+            count: String(PER_PAGE),
+            page: String(page),
           });
+          const found = res.messages?.matches ?? [];
+          matches.push(...found);
+          // Newest first: once a page reaches back past the cursor, older pages hold nothing new.
+          const oldest = Number(found.at(-1)?.ts ?? 0);
+          if (page >= (res.messages?.paging?.pages ?? 1) || oldest <= cursor) break;
         }
+      }
+      for (const m of matches) {
+        const ts = Number(m.ts);
+        if (!(ts > cursor) || m.user === me.user_id || !m.channel) continue;
+        newest = Math.max(newest, Math.floor(ts));
+        const dm = Boolean(m.channel.is_im || m.channel.is_mpim);
+        upsertItem(db, {
+          source: 'slack',
+          externalId: `${m.channel.id}:${m.ts}`,
+          url: m.permalink ?? null,
+          title: dm ? 'Direct message' : `#${m.channel.name ?? m.channel.id}`,
+          sender: m.username ?? m.user ?? null,
+          senderAddress: null,
+          preview: clip(m.text, 280),
+          occurredAt: toMs(ts),
+          detail: { text: clip(m.text), channel: m.channel.id, ts: m.ts, dm },
+        });
       }
       setSetting(db, 'poll.slack.after', newest);
     },

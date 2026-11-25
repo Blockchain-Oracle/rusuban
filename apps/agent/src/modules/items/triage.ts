@@ -13,7 +13,13 @@ import type { Db } from '../../db/client.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
 import { remember } from '../memory/memory.ts';
-import { bumpTriageAttempt, type Item, openItems, pendingTriage } from './store.ts';
+import {
+  bumpTriageAttempt,
+  type Item,
+  openItems,
+  pendingTriage,
+  TRIAGE_MAX_ATTEMPTS,
+} from './store.ts';
 
 /**
  * Triage (PLAN S04): one Jev request per item with all its questions (they run in parallel inside
@@ -57,25 +63,28 @@ const QUESTIONS = {
   },
 };
 
-/** Code decides the bucket from Jev's answers (thresholds from JEV constants). */
+/**
+ * Code decides the bucket from Jev's answers (PLAN S04: noul thresholds 0.7 / 0.3). Only a clear
+ * "no" may hide an item; anything uncertain or unanswered stays visible under Can wait, and an
+ * item that doesn't clearly fit any bucket is never pushed (Codex S04 #10).
+ */
 export function decideBucket(a: {
   needsOwner: number | null;
   choice: string | null;
   fits: number | null;
 }): ItemBucket {
-  const needs = a.needsOwner ?? 0.5;
-  if ((a.fits ?? 1) < JEV.noulNo) return 'can_wait'; // unclear: neither buried nor pushed
-  if (needs >= JEV.noulYes || (a.choice === 'needs_you' && needs > JEV.noulNo)) return 'needs_you';
-  if (a.choice === 'ignore' && needs < JEV.noulYes) return 'ignore';
-  return 'can_wait';
+  const needs = a.needsOwner;
+  if (needs === null || a.choice === null) return 'can_wait';
+  if (a.fits !== null && a.fits < JEV.noulNo) return 'can_wait';
+  if (needs >= JEV.noulYes) return 'needs_you';
+  if (needs <= JEV.noulNo) return a.choice === 'ignore' ? 'ignore' : 'can_wait';
+  return a.choice === 'needs_you' ? 'needs_you' : 'can_wait';
 }
 
 async function whyLine(model: LanguageModel, item: Item): Promise<string | null> {
   const delimiter = newDelimiter();
-  const text = String((item.detail as { text?: string }).text ?? item.preview ?? '').slice(
-    0,
-    2_000,
-  );
+  const d = item.detail as { text?: string; description?: string };
+  const text = String(d.text || d.description || item.preview || '').slice(0, 2_000);
   try {
     const { output } = await generateText({
       model,
@@ -140,7 +149,12 @@ async function triageOne(
     if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
     return;
   }
-  const detail = item.detail as { text?: string; needsAnswer?: boolean; start?: string };
+  const detail = item.detail as {
+    text?: string;
+    description?: string;
+    needsAnswer?: boolean;
+    start?: string;
+  };
   const answers = await jevAsk(
     gw,
     {
@@ -149,7 +163,11 @@ async function triageOne(
         from: item.sender ? `${item.sender} <${item.senderAddress ?? ''}>` : null,
         subject: item.title,
         received: new Date(item.occurredAt).toISOString(),
-        text: String(detail.text ?? item.preview ?? '').slice(0, TEXT_FOR_JEV),
+        // An empty body falls back to the preview (and a calendar event to its description).
+        text: String(detail.text || detail.description || item.preview || '').slice(
+          0,
+          TEXT_FOR_JEV,
+        ),
         ...(item.source === 'calendar'
           ? { invitation_awaiting_answer: detail.needsAnswer, starts: detail.start }
           : {}),
@@ -212,8 +230,22 @@ onDrain('triage', async (ctx) => {
       await triageOne(ctx, gw, brain?.fast ?? null, item);
       done++;
     } catch (err) {
-      bumpTriageAttempt(ctx.db, item.id);
       ctx.log(`[triage] ${item.id}: ${String(err)}`);
+      // After the last try the item stays visible under Can wait, marked as not triaged, instead
+      // of sitting unseen in "pending" for good (Codex S04 #9).
+      if (bumpTriageAttempt(ctx.db, item.id) >= TRIAGE_MAX_ATTEMPTS) {
+        const row = ctx.db
+          .update(items)
+          .set({
+            bucket: 'can_wait',
+            triage: { failed: true, error: String(err).slice(0, 200) },
+            triagedAt: clock.now(),
+          })
+          .where(eq(items.id, item.id))
+          .returning()
+          .get();
+        if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+      }
     }
   });
   return done;

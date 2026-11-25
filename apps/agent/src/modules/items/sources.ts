@@ -8,7 +8,7 @@ import { getSetting, setSetting } from '../../core/settings.ts';
 import { onTimer, type WorkerContext } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { composioExecute } from '../../integrations/composio.ts';
-import { markPoll, upsertItem } from './store.ts';
+import { markPoll, markVanished, upsertItem } from './store.ts';
 
 /**
  * Pollers (PLAN S04): Gmail 15 min, Calendar 30 min, Drive 60 min, AgentMail 5 min, all riding
@@ -71,6 +71,12 @@ interface GmailMessage {
   attachmentList?: unknown[];
 }
 
+interface GmailResume {
+  cursor: number;
+  newest: number;
+  pageToken: string;
+}
+
 export async function pollGmail(ctx: WorkerContext): Promise<void> {
   const { db, config } = ctx;
   await withPoll(
@@ -79,11 +85,15 @@ export async function pollGmail(ctx: WorkerContext): Promise<void> {
     (c, gw) => Boolean(c.COMPOSIO_ACCOUNTS.gmail) && gw.has('composio'),
     async (gw) => {
       const owner = await ownerAddress({ gw, config });
+      // A run that hit the page cap left a page token: carry on from it with the same query and
+      // only move the cursor once every page was read (Codex S04 #5).
+      const resume = getSetting<GmailResume>(db, 'poll.gmail.resume');
       const cursor =
+        resume?.cursor ??
         getSetting<number>(db, 'poll.gmail.after') ??
         Math.floor((clock.now() - FIRST_LOOKBACK_MS) / 1000);
-      let newest = cursor;
-      let pageToken: string | undefined;
+      let newest = resume?.newest ?? cursor;
+      let pageToken: string | undefined = resume?.pageToken;
       for (let page = 0; page < MAX_PAGES; page++) {
         const data = await composioExecute<{ messages?: GmailMessage[]; nextPageToken?: string }>(
           gw,
@@ -127,6 +137,11 @@ export async function pollGmail(ctx: WorkerContext): Promise<void> {
         pageToken = data?.nextPageToken;
         if (!pageToken) break;
       }
+      if (pageToken) {
+        setSetting(db, 'poll.gmail.resume', { cursor, newest, pageToken });
+        return;
+      }
+      setSetting(db, 'poll.gmail.resume', null);
       setSetting(db, 'poll.gmail.after', newest);
     },
   );
@@ -149,6 +164,7 @@ interface CalendarEvent {
 }
 
 const CAL_AHEAD_MS = 36 * MS.hour;
+const CAL_MAX_RESULTS = 100;
 
 export async function pollCalendar(ctx: WorkerContext): Promise<void> {
   const { db, config } = ctx;
@@ -158,22 +174,28 @@ export async function pollCalendar(ctx: WorkerContext): Promise<void> {
     (c, gw) => Boolean(c.COMPOSIO_ACCOUNTS.googlecalendar) && gw.has('composio'),
     async (gw) => {
       const now = clock.now();
-      const data = await composioExecute<{ items?: CalendarEvent[] }>(gw, config, {
-        slug: 'GOOGLECALENDAR_EVENTS_LIST',
-        toolkit: 'googlecalendar',
-        retries: 1,
-        args: {
-          calendarId: 'primary',
-          timeMin: new Date(now - MS.hour).toISOString(),
-          timeMax: new Date(now + CAL_AHEAD_MS).toISOString(),
-          singleEvents: true,
-          orderBy: 'startTime',
-          maxResults: 50,
-          fields:
-            'items(id,summary,status,start,end,attendees(email,self,responseStatus),organizer(email,self),htmlLink,hangoutLink,location,description)',
+      const data = await composioExecute<{ items?: CalendarEvent[]; nextPageToken?: string }>(
+        gw,
+        config,
+        {
+          slug: 'GOOGLECALENDAR_EVENTS_LIST',
+          toolkit: 'googlecalendar',
+          retries: 1,
+          args: {
+            calendarId: 'primary',
+            timeMin: new Date(now - MS.hour).toISOString(),
+            timeMax: new Date(now + CAL_AHEAD_MS).toISOString(),
+            singleEvents: true,
+            orderBy: 'startTime',
+            maxResults: CAL_MAX_RESULTS,
+            fields:
+              'nextPageToken,items(id,summary,status,start,end,attendees(email,self,responseStatus),organizer(email,self),htmlLink,hangoutLink,location,description)',
+          },
         },
-      });
+      );
+      const seen = new Set<string>();
       for (const e of data?.items ?? []) {
+        seen.add(e.id);
         const start = e.start?.dateTime ?? e.start?.date ?? '';
         const me = e.attendees?.find((a) => a.self);
         const needsAnswer = me?.responseStatus === 'needsAction' && !e.organizer?.self;
@@ -196,6 +218,7 @@ export async function pollCalendar(ctx: WorkerContext): Promise<void> {
               needsAnswer,
               cancelled: e.status === 'cancelled',
               description: clip(e.description, 1_000),
+              gone: null, // json_patch: null removes the "gone" mark when an event comes back
             },
             // Invites waiting for an answer go to triage; the rest are "today" context.
             bucket: needsAnswer ? 'pending' : 'can_wait',
@@ -204,6 +227,10 @@ export async function pollCalendar(ctx: WorkerContext): Promise<void> {
           true,
         );
       }
+      // Cancelled or moved out of the window: the list no longer returns it (Codex S04 #6). Only
+      // from a complete list; a capped one would make the events past the cap look gone.
+      if ((data?.items?.length ?? 0) < CAL_MAX_RESULTS && !data?.nextPageToken)
+        markVanished(db, seen, now - MS.hour, now + CAL_AHEAD_MS);
     },
   );
 }
@@ -232,7 +259,10 @@ export async function pollDrive(ctx: WorkerContext): Promise<void> {
         slug: 'GOOGLEDRIVE_FIND_FILE',
         toolkit: 'googledrive',
         retries: 1,
-        args: { q: `sharedWithMe and trashed = false and modifiedTime > '${after}'`, pageSize: 20 },
+        args: {
+          q: `sharedWithMe and trashed = false and modifiedTime > '${after}'`,
+          pageSize: 100,
+        },
       });
       let newest = after;
       for (const f of data?.files ?? []) {
