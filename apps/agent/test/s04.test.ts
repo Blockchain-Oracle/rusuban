@@ -269,3 +269,11 @@ test('calendar: a vanished event closes and reopens when it comes back; answered
   assert.ok(row);
   assert.equal((row.detail as { gone?: unknown }).gone, undefined);
 });
+
+test('clearing a setting with null deletes it (the column is NOT NULL)', async () => {
+  const { getSetting, setSetting } = await import('../src/core/settings.ts');
+  const env = setup();
+  setSetting(env.db, 'poll.gmail.resume', { pageToken: 'p' });
+  setSetting(env.db, 'poll.gmail.resume', null);
+  assert.equal(getSetting(env.db, 'poll.gmail.resume'), undefined);
+});
