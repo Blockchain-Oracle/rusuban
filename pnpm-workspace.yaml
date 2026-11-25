@@ -23,9 +23,14 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/google@4.0.126'
   - '@ai-sdk/openai@4.0.123'
   - lucide-react-native@1.80.0
-# react-native-css-interop names this Babel plugin by string without declaring it; locally pnpm's
-# hidden hoisting hid that, but the EAS build failed on it. Declare it for the package.
+# react-native-css-interop's Babel preset names this plugin by string without declaring it, and
+# Babel resolves that name from the folder of the preset the app lists: `nativewind/babel` (which
+# only re-exports css-interop's). Locally pnpm's hidden hoisting hid that; on EAS the Android
+# bundle failed on it. Declared for both packages so it resolves from either folder.
 packageExtensions:
   react-native-css-interop:
+    dependencies:
+      '@babel/plugin-transform-react-jsx': '^7.29.7'
+  nativewind:
     dependencies:
       '@babel/plugin-transform-react-jsx': '^7.29.7'

@@ -4,7 +4,7 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-packageExtensionsChecksum: sha256-bQOclQr6eo20bEHrfesQ5DxFIgPZHthRmzmZBoTpOWs=
+packageExtensionsChecksum: sha256-wlTjMXeYsk43N5hPwJcX752/zcvfr85Jzo2opO1l1+0=
 
 importers:
 
@@ -7692,6 +7692,7 @@ snapshots:
 
   nativewind@4.2.7(f3eca063b4a3dfe01854126570f8b652):
     dependencies:
+      '@babel/plugin-transform-react-jsx': 7.29.7(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1)
       comment-json: 4.6.2
       debug: 4.4.3(supports-color@8.1.1)
       react-native-css-interop: 0.2.7(f3eca063b4a3dfe01854126570f8b652)
