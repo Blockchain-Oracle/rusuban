@@ -11,7 +11,7 @@ import { createWorker, recoverAtBoot } from './core/worker.ts';
 import { dbFile, openDb } from './db/client.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
-import { wireCases } from './modules/money/cases.ts';
+import { recheckCases, wireCases } from './modules/money/cases.ts';
 import { ensureMoneyTimers } from './modules/money/scan.ts';
 
 const config = loadConfig();
@@ -29,13 +29,19 @@ ensureSystemTimers(db);
 ensureBriefTimer(db, config.OWNER_TIMEZONE);
 const codeRuled = sweepCodeRules(db);
 ensureMoneyTimers(db);
+const casesRechecked = recheckCases(db);
 wireCases(db);
 vapidKeys(db);
 recordActivity(db, {
   kind: 'boot',
   title: `Started ${config.RUSUBAN_VERSION}`,
   startedBy: 'system',
-  detail: { ...recovered, codeRuled, tickConfigured: Boolean(config.QSTASH_CURRENT_SIGNING_KEY) },
+  detail: {
+    ...recovered,
+    codeRuled,
+    casesRechecked,
+    tickConfigured: Boolean(config.QSTASH_CURRENT_SIGNING_KEY),
+  },
 });
 
 const worker = createWorker({ db, config, log });

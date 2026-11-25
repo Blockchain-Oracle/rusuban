@@ -103,3 +103,63 @@ test('a case follows its cards: sent → chase day 3 → day 7 → suggest a cal
   assert.deepEqual(s.recovered, { USD: 1800 });
   assert.equal(s.openCount, 0);
 });
+
+test('cases: a trial or price rise needs a price; repeats of one matter fold into one case', async () => {
+  const { setup } = await import('./helpers.ts');
+  const { cases } = await import('../src/db/schema.ts');
+  const { autoDraft, getCase, recheckCases, worthACase } = await import(
+    '../src/modules/money/cases.ts'
+  );
+  assert.equal(worthACase('trial_converting', null), false);
+  assert.equal(worthACase('trial_converting', { minor: 100, currency: 'USD' }), true);
+  assert.equal(
+    worthACase('refund_owed', null),
+    true,
+    'a refund owed is a case even without the amount',
+  );
+  assert.equal(autoDraft('refund_owed', { minor: 1, currency: 'USD' }, true), true);
+  assert.equal(
+    autoDraft('refund_owed', null, true),
+    false,
+    'no amount: the owner asks for a draft',
+  );
+  assert.equal(autoDraft('bill_increase', { minor: 1, currency: 'USD' }, true), false);
+
+  const env = setup();
+  const base = { merchant: 'Google', merchantDomain: 'google.com', summary: 's', messageId: 'm' };
+  env.db
+    .insert(cases)
+    .values([
+      {
+        ...base,
+        id: 'a',
+        kind: 'refund_owed',
+        threadId: 't1',
+        createdAt: 1000,
+        amountMinor: 25333,
+        currency: 'NGN',
+      },
+      {
+        ...base,
+        id: 'b',
+        kind: 'refund_owed',
+        threadId: 't2',
+        createdAt: 2000,
+        amountMinor: 25333,
+        currency: 'NGN',
+      },
+      {
+        ...base,
+        id: 'c',
+        kind: 'trial_converting',
+        threadId: 't3',
+        createdAt: 3000,
+        merchantDomain: 'mem0.ai',
+      },
+    ])
+    .run();
+  assert.equal(recheckCases(env.db), 2);
+  assert.equal(getCase(env.db, 'a')?.stage, 'found');
+  assert.equal(getCase(env.db, 'b')?.stage, 'dismissed');
+  assert.equal(getCase(env.db, 'c')?.stage, 'dismissed');
+});

@@ -24,6 +24,7 @@ import {
   getCase,
   noteReply,
   openCase,
+  worthACase,
 } from './cases.ts';
 
 /**
@@ -250,11 +251,13 @@ async function consider(
   if (!kind || !threadId || !deps.fast) return check(db, m.messageId, threadId, 'not_money');
 
   const x = await extract(deps.fast, email);
+  const money = validateAmount(x.amount, text, x.currency);
+  if (!worthACase(kind, money)) return check(db, m.messageId, threadId, 'no_price');
   const c = await openCase(deps, {
     kind,
     merchant: x.merchant.trim(),
     merchantDomain: merchantDomain(from.address),
-    money: validateAmount(x.amount, text, x.currency),
+    money,
     summary: x.summary.trim(),
     deadline: x.deadline,
     threadId,

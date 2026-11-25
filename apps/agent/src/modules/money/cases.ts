@@ -8,7 +8,7 @@ import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind } from '../../approvals/kinds.ts';
 import { onSettled } from '../../approvals/settled.ts';
-import { propose } from '../../approvals/store.ts';
+import { propose, withdrawApproval } from '../../approvals/store.ts';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
@@ -43,6 +43,19 @@ export const KIND_WORDS: Record<CaseKind, string> = {
 };
 
 const OPEN: CaseStage[] = ['found', 'drafted', 'sent', 'replied'];
+/** Kinds where the owner asks for money back: drafted automatically when the amount is known. */
+const CLAIM_KINDS: CaseKind[] = ['refund_owed', 'duplicate_charge', 'delay_claim'];
+/** A price rise or a trial turning paid is only a case when there is a real price in the email. */
+const NEEDS_AMOUNT: CaseKind[] = ['trial_converting', 'bill_increase'];
+const MERGE_WITHIN_MS = 30 * MS.day;
+
+/** Code's last word on whether a Jev "money at stake" email is worth a case. */
+export function worthACase(kind: CaseKind, money: Money | null): boolean {
+  return !(NEEDS_AMOUNT.includes(kind) && !money);
+}
+
+export const autoDraft = (kind: CaseKind, money: Money | null, replyable: boolean) =>
+  replyable && money !== null && CLAIM_KINDS.includes(kind);
 const EMAIL_FOR_MODEL = 3_000;
 
 export interface CaseEmail {
@@ -151,10 +164,23 @@ export interface CaseDeps {
   log: (m: string) => void;
 }
 
-/** One case per merchant thread; a second money email in the same thread adds evidence. */
+/** An open case for the same merchant and kind from the last 30 days (another email about it). */
+function sameMatter(db: Db, domain: string | null, kind: CaseKind): Case | undefined {
+  if (!domain) return undefined;
+  return listCases(db, 'open').find(
+    (c) =>
+      c.merchantDomain === domain && c.kind === kind && clock.now() - c.createdAt < MERGE_WITHIN_MS,
+  );
+}
+
+/**
+ * One case per matter: a second email in the same thread, or from the same merchant about the
+ * same kind of thing within 30 days, adds evidence to the open case instead of a new one.
+ */
 export async function openCase(deps: CaseDeps, input: NewCase): Promise<Case> {
   const { db } = deps;
-  const existing = caseByThread(db, input.threadId);
+  const existing =
+    caseByThread(db, input.threadId) ?? sameMatter(db, input.merchantDomain, input.kind);
   if (existing) {
     addCaseEvent(db, existing.id, 'evidence', `Another email: "${input.email.subject}"`, {
       email: input.email,
@@ -197,11 +223,11 @@ export async function openCase(deps: CaseDeps, input: NewCase): Promise<Case> {
   await saveEvidence(deps, row, input.email).catch((err) =>
     deps.log(`[money] evidence for ${id}: ${String(err)}`),
   );
-  if (input.replyable)
+  if (autoDraft(input.kind, input.money, input.replyable))
     await draftMessage(deps, row, 'claim').catch((err) =>
       deps.log(`[money] draft for ${id}: ${String(err)}`),
     );
-  else
+  else if (!input.replyable)
     addCaseEvent(
       db,
       id,
@@ -415,6 +441,11 @@ export function resolveCase(db: Db, id: string, recovered: Money | null): Case |
 }
 
 export function setCaseStage(db: Db, id: string, stage: 'dismissed' | 'found', title: string) {
+  const before = getCase(db, id);
+  if (stage === 'dismissed' && before?.approvalId) {
+    withdrawApproval(db, before.approvalId, 'The case was dismissed.');
+    updateCase(db, id, { approvalId: null });
+  }
   const row = updateCase(db, id, {
     stage,
     nextChaseAt: null,
@@ -422,6 +453,47 @@ export function setCaseStage(db: Db, id: string, stage: 'dismissed' | 'found', t
   });
   if (row) addCaseEvent(db, id, stage === 'dismissed' ? 'dismissed' : 'reopened', title);
   return row;
+}
+
+/**
+ * Re-applies the case rules to open cases (boot), so a sharper rule also cleans up cases made
+ * under the old one: no-amount trials and price rises are dismissed, and repeats of one matter
+ * fold into the oldest case. Cards on dismissed cases are withdrawn; nothing was sent.
+ */
+export function recheckCases(db: Db): number {
+  let n = 0;
+  const open = listCases(db, 'open').sort((a, b) => a.createdAt - b.createdAt);
+  const kept = new Map<string, Case>();
+  for (const c of open) {
+    const money =
+      c.amountMinor !== null && c.currency ? { minor: c.amountMinor, currency: c.currency } : null;
+    if (c.stage === 'found' || c.stage === 'drafted') {
+      if (!worthACase(c.kind, money)) {
+        setCaseStage(db, c.id, 'dismissed', 'Not a case: no price in the email');
+        n++;
+        continue;
+      }
+      const key = `${c.merchantDomain}|${c.kind}`;
+      const first = c.merchantDomain ? kept.get(key) : undefined;
+      if (first && c.createdAt - first.createdAt < MERGE_WITHIN_MS) {
+        const email = (caseTimeline(db, c.id).find((e) => e.kind === 'found')?.detail ?? {}) as {
+          email?: CaseEmail;
+        };
+        addCaseEvent(
+          db,
+          first.id,
+          'evidence',
+          `Another email: "${email.email?.subject ?? c.summary}"`,
+          email,
+        );
+        setCaseStage(db, c.id, 'dismissed', `Same matter as the ${first.merchant} case`);
+        n++;
+        continue;
+      }
+      if (c.merchantDomain && !first) kept.set(key, c);
+    }
+  }
+  return n;
 }
 
 /** Replies from the merchant in a case thread move the case to "replied" (and stop chasing). */

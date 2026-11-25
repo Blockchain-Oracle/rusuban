@@ -345,6 +345,26 @@ export function recentApprovals(db: Db, limit: number): Approval[] {
   return db.select().from(approvals).orderBy(desc(approvals.createdAt)).limit(limit).all();
 }
 
+/** The agent takes back a card that no longer applies (its case was dismissed). Nothing was sent. */
+export function withdrawApproval(db: Db, id: string, why: string): boolean {
+  const row = db
+    .update(approvals)
+    .set({ status: 'superseded' })
+    .where(and(eq(approvals.id, id), eq(approvals.status, 'pending')))
+    .returning()
+    .get();
+  if (!row) return false;
+  announce(db, row);
+  recordActivity(db, {
+    kind: 'approval_withdrawn',
+    title: `Withdrew: ${(row.preview as { title?: string }).title ?? row.kind}. ${why} Nothing was sent.`,
+    startedBy: 'system',
+    outcome: 'not_run',
+    detail: { approvalId: id },
+  });
+  return true;
+}
+
 /** 72-hour expiry (§2.4.9): nothing was sent; no run is started (§2.8.15). */
 export function expireApproval(db: Db, id: string): boolean {
   const row = db
