@@ -530,3 +530,53 @@ export const moneyChecks = sqliteTable('money_checks', {
   caseId: text('case_id'),
   at: integer('at').notNull().default(nowMs),
 });
+
+// ── S06: phone calls (PLAN C7, S06) ───────────────────────────────────────────
+
+/**
+ * A call's life: awaiting_ok (card waiting) → dialing → in_progress → processing → done; or
+ * not_placed (no / expired / failed to start), failed (the call itself failed), uncertain.
+ */
+export type CallStatus =
+  | 'awaiting_ok'
+  | 'not_placed'
+  | 'dialing'
+  | 'in_progress'
+  | 'processing'
+  | 'done'
+  | 'failed'
+  | 'uncertain';
+
+export const calls = sqliteTable(
+  'calls',
+  {
+    id: text('id').primaryKey(),
+    /** The money-back case this call is for, if any. */
+    caseId: text('case_id'),
+    conversationId: text('conversation_id'),
+    approvalId: text('approval_id'),
+    business: text('business').notNull(),
+    toNumber: text('to_number').notNull(),
+    goal: text('goal').notNull(),
+    mayAgree: text('may_agree').notNull(),
+    status: text('status').$type<CallStatus>().notNull().default('awaiting_ok'),
+    /** ElevenLabs ids once placed. */
+    elevenConversationId: text('eleven_conversation_id'),
+    callSid: text('call_sid'),
+    startedAt: integer('started_at'),
+    endedAt: integer('ended_at'),
+    durationSecs: integer('duration_secs'),
+    transcript: text('transcript', { mode: 'json' }).$type<
+      { role: string; message: string; at?: number }[]
+    >(),
+    summary: text('summary'),
+    outcome: text('outcome', { mode: 'json' }).$type<Record<string, unknown>>(),
+    error: text('error'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [
+    index('calls_status_idx').on(t.status, t.updatedAt),
+    index('calls_case_idx').on(t.caseId),
+  ],
+);

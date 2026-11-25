@@ -10,6 +10,7 @@ import { sendPush, vapidKeys } from '../core/push.ts';
 import { closeDeviceStreams, trackStream } from '../core/streams.ts';
 import { activity, pushReceipts, pushTokens } from '../db/schema.ts';
 import { approvalRoutes } from './approvals.ts';
+import { callRoutes } from './calls.ts';
 import { chatRoutes } from './chat.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 import { itemRoutes } from './items.ts';
@@ -190,6 +191,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', approvalRoutes(deps));
   app.route('/', itemRoutes(deps));
   app.route('/', moneyRoutes(deps));
+  app.route('/', callRoutes(deps));
 
   return app;
 }

@@ -144,6 +144,8 @@ export const EDITABLE: { key: string; label: string; long?: boolean }[] = [
   { key: 'summary', label: 'Title' },
   { key: 'body', label: 'Message', long: true },
   { key: 'description', label: 'Description', long: true },
+  { key: 'goal', label: 'Goal', long: true },
+  { key: 'mayAgree', label: 'May agree to' },
 ];
 
 /** "send an email" from the card title, for "Rusuban wants to …". */

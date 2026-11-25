@@ -12,6 +12,7 @@ import { recordActivity } from '../core/activity.ts';
 import type { Db } from '../db/client.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerStated } from '../integrations/jev.ts';
+import { draftCall } from '../modules/calls/calls.ts';
 import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
 import { formatMoney } from '../modules/money/amount.ts';
@@ -233,6 +234,7 @@ export const PROPOSE_TOOLS: Record<string, string> = {
   'calendar.move': 'propose_move_event',
   'calendar.decline': 'propose_decline_event',
   'calendar.delete': 'propose_delete_event',
+  'call.place': 'propose_call',
 };
 
 function summary(r: ProposeResult) {
@@ -272,7 +274,7 @@ function proposeTools(s: RunScope) {
   const tools: ToolSet = {};
   for (const [kind, name] of Object.entries(PROPOSE_TOOLS)) {
     const spec = ACTION_KINDS.get(kind);
-    if (!spec) continue;
+    if (!spec || kind === 'call.place') continue;
     tools[name] = tool({
       description: `${spec.title}. Creates an approval card for the owner; nothing happens until they approve.`,
       inputSchema: spec.schema as z.ZodType<Record<string, unknown>>,
@@ -314,6 +316,49 @@ function proposeTools(s: RunScope) {
       },
     });
   }
+  // Calls get their own tool: the owner's name and the call id are code's, not the model's.
+  tools.propose_call = tool({
+    description:
+      'Phone a business for the owner (an AI voice that says it is an AI assistant). Creates a call card with the number, goal and what it may agree to; nothing dials until the owner approves.',
+    inputSchema: z.object({
+      to: z.string().max(25).describe('International format, e.g. +2348012345678'),
+      business: z.string().max(120),
+      topic: z.string().max(160).describe('A few words for the opening line, e.g. "a refund"'),
+      goal: z.string().max(600),
+      mayAgree: z.string().max(400).describe('What the caller may accept on the owner’s behalf'),
+    }),
+    execute: async (args, { toolCallId }) => {
+      try {
+        const r = await draftCall(
+          { db: s.db, config: s.config, gw: s.gw },
+          {
+            ...args,
+            conversationId: s.conversationId,
+            runId: s.runId,
+            toolCallId,
+            basis: s.ownerText,
+            ownerMessageAt: s.ownerMessageAt,
+            ownerText: s.ownerText,
+            untrustedSeen: s.state.untrustedSeen,
+          },
+        );
+        if (r.status === 'no_number')
+          return {
+            status: 'not_possible',
+            note: 'No phone number that can call out is set up in ElevenLabs.',
+          };
+        if (r.status !== 'pending_approval') return { status: r.status };
+        return {
+          status: 'pending_approval',
+          approvalId: r.approval.id,
+          callId: r.call?.id,
+          note: 'A call card is waiting for the owner. Nothing has been dialled.',
+        };
+      } catch (err) {
+        return { status: 'invalid', note: String(err).slice(0, 200) };
+      }
+    },
+  });
   return tools;
 }
 

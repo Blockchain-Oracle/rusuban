@@ -127,10 +127,12 @@ export function useCase(id: string | undefined) {
     queryKey: ['case', id],
     enabled: Boolean(id),
     queryFn: () =>
-      api<{ case: Case; timeline: CaseEvent[]; approval: Approval | null }>(
-        agent,
-        `/api/cases/${encodeURIComponent(id as string)}`,
-      ),
+      api<{
+        case: Case;
+        timeline: CaseEvent[];
+        approval: Approval | null;
+        calls: { id: string; status: string; createdAt: number; summary: string | null }[];
+      }>(agent, `/api/cases/${encodeURIComponent(id as string)}`),
   });
 }
 

@@ -1,6 +1,6 @@
 import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ExternalLink, PenLine, RotateCcw, X } from 'lucide-react-native';
+import { Check, PenLine, Phone, RotateCcw, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
@@ -8,6 +8,7 @@ import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
+import { CALL_STATUS, useCaseCall } from '@/lib/calls';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import {
@@ -52,7 +53,12 @@ function CaseDetail() {
         </Pressable>
       </View>
       {q.data ? (
-        <Detail c={q.data.case} timeline={q.data.timeline} approval={q.data.approval} />
+        <Detail
+          c={q.data.case}
+          timeline={q.data.timeline}
+          approval={q.data.approval}
+          calls={q.data.calls}
+        />
       ) : null}
       {q.isError ? <Text className="text-[15px] text-danger">Couldn't load this case.</Text> : null}
     </ScrollView>
@@ -77,12 +83,17 @@ function Detail({
   c,
   timeline,
   approval,
+  calls,
 }: {
   c: Case;
   timeline: CaseEvent[];
   approval: Parameters<typeof ApprovalCard>[0]['approval'] | null;
+  calls: { id: string; status: string; createdAt: number; summary: string | null }[];
 }) {
   const act = useCaseAction();
+  const call = useCaseCall();
+  const [calling, setCalling] = useState(false);
+  const [number, setNumber] = useState('');
   const [resolving, setResolving] = useState(false);
   const [amount, setAmount] = useState('');
   const amountText = caseAmount(c);
@@ -163,6 +174,9 @@ function Detail({
           />
         ) : null}
         {open ? (
+          <Action icon={Phone} label="Call them" onPress={() => setCalling((v) => !v)} />
+        ) : null}
+        {open ? (
           <Action icon={Check} label="Mark resolved" onPress={() => setResolving((v) => !v)} />
         ) : (
           <Action
@@ -187,6 +201,72 @@ function Detail({
               ? 'Enter an amount with its currency, like $18.'
               : "That didn't work. Try again."}
         </Text>
+      ) : null}
+
+      {calling && open ? (
+        <View className="gap-3 rounded-tile border border-line bg-surface p-4">
+          <Text className="text-[14px] leading-5 text-ink">
+            Rusuban calls {c.merchant} as an AI assistant for you, asks for this, and reports back.
+            You approve the call card first.
+          </Text>
+          <View className="flex-row items-center gap-2">
+            <TextInput
+              value={number}
+              onChangeText={setNumber}
+              placeholder="Their number, e.g. +2348012345678"
+              placeholderTextColor="#A3A3A3"
+              keyboardType="phone-pad"
+              className="flex-1 rounded-xl border border-line px-3 py-2.5 font-sans text-[16px] text-ink"
+            />
+            <Pressable
+              disabled={call.isPending || number.trim().length < 7}
+              onPress={() =>
+                call.mutate(
+                  { caseId: c.id, to: number },
+                  {
+                    onSuccess: (r) => {
+                      setCalling(false);
+                      router.push({ pathname: '/call/[id]', params: { id: r.call.id } });
+                    },
+                  },
+                )
+              }
+              className="rounded-xl bg-primary px-4 py-2.5 active:opacity-80"
+            >
+              <Text className="font-sans-medium text-[14px] text-primary-ink">
+                {call.isPending ? 'Preparing…' : 'Prepare the call'}
+              </Text>
+            </Pressable>
+          </View>
+          {call.isError ? (
+            <Text className="text-[13px] text-danger">
+              {call.error instanceof ApiError && call.error.code === 'bad_request'
+                ? 'Use the international form, starting with + and the country code.'
+                : call.error instanceof ApiError && call.error.code === 'no_outbound_number'
+                  ? 'No phone number that can call out is set up in ElevenLabs.'
+                  : "Couldn't prepare the call. Try again."}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      {calls.length ? (
+        <View className="gap-2">
+          <Text className="font-sans-medium text-[13px] text-muted">Calls</Text>
+          {calls.map((k) => (
+            <Pressable
+              key={k.id}
+              onPress={() => router.push({ pathname: '/call/[id]', params: { id: k.id } })}
+              className="flex-row items-center gap-3 rounded-tile bg-surface p-3 active:opacity-70"
+            >
+              <Phone size={16} color="#097BFF" />
+              <Text className="flex-1 text-[14px] text-ink" numberOfLines={1}>
+                {k.summary ?? CALL_STATUS[k.status as keyof typeof CALL_STATUS] ?? k.status}
+              </Text>
+              <Text className="text-[12px] text-muted">{timeAgo(k.createdAt)}</Text>
+            </Pressable>
+          ))}
+        </View>
       ) : null}
 
       {resolving && open ? (

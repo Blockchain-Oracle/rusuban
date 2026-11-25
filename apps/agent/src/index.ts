@@ -9,6 +9,7 @@ import { closeAllStreams } from './core/streams.ts';
 import { ensureSystemTimers } from './core/system.ts';
 import { createWorker, recoverAtBoot } from './core/worker.ts';
 import { dbFile, openDb } from './db/client.ts';
+import { wireCalls } from './modules/calls/calls.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
 import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.ts';
@@ -47,6 +48,7 @@ recordActivity(db, {
 });
 
 const worker = createWorker({ db, config, log });
+wireCalls(db, config, log);
 wireContinuations(db, (reason) => worker.kick(reason));
 const app = createApp({ db, config, worker, log });
 

@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { CalendarDays, Mail, PenLine, RotateCcw, ShieldCheck } from 'lucide-react-native';
+import { CalendarDays, Mail, PenLine, Phone, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
@@ -21,8 +21,8 @@ import { cn } from '@/lib/cn';
  * The same record renders inline in chat (compact) and as the detail sheet/panel (full).
  */
 
-const ICON: Record<string, typeof Mail> = { email: Mail, calendar: CalendarDays };
-const LONG_FIELDS = new Set(['Message', 'Description']);
+const ICON: Record<string, typeof Mail> = { email: Mail, calendar: CalendarDays, call: Phone };
+const LONG_FIELDS = new Set(['Message', 'Description', 'Opens with', 'Goal']);
 
 function useCountdown(until: number | null): number {
   const [now, setNow] = useState(Date.now());

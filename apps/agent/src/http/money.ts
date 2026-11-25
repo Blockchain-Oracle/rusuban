@@ -6,6 +6,7 @@ import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
 import { getSetting } from '../core/settings.ts';
 import { scheduleTimer } from '../core/timers.ts';
+import { callsForCase } from '../modules/calls/store.ts';
 import { currencyOf, parseNumber, toMinor } from '../modules/money/amount.ts';
 import {
   caseTimeline,
@@ -42,6 +43,12 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
       case: row,
       timeline: caseTimeline(db, row.id).map((e) => ({ ...e, detail: publicDetail(e.detail) })),
       approval: row.approvalId ? (getApproval(db, row.approvalId) ?? null) : null,
+      calls: callsForCase(db, row.id).map((k) => ({
+        id: k.id,
+        status: k.status,
+        createdAt: k.createdAt,
+        summary: k.summary,
+      })),
     });
   });
 

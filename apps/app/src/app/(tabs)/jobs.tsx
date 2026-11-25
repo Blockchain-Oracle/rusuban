@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { RefreshCw } from 'lucide-react-native';
+import { Phone, RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
+import { CALL_STATUS, callIsLive, useCalls } from '@/lib/calls';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import {
@@ -88,9 +89,50 @@ export default function JobsScreen() {
               </Text>
             ) : null}
           </View>
+          <CallsSection />
         </ScrollView>
       </SafeAreaView>
     </DottedCanvas>
+  );
+}
+
+/** Calls (C7): every call the agent placed or proposed, newest first. */
+function CallsSection() {
+  const q = useCalls();
+  const items = q.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <View className="gap-1 rounded-card border border-line bg-surface p-2">
+      <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">Calls</Text>
+      {items.slice(0, 20).map((k) => (
+        <Pressable
+          key={k.id}
+          onPress={() => router.push({ pathname: '/call/[id]', params: { id: k.id } })}
+          className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70"
+        >
+          <View
+            className={cn(
+              'h-10 w-10 items-center justify-center rounded-tile',
+              callIsLive(k) ? 'bg-primary' : 'bg-primary/10',
+            )}
+          >
+            <Phone size={17} color={callIsLive(k) ? '#FFFFFF' : '#097BFF'} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+              {k.business}
+            </Text>
+            <Text className="text-[14px] text-muted" numberOfLines={1}>
+              {k.summary ?? k.goal}
+            </Text>
+          </View>
+          <View className="items-end gap-1">
+            <Text className="text-[12px] text-muted">{timeAgo(k.createdAt)}</Text>
+            <Text className="text-[12px] text-ink">{CALL_STATUS[k.status]}</Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

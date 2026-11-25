@@ -2,9 +2,11 @@ import { createPairingCode, listDevices, revokeDevice } from './auth/pairing.ts'
 import { brainCheck } from './brain/check.ts';
 import type { Config } from './config.ts';
 import { recordActivity } from './core/activity.ts';
+import { gateway } from './core/gateway.ts';
 import { flushLedger } from './core/ledger.ts';
 import { scheduleTimer } from './core/timers.ts';
 import type { Db } from './db/client.ts';
+import { agentName, callerAgent, outboundNumber } from './integrations/elevenlabs.ts';
 
 /**
  * Owner commands, run on the Sprite with `sprite exec` (only someone signed in to the owner's
@@ -65,6 +67,23 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`${kind} is due now; it runs on the next drain (any request or the 5-minute tick)`);
     return 0;
   }
+  if (command === 'call-check') {
+    // Places no call: checks the outbound number and finds or creates the caller agent.
+    const gw = await gateway(db, (m) => console.error(m));
+    if (!gw?.has('elevenlabs')) {
+      console.error('ElevenLabs is not connected to this Sprite');
+      return 1;
+    }
+    const number = await outboundNumber(gw);
+    console.log(
+      number
+        ? `outbound number: ${number.phone_number} (${number.provider ?? '?'})`
+        : 'no outbound number',
+    );
+    const agentId = await callerAgent(gw);
+    console.log(`caller agent: ${agentName()} → ${agentId}`);
+    return number ? 0 : 1;
+  }
   if (command === 'brain-check') return brainCheck(db, config);
   if (command === 'flush-ledger') {
     const n = await flushLedger(db, (m) => console.error(m));
@@ -74,7 +93,7 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     return 0;
   }
   console.error(
-    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check · run-now <timer>',
+    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check · call-check · run-now <timer>',
   );
   return 1;
 }

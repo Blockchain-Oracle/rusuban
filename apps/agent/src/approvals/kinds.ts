@@ -3,6 +3,12 @@ import type { GatewayClient } from '@rusuban/sprites';
 import { z } from 'zod';
 import type { Config } from '../config.ts';
 import { composioExecute } from '../integrations/composio.ts';
+import {
+  callerAgent,
+  FIRST_MESSAGE,
+  outboundNumber,
+  placeCall,
+} from '../integrations/elevenlabs.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
 
 /**
@@ -446,6 +452,108 @@ const deleteEvent: ActionKind<{ eventId: string }> = {
   },
 };
 
+// ── Phone calls (ElevenLabs on the owner's Twilio number, S06) ──────────────
+
+const e164 = z
+  .string()
+  .regex(/^\+[1-9]\d{6,14}$/, 'a phone number in international form, like +2348012345678');
+
+type CallArgs = {
+  to: string;
+  business: string;
+  topic: string;
+  goal: string;
+  mayAgree: string;
+  ownerName: string;
+  callId: string;
+};
+
+const placeCallKind: ActionKind<CallArgs> = {
+  kind: 'call.place',
+  title: 'Call a business for you',
+  schema: z.object({
+    to: e164,
+    business: z.string().trim().min(1).max(120),
+    topic: z.string().trim().min(3).max(160),
+    goal: z.string().trim().min(3).max(600),
+    mayAgree: z.string().trim().min(3).max(400),
+    ownerName: z.string().trim().min(1).max(80),
+    callId: z.string().min(1).max(100),
+  }),
+  floor: () => 'Phone calls always ask.',
+  target: (a) => `tel:${a.to}`,
+  render: (a) => ({
+    to: a.to,
+    business: a.business,
+    topic: a.topic,
+    goal: a.goal,
+    mayAgree: a.mayAgree,
+    ownerName: a.ownerName,
+    callId: a.callId,
+  }),
+  fields: (a) => [
+    { label: 'Calls', value: `${a.business} · ${a.to}` },
+    {
+      label: 'Opens with',
+      value: FIRST_MESSAGE.replace('{{owner_name}}', a.ownerName).replace('{{topic}}', a.topic),
+    },
+    { label: 'Goal', value: a.goal },
+    { label: 'May agree to', value: a.mayAgree },
+  ],
+  volatile: ['callId'],
+  freeText: true,
+  undoWindowMs: APPROVAL.undoWindowMs.default,
+  irreversible: "A call can't be undone once it starts ringing.",
+  // The caller agent and the owner's outbound number are looked up here and bound to the card.
+  async resolve(a, ctx) {
+    const number = await outboundNumber(ctx.gw);
+    if (!number) return null;
+    const agentId = await callerAgent(ctx.gw);
+    return {
+      binding: { agentId, phoneNumberId: number.phone_number_id, from: number.phone_number },
+      fields: [
+        { label: 'Calls', value: `${a.business} · ${a.to}` },
+        { label: 'From', value: number.phone_number },
+        {
+          label: 'Opens with',
+          value: FIRST_MESSAGE.replace('{{owner_name}}', a.ownerName).replace('{{topic}}', a.topic),
+        },
+        { label: 'Goal', value: a.goal },
+        { label: 'May agree to', value: a.mayAgree },
+      ],
+      target: `tel:${a.to}`,
+    };
+  },
+  async revalidate(p, ctx) {
+    const bound = p.binding as { phoneNumberId: string } | undefined;
+    const number = await outboundNumber(ctx.gw);
+    if (!bound || number?.phone_number_id !== bound.phoneNumberId)
+      return 'the number it calls from changed';
+    return null;
+  },
+  async execute(p, ctx) {
+    const bound = p.binding as { agentId: string; phoneNumberId: string };
+    const res = await placeCall(ctx.gw, {
+      agentId: bound.agentId,
+      phoneNumberId: bound.phoneNumberId,
+      to: String(p.to),
+      variables: {
+        owner_name: String(p.ownerName),
+        business: String(p.business),
+        topic: String(p.topic),
+        goal: String(p.goal),
+        may_agree: String(p.mayAgree),
+        approval_id: String(p.callId),
+      },
+    });
+    if (res.success === false) throw new Error(res.message ?? 'the call did not start');
+    return {
+      result: { conversationId: res.conversation_id, callSid: res.callSid, callId: p.callId },
+      externalRef: res.conversation_id,
+    };
+  },
+};
+
 /** Kinds are typed per argument shape; the registry holds them by name with the shape erased. */
 const erase = <A extends Record<string, unknown>>(k: ActionKind<A>) => k as unknown as ActionKind;
 
@@ -458,6 +566,7 @@ export const ACTION_KINDS = new Map<string, ActionKind>(
     erase(moveEvent),
     erase(declineEvent),
     erase(deleteEvent),
+    erase(placeCallKind),
   ].map((k) => [k.kind, k]),
 );
 
