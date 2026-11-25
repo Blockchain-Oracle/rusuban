@@ -266,5 +266,6 @@ test('calendar: a vanished event closes and reopens when it comes back; answered
   upsertItem(env.db, ev('can_wait'), true); // back, and the invite was answered elsewhere
   const row = openItems(env.db, 'can_wait')[0];
   assert.equal(row?.id, 'calendar:e1');
-  assert.equal((row?.detail as { gone?: unknown }).gone, undefined);
+  assert.ok(row);
+  assert.equal((row.detail as { gone?: unknown }).gone, undefined);
 });
