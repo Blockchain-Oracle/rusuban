@@ -3,6 +3,7 @@ import { brainCheck } from './brain/check.ts';
 import type { Config } from './config.ts';
 import { recordActivity } from './core/activity.ts';
 import { flushLedger } from './core/ledger.ts';
+import { scheduleTimer } from './core/timers.ts';
 import type { Db } from './db/client.ts';
 
 /**
@@ -13,6 +14,7 @@ import type { Db } from './db/client.ts';
  *   node --env-file=agent.env server.mjs revoke <device-id>
  *   node --env-file=agent.env server.mjs flush-ledger   (mirror new activity to Box now)
  *   node --env-file=agent.env server.mjs brain-check    (one streamed agent turn with a tool)
+ *   node --env-file=agent.env server.mjs run-now <timer> (e.g. poll.box: due now, runs on the next drain)
  */
 export async function runCli(db: Db, config: Config, args: string[]): Promise<number> {
   const [command, ...rest] = args;
@@ -53,6 +55,16 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`revoked ${id}`);
     return 0;
   }
+  if (command === 'run-now') {
+    const kind = rest[0];
+    if (!kind) {
+      console.error('usage: run-now <timer kind>, e.g. poll.gmail');
+      return 1;
+    }
+    scheduleTimer(db, { kind, ref: rest[1] ?? '', dueAt: Date.now() });
+    console.log(`${kind} is due now; it runs on the next drain (any request or the 5-minute tick)`);
+    return 0;
+  }
   if (command === 'brain-check') return brainCheck(db, config);
   if (command === 'flush-ledger') {
     const n = await flushLedger(db, (m) => console.error(m));
@@ -62,7 +74,7 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     return 0;
   }
   console.error(
-    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check',
+    'commands: pair [--viewer] [--label <name>] · devices · revoke <device-id> · flush-ledger · brain-check · run-now <timer>',
   );
   return 1;
 }

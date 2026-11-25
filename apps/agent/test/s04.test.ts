@@ -168,37 +168,60 @@ test('a calendar refresh keeps the prep the agent added', () => {
   assert.deepEqual(row?.detail, { start: 'y', prep: { key: 'k' } });
 });
 
-test('Box events: others’ comments and shares become items; the owner’s own are skipped', async () => {
-  const { boxItem } = await import('../src/modules/items/box.ts');
-  const comment = boxItem(
+test('Box: shares and changes by other people become items; the owner’s own never do', async () => {
+  const { changedByOthers, sharedWithOwner } = await import('../src/modules/items/box.ts');
+  const after = Date.parse('2026-11-25T00:00:00Z');
+  const dana = { id: 'u2', name: 'Dana', login: 'Dana@Example.com' };
+  const me = { id: 'u1', name: 'Abu' };
+  const root = [
     {
-      event_id: 'ev1',
-      event_type: 'COMMENT_CREATE',
-      created_at: '2026-11-25T10:00:00Z',
-      created_by: { id: 'u2', name: 'Dana', login: 'Dana@Example.com' },
-      source: {
-        type: 'comment',
-        message: 'Can you check row 4?',
-        item: { type: 'file', id: '9', name: 'Budget.xlsx' },
-      },
+      id: '7',
+      type: 'folder' as const,
+      name: 'Q3',
+      created_at: '2026-11-25T09:00:00Z',
+      owned_by: dana,
     },
-    'u1',
-  );
-  assert.equal(comment?.title, 'Dana commented on "Budget.xlsx"');
-  assert.equal(comment?.url, 'https://app.box.com/file/9');
-  assert.equal(comment?.senderAddress, 'dana@example.com');
-  const own = boxItem(
     {
-      event_id: 'ev2',
-      event_type: 'ITEM_UPLOAD',
-      created_by: { id: 'u1' },
-      source: { type: 'file', id: '3', name: 'ledger.jsonl' },
+      id: '8',
+      type: 'folder' as const,
+      name: 'Rusuban',
+      created_at: '2026-11-25T09:00:00Z',
+      owned_by: me,
     },
-    'u1',
+    {
+      id: '9',
+      type: 'folder' as const,
+      name: 'Old',
+      created_at: '2026-10-01T09:00:00Z',
+      owned_by: dana,
+    },
+  ];
+  const shares = sharedWithOwner(root, 'u1', after);
+  assert.deepEqual(
+    shares.map((s) => s.title),
+    ['Dana shared "Q3" with you'],
   );
-  assert.equal(own, null, 'the agent uploads as the owner');
-  assert.equal(
-    boxItem({ event_id: 'ev3', event_type: 'ITEM_PREVIEW', created_by: { id: 'u2' } }, 'u1'),
-    null,
+  assert.equal(shares[0]?.url, 'https://app.box.com/folder/7');
+  const inside = [
+    {
+      id: '11',
+      type: 'file' as const,
+      name: 'Budget.xlsx',
+      modified_at: '2026-11-25T10:00:00Z',
+      modified_by: dana,
+    },
+    {
+      id: '12',
+      type: 'file' as const,
+      name: 'ledger.jsonl',
+      modified_at: '2026-11-25T10:00:00Z',
+      modified_by: me,
+    },
+  ];
+  const changes = changedByOthers(root[0] as never, inside, 'u1', after);
+  assert.deepEqual(
+    changes.map((c) => c.externalId),
+    ['11:2026-11-25'],
   );
+  assert.equal(changes[0]?.title, 'Dana updated "Budget.xlsx" in "Q3"');
 });

@@ -1,61 +1,80 @@
-import { POLL_MINUTES } from '@rusuban/shared';
+import { MS, POLL_MINUTES } from '@rusuban/shared';
+import { clock } from '../../core/clock.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
 import { onTimer, type WorkerContext } from '../../core/worker.ts';
-import { clip, minutes, toMs, withPoll } from './sources.ts';
+import { minutes, toMs, withPoll } from './sources.ts';
 import { upsertItem } from './store.ts';
 
 /**
- * Box poller (PLAN S04, every 60 min): what other people did that may need the owner — shared a
- * folder, commented, assigned a task, uploaded into a shared folder — read from the user event
- * stream (`/2.0/events`, resumed from the stored stream position). The agent's own uploads (the
- * ledger, case evidence) are made as the owner, so they are skipped like any owner event.
+ * Box poller (PLAN S04, every 60 min). The Sprites Box connector forwards file and folder reads
+ * only (no event stream, no collaborations API), so "what others did" is read from folders: the
+ * root shows what people shared with the owner, and each shared folder, newest first, shows what
+ * they changed since the last check. The agent's own uploads (ledger, case evidence) are made as
+ * the owner, so they never count.
  */
 
-const PAGE = 100;
-const MAX_PAGES = 5;
+const FIRST_LOOKBACK_MS = 2 * MS.day;
+const SHARED_FOLDERS_CHECKED = 5;
+const PER_FOLDER = 20;
+const FIELDS = 'id,type,name,created_at,modified_at,owned_by,modified_by';
 
-/** Event types worth a look, with how the row reads. Everything else is skipped. */
-const EVENT_TITLE: Record<string, (who: string, what: string) => string> = {
-  COLLAB_INVITE_COLLABORATOR: (who, what) => `${who} invited you to ${what}`,
-  COLLAB_ADD_COLLABORATOR: (who, what) => `${who} shared ${what} with you`,
-  COMMENT_CREATE: (who, what) => `${who} commented on ${what}`,
-  TASK_ASSIGNMENT_CREATE: (who, what) => `${who} gave you a task on ${what}`,
-  ITEM_SHARED: (who, what) => `${who} shared ${what}`,
-  ITEM_UPLOAD: (who, what) => `${who} uploaded ${what}`,
-};
-
-interface BoxEvent {
-  event_id: string;
-  event_type: string;
+interface BoxUser {
+  id?: string;
+  name?: string;
+  login?: string;
+}
+export interface BoxEntry {
+  id: string;
+  type: 'file' | 'folder' | 'web_link';
+  name?: string;
   created_at?: string;
-  created_by?: { id?: string; name?: string; login?: string };
-  source?: {
-    type?: string;
-    id?: string;
-    name?: string;
-    message?: string;
-    item?: { type?: string; id?: string; name?: string };
-  } | null;
+  modified_at?: string;
+  owned_by?: BoxUser;
+  modified_by?: BoxUser;
 }
 
-export function boxItem(e: BoxEvent, ownerId: string) {
-  const title = EVENT_TITLE[e.event_type];
-  if (!title || !e.created_by || e.created_by.id === ownerId) return null;
-  const target = e.source?.item ?? e.source;
-  const what = target?.name ? `"${target.name}"` : 'an item';
-  const who = e.created_by.name || e.created_by.login || 'Someone';
-  const kind = target?.type === 'folder' ? 'folder' : 'file';
-  return {
-    source: 'box' as const,
-    externalId: e.event_id,
-    url: target?.id ? `https://app.box.com/${kind}/${target.id}` : null,
-    title: title(who, what),
-    sender: who,
-    senderAddress: e.created_by.login?.toLowerCase() ?? null,
-    preview: e.source?.message ? clip(e.source.message, 280) : null,
-    occurredAt: toMs(e.created_at),
-    detail: { type: e.event_type, text: clip(e.source?.message ?? ''), target: target?.id ?? null },
-  };
+const boxUrl = (e: BoxEntry) =>
+  `https://app.box.com/${e.type === 'folder' ? 'folder' : 'file'}/${e.id}`;
+const who = (u?: BoxUser) => u?.name || u?.login || 'Someone';
+const newer = (iso: string | undefined, after: number) => toMs(iso) > after;
+
+/** Root entries owned by someone else and new since `after`: they shared it with the owner. */
+export function sharedWithOwner(entries: BoxEntry[], ownerId: string, after: number) {
+  return entries
+    .filter((e) => e.owned_by?.id && e.owned_by.id !== ownerId && newer(e.created_at, after))
+    .map((e) => ({
+      source: 'box' as const,
+      externalId: `share:${e.id}`,
+      url: boxUrl(e),
+      title: `${who(e.owned_by)} shared "${e.name ?? 'an item'}" with you`,
+      sender: who(e.owned_by),
+      senderAddress: e.owned_by?.login?.toLowerCase() ?? null,
+      preview: null,
+      occurredAt: toMs(e.created_at),
+      detail: { type: e.type, boxId: e.id },
+    }));
+}
+
+/** Changes other people made inside a shared folder since `after`; one row per file per day. */
+export function changedByOthers(
+  folder: BoxEntry,
+  entries: BoxEntry[],
+  ownerId: string,
+  after: number,
+) {
+  return entries
+    .filter((e) => e.modified_by?.id && e.modified_by.id !== ownerId && newer(e.modified_at, after))
+    .map((e) => ({
+      source: 'box' as const,
+      externalId: `${e.id}:${String(e.modified_at).slice(0, 10)}`,
+      url: boxUrl(e),
+      title: `${who(e.modified_by)} updated "${e.name ?? 'a file'}" in "${folder.name ?? 'a shared folder'}"`,
+      sender: who(e.modified_by),
+      senderAddress: e.modified_by?.login?.toLowerCase() ?? null,
+      preview: null,
+      occurredAt: toMs(e.modified_at),
+      detail: { type: e.type, boxId: e.id, folder: folder.name ?? null },
+    }));
 }
 
 export async function pollBox(ctx: WorkerContext): Promise<void> {
@@ -65,37 +84,27 @@ export async function pollBox(ctx: WorkerContext): Promise<void> {
     'box',
     (_c, gw) => gw.has('box'),
     async (gw) => {
+      const list = (path: string) =>
+        gw.json<{ entries?: BoxEntry[] }>('box', path, { retries: 1 }).then((r) => r.entries ?? []);
       const me = await gw.json<{ id: string }>('box', '/2.0/users/me?fields=id', { retries: 1 });
-      const stored = getSetting<string>(db, 'poll.box.position');
-      if (!stored) {
-        // First run: start the stream from now; history before setup isn't news.
-        const head = await gw.json<{ next_stream_position: string | number }>(
-          'box',
-          '/2.0/events?stream_position=now',
-          { retries: 1 },
+      const after = getSetting<number>(db, 'poll.box.after') ?? clock.now() - FIRST_LOOKBACK_MS;
+      const startedAt = clock.now();
+      const root = await list(
+        `/2.0/folders/0/items?fields=${FIELDS}&sort=date&direction=DESC&limit=100`,
+      );
+      for (const item of sharedWithOwner(root, me.id, after)) upsertItem(db, item);
+      const shared = root
+        .filter(
+          (e) => e.type === 'folder' && e.owned_by?.id !== me.id && newer(e.modified_at, after),
+        )
+        .slice(0, SHARED_FOLDERS_CHECKED);
+      for (const folder of shared) {
+        const inside = await list(
+          `/2.0/folders/${folder.id}/items?fields=${FIELDS}&sort=date&direction=DESC&limit=${PER_FOLDER}`,
         );
-        setSetting(db, 'poll.box.position', String(head.next_stream_position));
-        return;
+        for (const item of changedByOthers(folder, inside, me.id, after)) upsertItem(db, item);
       }
-      let position: string = stored;
-      for (let page = 0; page < MAX_PAGES; page++) {
-        const res: {
-          entries?: BoxEvent[];
-          next_stream_position: string | number;
-          chunk_size?: number;
-        } = await gw.json(
-          'box',
-          `/2.0/events?stream_type=all&limit=${PAGE}&stream_position=${encodeURIComponent(position)}`,
-          { retries: 1 },
-        );
-        for (const e of res.entries ?? []) {
-          const item = boxItem(e, me.id);
-          if (item) upsertItem(db, item);
-        }
-        position = String(res.next_stream_position);
-        setSetting(db, 'poll.box.position', position);
-        if ((res.chunk_size ?? res.entries?.length ?? 0) < PAGE) break;
-      }
+      setSetting(db, 'poll.box.after', startedAt);
     },
   );
 }
