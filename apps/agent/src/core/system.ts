@@ -11,6 +11,7 @@ import '../modules/items/prep.ts';
 import '../modules/items/slack.ts';
 import '../modules/items/sources.ts';
 import '../modules/items/triage.ts';
+import '../modules/money/scan.ts';
 import './ledger.ts';
 import './push.ts';
 

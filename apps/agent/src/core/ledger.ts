@@ -1,12 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { MS } from '@rusuban/shared';
-import { type GatewayClient, GatewayError } from '@rusuban/sprites';
 import { and, asc, eq, isNull, notInArray } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { activity, ledgerBatches, sideEffects } from '../db/schema.ts';
+import { rusubanFolders, uploadFile } from '../integrations/box.ts';
 import { clock } from './clock.ts';
 import { gateway } from './gateway.ts';
-import { getSetting, setSetting } from './settings.ts';
 import { onTimer } from './worker.ts';
 
 /**
@@ -21,47 +20,6 @@ const FLUSH_EVERY_MS = 15 * MS.minute;
 const BATCH_LIMIT = 500;
 /** Routine check-ins are not actions; they stay out of the ledger. */
 const NOT_LEDGERED = ['tick'];
-const FOLDERS_SETTING = 'box.folders';
-
-interface BoxFolders {
-  root: string;
-  ledger: string;
-}
-
-async function findChild(gw: GatewayClient, parent: string, name: string): Promise<string> {
-  const page = await gw.json<{ entries?: { id: string; name: string; type: string }[] }>(
-    'box',
-    `/2.0/folders/${parent}/items?fields=id,name,type&limit=1000`,
-  );
-  const hit = page.entries?.find((e) => e.type === 'folder' && e.name === name);
-  if (!hit) throw new Error(`Box folder "${name}" exists but was not found under ${parent}`);
-  return hit.id;
-}
-
-async function ensureFolder(gw: GatewayClient, parent: string, name: string): Promise<string> {
-  try {
-    const created = await gw.json<{ id: string }>('box', '/2.0/folders', {
-      method: 'POST',
-      body: JSON.stringify({ name, parent: { id: parent } }),
-      retries: 0,
-    });
-    return created.id;
-  } catch (err) {
-    if (err instanceof GatewayError && err.status === 409) return findChild(gw, parent, name);
-    throw err;
-  }
-}
-
-async function folders(db: Db, gw: GatewayClient): Promise<BoxFolders> {
-  const known = getSetting<BoxFolders>(db, FOLDERS_SETTING);
-  if (known) return known;
-  const root = await ensureFolder(gw, '0', 'Rusuban');
-  const ledger = await ensureFolder(gw, root, 'Ledger');
-  const value = { root, ledger };
-  setSetting(db, FOLDERS_SETTING, value);
-  return value;
-}
-
 export async function flushLedger(db: Db, log: (m: string) => void): Promise<number> {
   const gw = await gateway(db, log);
   if (!gw?.has('box')) return 0;
@@ -82,7 +40,7 @@ export async function flushLedger(db: Db, log: (m: string) => void): Promise<num
     .all();
   if (rows.length + effects.length === 0) return 0;
 
-  const { ledger } = await folders(db, gw);
+  const { ledger } = await rusubanFolders(db, gw);
   // Time + batch + random: a restored database reuses batch numbers, but never this name.
   const stamp = new Date(clock.now()).toISOString().replace(/[-:]/g, '').slice(0, 15);
   const batch = db
@@ -100,18 +58,14 @@ export async function flushLedger(db: Db, log: (m: string) => void): Promise<num
     ...effects.map((e) => JSON.stringify({ type: 'side_effect', ...e })),
   ];
 
-  const form = new FormData();
-  form.append('attributes', JSON.stringify({ name, parent: { id: ledger } }));
-  form.append('file', new Blob([`${lines.join('\n')}\n`], { type: 'application/x-ndjson' }), name);
   try {
-    // Plain fetch, not json(): FormData must set its own multipart content type and boundary.
-    const res = await gw.fetch('box', '/upload/files/content', {
-      method: 'POST',
-      body: form,
-      retries: 0,
-    });
-    const uploaded = (await res.json()) as { entries?: { id: string }[] };
-    const fileId = uploaded.entries?.[0]?.id ?? null;
+    const fileId = await uploadFile(
+      gw,
+      ledger,
+      name,
+      `${lines.join('\n')}\n`,
+      'application/x-ndjson',
+    );
     db.transaction(
       (tx) => {
         tx.update(ledgerBatches)

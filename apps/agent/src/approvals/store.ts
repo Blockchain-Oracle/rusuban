@@ -28,6 +28,8 @@ export interface ProposeInput {
   toolCallId: string | null;
   conversationId: string | null;
   groupId?: string;
+  /** The job or case this card belongs to (a money-back claim, a chase). */
+  jobId?: string;
   kind: string;
   args: Record<string, unknown>;
   /** The owner's words this rests on (shown as "Because you said …"). */
@@ -131,6 +133,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
           toolCallId: input.toolCallId,
           conversationId: input.conversationId,
           groupId: input.groupId,
+          jobId: input.jobId ?? null,
           kind: spec.kind,
           action: args,
           payload,

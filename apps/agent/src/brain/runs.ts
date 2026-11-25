@@ -12,6 +12,7 @@ import {
 } from 'ai';
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
 import { type Outcome, onOutcome } from '../approvals/executor.ts';
+import { settled } from '../approvals/settled.ts';
 import type { Approval } from '../approvals/store.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, follow, GLOBAL_STREAM } from '../core/events.ts';
@@ -475,6 +476,7 @@ export function continueAfter(
   approval: Approval,
   status: Outcome | 'denied' | 'cancelled' | 'expired',
 ): void {
+  settled(approval, status);
   if (!approval.conversationId || approval.kind === 'undo' || approval.kind === 'rule.add') return;
   const title = (approval.preview as { title?: string }).title ?? approval.kind;
   addEventMessage(db, approval.conversationId, {

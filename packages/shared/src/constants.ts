@@ -82,6 +82,19 @@ export const POLL_MINUTES = {
 export const WATCHER_MIN_CADENCE_MINUTES = 15;
 export const ITEM_HIDE_DAYS = 30;
 
+/** Money back (PLAN S05). */
+export const MONEY = {
+  /** First scan reaches this far back; later scans start where the last one stopped. */
+  firstScanDays: 90,
+  scanEveryHours: 6,
+  /** Chase the merchant after 3 days without a reply, then 4 more (day 7), then suggest a call. */
+  chaseAfterDays: [3, 4],
+  /** Jev noul thresholds for "money at stake" and for the kind fitting at all. */
+  atStakeMin: 0.7,
+  fitsMin: 0.3,
+  candidatesPerScan: 60,
+} as const;
+
 /** AI SDK 7 timers (PLAN §2.3). */
 /**
  * Models per brain provider (PLAN D23: the brain runs on the one AI service the owner connected).

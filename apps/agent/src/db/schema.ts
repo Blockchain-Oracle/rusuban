@@ -457,3 +457,76 @@ export const memories = sqliteTable(
   },
   (t) => [index('memories_source_idx').on(t.source, t.deletedAt)],
 );
+
+// ── S05: money back (PLAN C6, S05) ────────────────────────────────────────────
+
+export type CaseKind =
+  | 'refund_owed'
+  | 'bill_increase'
+  | 'trial_converting'
+  | 'duplicate_charge'
+  | 'delay_claim'
+  | 'warranty';
+/**
+ * Where a case stands. found → drafted → sent → (chased) → replied → resolved; dismissed when
+ * the owner says it isn't a case. "Waiting on the merchant" is derived from `nextChaseAt`.
+ */
+export type CaseStage = 'found' | 'drafted' | 'sent' | 'replied' | 'resolved' | 'dismissed';
+
+export const cases = sqliteTable(
+  'cases',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').$type<CaseKind>().notNull(),
+    merchant: text('merchant').notNull(),
+    /** The merchant's sending domain (logo / monogram), from the email headers, not the model. */
+    merchantDomain: text('merchant_domain'),
+    /** What is at stake, in minor units, only when code found the amount in the email itself. */
+    amountMinor: integer('amount_minor'),
+    currency: text('currency'),
+    recoveredMinor: integer('recovered_minor'),
+    summary: text('summary').notNull(),
+    deadline: text('deadline'),
+    stage: text('stage').$type<CaseStage>().notNull().default('found'),
+    /** The merchant's Gmail thread the claim replies in, and the message that started the case. */
+    threadId: text('thread_id'),
+    messageId: text('message_id').notNull(),
+    replyable: integer('replyable', { mode: 'boolean' }).notNull().default(true),
+    boxFolderId: text('box_folder_id'),
+    /** The open claim or chase card, if any. */
+    approvalId: text('approval_id'),
+    chaseCount: integer('chase_count').notNull().default(0),
+    nextChaseAt: integer('next_chase_at'),
+    sentAt: integer('sent_at'),
+    jev: text('jev', { mode: 'json' }).$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+    resolvedAt: integer('resolved_at'),
+  },
+  (t) => [
+    uniqueIndex('cases_thread_uniq').on(t.threadId),
+    index('cases_stage_idx').on(t.stage, t.updatedAt),
+  ],
+);
+
+export const caseEvents = sqliteTable(
+  'case_events',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    caseId: text('case_id').notNull(),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    detail: text('detail', { mode: 'json' }).$type<Record<string, unknown>>().notNull().default({}),
+    at: integer('at').notNull().default(nowMs),
+  },
+  (t) => [index('case_events_case_idx').on(t.caseId, t.at)],
+);
+
+/** Every message the money scanner looked at, once, with what it decided (dedupe + audit). */
+export const moneyChecks = sqliteTable('money_checks', {
+  messageId: text('message_id').primaryKey(),
+  threadId: text('thread_id'),
+  verdict: text('verdict').notNull(),
+  caseId: text('case_id'),
+  at: integer('at').notNull().default(nowMs),
+});

@@ -29,6 +29,13 @@
       "when": 1795631645992,
       "tag": "0003_s04_memories_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1795634477951,
+      "tag": "0004_s05_money",
+      "breakpoints": true
     }
   ]
 }

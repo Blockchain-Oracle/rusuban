@@ -3,14 +3,15 @@ import type { GatewayClient } from '@rusuban/sprites';
 import { type ToolSet, tool } from 'ai';
 import { z } from 'zod';
 import { armSend } from '../approvals/executor.ts';
-import { type GateDeps, gate } from '../approvals/gate.ts';
+import { gate } from '../approvals/gate.ts';
+import { gateDeps } from '../approvals/gate-deps.ts';
 import { ACTION_KINDS, type Resolved } from '../approvals/kinds.ts';
 import { type ProposeResult, propose } from '../approvals/store.ts';
 import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import type { Db } from '../db/client.ts';
 import { composioExecute } from '../integrations/composio.ts';
-import { ownerAsked, ownerStated } from '../integrations/jev.ts';
+import { ownerStated } from '../integrations/jev.ts';
 import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
 import { wrapUntrusted } from './untrusted.ts';
@@ -241,23 +242,7 @@ function summary(r: ProposeResult) {
 }
 
 function proposeTools(s: RunScope) {
-  const gateDeps: GateDeps = {
-    db: s.db,
-    knownRecipient: async (address) => {
-      try {
-        const data = await composioExecute<{ messages?: unknown[] }>(s.gw, s.config, {
-          slug: 'GMAIL_FETCH_EMAILS',
-          toolkit: 'gmail',
-          retries: 1,
-          args: { query: `in:sent to:${address}`, max_results: 1, ids_only: true },
-        });
-        return (data?.messages ?? []).length > 0;
-      } catch {
-        return false;
-      }
-    },
-    ownerAsked: (text, action) => ownerAsked(s.gw, text, action),
-  };
+  const deps = gateDeps(s.db, s.gw, s.config);
 
   const tools: ToolSet = {};
   for (const [kind, name] of Object.entries(PROPOSE_TOOLS)) {
@@ -286,7 +271,7 @@ function proposeTools(s: RunScope) {
             untrustedSeen: s.state.untrustedSeen,
             resolved,
           },
-          gateDeps,
+          deps,
         );
         const result = propose(s.db, s.config, {
           runId: s.runId,
