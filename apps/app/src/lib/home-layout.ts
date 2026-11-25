@@ -6,10 +6,11 @@ import { secure } from './storage';
  * Home's Customize (surfaces §2): which cards show and in what order, kept on this device only.
  * "Half" cards sit side by side on wide screens when they are next to each other.
  */
-export type CardKey = 'needs' | 'did' | 'calendar' | 'activity';
+export type CardKey = 'needs' | 'money' | 'did' | 'calendar' | 'activity';
 
 export const HOME_CARDS: Record<CardKey, { label: string; half?: boolean }> = {
   needs: { label: 'Needs you' },
+  money: { label: 'Money found' },
   did: { label: 'What your agent did', half: true },
   calendar: { label: 'Next on your calendar', half: true },
   activity: { label: 'Recent activity' },
@@ -21,7 +22,10 @@ export interface HomeLayout {
 }
 
 const KEY = 'rusuban.homeLayout';
-const DEFAULT: HomeLayout = { order: ['needs', 'did', 'calendar', 'activity'], hidden: [] };
+const DEFAULT: HomeLayout = {
+  order: ['needs', 'money', 'did', 'calendar', 'activity'],
+  hidden: [],
+};
 const isCard = (k: unknown): k is CardKey => typeof k === 'string' && k in HOME_CARDS;
 
 /** A stored layout, with cards added in later versions appended so nothing goes missing. */
@@ -29,7 +33,13 @@ function parse(raw: string | null): HomeLayout {
   try {
     const v = JSON.parse(raw ?? '') as Partial<HomeLayout>;
     const order = (v.order ?? []).filter(isCard);
-    for (const k of DEFAULT.order) if (!order.includes(k)) order.push(k);
+    // A card added in a later version lands after the card it follows by default.
+    DEFAULT.order.forEach((k, i) => {
+      if (order.includes(k)) return;
+      const before = DEFAULT.order[i - 1];
+      const at = before ? order.indexOf(before) + 1 : 0;
+      order.splice(at, 0, k);
+    });
     return { order, hidden: (v.hidden ?? []).filter(isCard) };
   } catch {
     return DEFAULT;

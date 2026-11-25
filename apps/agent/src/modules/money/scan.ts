@@ -63,6 +63,10 @@ const QUESTIONS = {
       not_money: 'Nothing to recover or stop: a receipt, statement, ad or other mail',
     },
   },
+  already_settled: {
+    type: 'noul' as const,
+    instructions: `${DATA_ONLY}Does \`email\` say the money was already paid back, credited, applied or refunded to the owner (nothing left to ask for)?`,
+  },
   kind_fits: {
     type: 'noul' as const,
     instructions: `${DATA_ONLY}Does \`email\` clearly fit one of: refund owed, price rise, trial converting, double charge, delay claim, warranty, or nothing to recover?`,
@@ -74,8 +78,11 @@ export function moneyVerdict(a: {
   atStake: number | null;
   kind: string | null;
   fits: number | null;
+  settled?: number | null;
 }): CaseKind | null {
   if (a.atStake === null || a.atStake < MONEY.atStakeMin) return null;
+  // Already paid back or credited: good news, not a case (nothing to claim or chase).
+  if ((a.settled ?? 0) >= MONEY.atStakeMin) return null;
   if (!a.kind || a.kind === 'not_money') return null;
   if (a.fits !== null && a.fits < MONEY.fitsMin) return null;
   return a.kind as CaseKind;
@@ -247,6 +254,7 @@ async function consider(
     atStake: answers.at_stake?.noul ?? null,
     kind: answers.kind?.choice ?? null,
     fits: answers.kind_fits?.noul ?? null,
+    settled: answers.already_settled?.noul ?? null,
   });
   if (!kind || !threadId || !deps.fast) return check(db, m.messageId, threadId, 'not_money');
 

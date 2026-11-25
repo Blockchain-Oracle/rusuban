@@ -38,6 +38,11 @@ test('money: code applies the thresholds to Jev answers', async () => {
   assert.equal(moneyVerdict({ atStake: 0.9, kind: 'not_money', fits: 0.9 }), null);
   assert.equal(moneyVerdict({ atStake: 0.9, kind: 'warranty', fits: 0.1 }), null, 'unclear fit');
   assert.equal(moneyVerdict({ atStake: null, kind: 'warranty', fits: 0.9 }), null);
+  assert.equal(
+    moneyVerdict({ atStake: 0.9, kind: 'refund_owed', fits: 0.9, settled: 0.95 }),
+    null,
+    'already credited: nothing to claim',
+  );
 });
 
 test('money: the merchant domain comes from the sending address', async () => {

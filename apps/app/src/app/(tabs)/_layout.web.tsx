@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
-import { CheckCircle2, Home, MessageSquare, UserRound } from 'lucide-react-native';
+import { Briefcase, CheckCircle2, Home, MessageSquare, UserRound } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/text';
 import { usePendingApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
+import { useMoney } from '@/lib/money';
 import { useSession } from '@/lib/session';
 
 /**
@@ -24,6 +25,7 @@ export default function WebTabsLayout() {
 
 function Shell() {
   const pending = usePendingApprovals().data?.items.length ?? 0;
+  const openCases = useMoney().data?.openCount ?? 0;
   return (
     // expo-router/ui components are not NativeWind-registered: layout goes through style.
     <Tabs style={{ flex: 1, flexDirection: 'row' }}>
@@ -42,6 +44,9 @@ function Shell() {
           </TabTrigger>
           <TabTrigger name="approvals" href="/approvals" asChild>
             <NavItem icon={CheckCircle2} label="Approvals" count={pending} />
+          </TabTrigger>
+          <TabTrigger name="jobs" href="/jobs" asChild>
+            <NavItem icon={Briefcase} label="Jobs" count={openCases} />
           </TabTrigger>
           <TabTrigger name="you" href="/you" asChild>
             <NavItem icon={UserRound} label="You" />

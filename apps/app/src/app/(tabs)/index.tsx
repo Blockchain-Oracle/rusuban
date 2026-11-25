@@ -19,6 +19,7 @@ import { AgentPill } from '@/components/agent-pill';
 import { DottedCanvas } from '@/components/canvas';
 import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
+import { MoneyCard } from '@/components/money-card';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
@@ -79,6 +80,7 @@ export default function Home() {
   const [customizing, setCustomizing] = useState(false);
 
   const cards: Record<CardKey, ReactNode> = {
+    money: <MoneyCard />,
     needs: (
       <View className="gap-1 rounded-card border border-line bg-surface p-2">
         <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">Needs you</Text>

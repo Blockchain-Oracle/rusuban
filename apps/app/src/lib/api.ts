@@ -49,7 +49,8 @@ function begin() {
 }
 function end() {
   inFlight = Math.max(0, inFlight - 1);
-  if (inFlight === 0) {
+  // The first answer proves the agent is awake, even while other requests are still out.
+  if (inFlight === 0 || Date.now() - lastHeardAt < AWAKE_FOR_MS) {
     clearTimeout(wakingTimer);
     wakingListener?.(false);
   }

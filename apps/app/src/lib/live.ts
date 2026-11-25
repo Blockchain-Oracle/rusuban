@@ -37,6 +37,7 @@ function apply(event: string, payload: unknown) {
     case 'approval': {
       const a = payload as Row & { status: string };
       queryClient.setQueryData(['approval', a.id], a);
+      void queryClient.invalidateQueries({ queryKey: ['case'] });
       queryClient.setQueryData<{ items: Row[] }>(['approvals', 'pending'], (old) => {
         const items = (old?.items ?? []).filter((x) => x.id !== a.id);
         return { items: a.status === 'pending' ? [a, ...items] : items };
@@ -54,6 +55,13 @@ function apply(event: string, payload: unknown) {
     case 'brief':
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
+    case 'case': {
+      const c = payload as { id?: string };
+      if (c.id) void queryClient.invalidateQueries({ queryKey: ['case', c.id] });
+      void queryClient.invalidateQueries({ queryKey: ['cases'] });
+      void queryClient.invalidateQueries({ queryKey: ['money'] });
+      break;
+    }
     case 'activity':
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
       void queryClient.invalidateQueries({ queryKey: ['home'] });
