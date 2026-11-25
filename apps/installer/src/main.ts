@@ -592,7 +592,14 @@ const OAUTH_CONNECTORS: {
     endpoints: ['/user*', '/repos/*'],
   },
   { provider: 'box', what: 'Box (case files, evidence, ledger)' },
-  { provider: 'slack', what: 'Slack (mentions in your brief)' },
+  {
+    provider: 'slack',
+    what: 'Slack (mentions in your brief)',
+    // Sprites' default Slack scope list is empty (Slack answers "No scopes requested"), so the
+    // connector's documented user scopes are asked for explicitly; search:read finds mentions
+    // and DMs for the brief.
+    scopes: 'search:read,channels:read,channels:history,users:read,team:read,chat:write',
+  },
 ];
 
 async function oauthConnectors(): Promise<void> {
