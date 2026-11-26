@@ -108,6 +108,8 @@ interface State {
   qstash?: { scheduleId: string; url: string };
   /** The Sprites this install set up; uninstall removes only these (Codex S10 #5). */
   sprites?: string[];
+  /** A second install that uses the main install's connectors (it carries its label too). */
+  sharesMain?: boolean;
   updatedAt?: string;
 }
 
@@ -230,6 +232,7 @@ async function ensureSprites(state: State): Promise<void> {
     } else fail(`create ${name}: ${res.stderr.trim() || res.stdout.trim()}`);
   }
   state.sprites = [...mine];
+  if (!DEFAULT_INSTALL && !NO_SHARE) await offerMainKeys(state);
   const pub = await sprite(['url', 'update', '--auth', 'public', '-s', NAMES.agent]);
   if (pub.code === 0) ok(`${NAMES.agent} URL is public (app-level auth protects writes)`);
   else fail(`making the URL public: ${pub.stderr.trim()}`);
@@ -240,6 +243,51 @@ async function ensureSprites(state: State): Promise<void> {
     state.agentUrl = url;
     ok(`agent URL ${url}`);
   } else warn('could not read the agent URL yet');
+}
+
+/** `--own-keys`: a second install that asks for its own keys instead of sharing the main ones. */
+const NO_SHARE = process.argv.includes('--own-keys');
+const MAIN_STATE_FILE = join(homedir(), '.rusuban', 'state.json');
+
+/**
+ * A second install in the same Fly org can use everything the main install already has: the
+ * Sprite gets the main agent's label as well as its own, so every connector the main agent may
+ * use reaches it too, and nothing about those connectors changes. Accounts linked through
+ * Composio, the memory indexes and the brain choice are copied from the main install's state.
+ */
+async function offerMainKeys(state: State): Promise<void> {
+  if (state.sharesMain) {
+    ok(`${NAMES.agent} uses your main agent's keys and accounts`);
+    return;
+  }
+  if (!existsSync(MAIN_STATE_FILE)) return;
+  const main = JSON.parse(await readFile(MAIN_STATE_FILE, 'utf8')) as State;
+  if (
+    !(await confirm(
+      `Use the keys and accounts your main agent (${SPRITE.agentName}) already has? No questions, nothing to sign in to.`,
+    ))
+  )
+    return;
+  const res = await sprite([
+    'config',
+    'update',
+    '-s',
+    NAMES.agent,
+    '--label',
+    NAMES.agentLabel,
+    '--label',
+    SPRITE.agentLabel,
+  ]);
+  if (res.code !== 0) {
+    fail(`could not share: ${(res.stderr || res.stdout).trim().slice(0, 200)}`);
+    return;
+  }
+  state.sharesMain = true;
+  state.brainProvider = main.brainProvider;
+  state.composioAccounts = main.composioAccounts;
+  state.pineconeIndexes = main.pineconeIndexes;
+  state.githubRepo = main.githubRepo;
+  ok(`${NAMES.agent} now uses your main agent's keys and accounts (your main agent is unchanged)`);
 }
 
 interface Connection {
@@ -1508,26 +1556,41 @@ async function main(): Promise<void> {
   }
   if (run('connectors')) {
     step(++n, total, 'Your API keys: the brain first, then optional services');
-    await apiKeyConnectors(state);
+    if (state.sharesMain) ok('same as your main agent: nothing to do');
+    else {
+      await apiKeyConnectors(state);
+    }
     await saveState(state);
   }
   if (run('oauth')) {
     step(++n, total, 'Connectors you approve in the browser');
-    await oauthConnectors();
+    if (state.sharesMain) ok('same as your main agent: nothing to do');
+    else {
+      await oauthConnectors();
+    }
   }
   if (run('composio')) {
     step(++n, total, 'Google accounts through Composio');
-    await composioAccounts(state);
+    if (state.sharesMain) ok('same as your main agent: nothing to do');
+    else {
+      await composioAccounts(state);
+    }
     await saveState(state);
   }
   if (run('pinecone')) {
     step(++n, total, 'Memory indexes in Pinecone');
-    await pineconeIndexes(state);
+    if (state.sharesMain) ok('same as your main agent: nothing to do');
+    else {
+      await pineconeIndexes(state);
+    }
     await saveState(state);
   }
   if (run('elevenlabs')) {
     step(++n, total, 'Phone calls (ElevenLabs + your Twilio number)');
-    await elevenlabsSetup();
+    if (state.sharesMain) ok('same as your main agent: nothing to do');
+    else {
+      await elevenlabsSetup();
+    }
   }
   if (run('qstash')) {
     step(++n, total, 'Wake-up every 5 minutes (Upstash QStash)');
