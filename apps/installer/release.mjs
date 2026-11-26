@@ -67,7 +67,7 @@ writeFileSync(
   join(out, 'latest.json'),
   `${JSON.stringify({ version, file, sha256, built: now.toISOString() }, null, 2)}\n`,
 );
-const script = readFileSync(join(root, 'apps/installer/install.sh'), 'utf8').replace(
+const script = readFileSync(join(root, 'apps/installer/install.sh'), 'utf8').replaceAll(
   '__RUSUBAN_SITE__',
   site.replace(/\/$/, ''),
 );
