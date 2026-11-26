@@ -29,7 +29,7 @@ A **Sprite** is a small Linux computer on Fly.io that keeps its disk, sleeps whe
 | **Sleep and wake** | The agent sleeps between requests. A QStash tick every 5 minutes, any app request, or the live view wakes it. |
 | **Public URL** | The agent's `*.sprites.app` URL is public so phones, webhooks and the live view can reach it; every write needs a device token. The workshop's URL is public too, and refuses any request the agent didn't sign. |
 | **Services** | Both run as Sprite services (`sprite-env services`), so they start on every wake and survive the session that created them. |
-| **Tasks API leases** | Any unit of work holds a lease through the Sprite's local socket (5-minute expiry, renewed every minute), so the Sprite never pauses mid-send. A send waiting out its undo window holds one too. |
+| **Tasks API leases** | Any unit of work holds a lease through the Sprite's local socket (5-minute expiry, renewed every minute), so the Sprite stays awake while it works; a send cut short anyway becomes **May have run**. A send waiting out its undo window holds one too. |
 | **Checkpoints** | Every deploy saves one, **Save one now** saves one, and [Rewind](/docs/rewind) restores one with `sprite-env checkpoints restore`. |
 | **Connectors** | Every key lives in a Sprites connector; the agent finds them through the gateway list and calls them with a placeholder key. [Connectors](/docs/connectors). |
 | **Labels** | Each connector's access policy names the Sprites' labels, so only your Rusuban Sprites can use it. |

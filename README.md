@@ -23,7 +23,7 @@
   <a href="https://rusuban.84.46.247.92.sslip.io/setup"><b>Set up your own</b></a>
 </p>
 
-Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no key ever sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. You use it from the web, an iPhone or an Android phone.
+Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no provider API key sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. You use it from the web, an iPhone or an Android phone.
 
 Built for **Fly.io Hacksgiving 2026**. Jump to [how Rusuban meets the hackathon](#how-rusuban-meets-the-hackathon).
 
@@ -63,7 +63,7 @@ The same card shape guards everything outward: an email reply, a calendar change
 | **Jev** | Judges whether your own words asked for this action. Not sure means the card asks. |
 | **You** | Approve, edit, deny or undo. Emails wait 20 seconds so Undo still cancels them. |
 
-Money, calls, deletes, new recipients, errands, pull requests, publishing and rule changes **always ask**, whatever rules you add. [How approvals, rules and undo work](https://rusuban.84.46.247.92.sslip.io/docs/approvals).
+Money, calls, deletes, new recipients, errands, pull requests and publishing **always ask**, whatever rules you add. Anything else skips its card only under an *allow* rule you confirmed on a second paired device, and only when your own latest message asked for it. [How approvals, rules and undo work](https://rusuban.84.46.247.92.sslip.io/docs/approvals).
 
 ## Demo video
 
@@ -97,8 +97,8 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
 
 - **Two Sprites.** `rusuban-agent` runs one Hono service: the HTTP API, a worker and SQLite on the Sprite's own disk. `rusuban-workshop` runs code tasks and mini-app builds with Codex or Claude Code, behind an outbound allowlist, with no GitHub, mail or anything that can send. The agent fetches the repo, sends it over a signed request, and opens the pull request itself after your OK.
 - **Asleep until it's needed.** One Upstash QStash schedule posts a signed tick every 5 minutes. The agent answers at once, then runs whatever is due: checks, routines, chases, reminders, the morning brief. Any app request wakes it too.
-- **Never paused mid-send.** Every unit of work holds a Tasks API lease through the Sprite's local socket ([`lease.ts`](packages/sprites/src/lease.ts)). After a restart, a send that was in flight becomes **May have run**, never a silent retry.
-- **Rewind without re-sending.** Every deploy saves a Sprite checkpoint. Before a restore, the agent writes a manifest to Box (revoked devices, rule changes, every effect already sent), so nothing goes out twice and every open card is asked again.
+- **Awake while it works.** Every unit of work holds a Tasks API lease through the Sprite's local socket ([`lease.ts`](packages/sprites/src/lease.ts)), so the Sprite doesn't sleep in the middle of it. If a send is cut short anyway, it becomes **May have run**, never a silent retry.
+- **Rewind without re-sending.** Every deploy saves a Sprite checkpoint. Before a restore, the agent writes a manifest to Box (revoked devices, rule changes, every effect already sent), so nothing goes out twice, and every card still waiting expires instead of running.
 
 **One approval, start to finish:**
 
@@ -121,7 +121,7 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
 | **Fly.io Sprites** | The agent and the workshop each live on a Sprite: sleep and wake, a public URL, services, Tasks API leases, checkpoints for Rewind, labels, and a network policy on the workshop. The installer is built on the `sprite` CLI. | [`packages/sprites`](packages/sprites/src) · [`installer`](apps/installer/src/main.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/sprites) |
 | **Sprites connectors** | Every outside service, called with a placeholder key; the gateway adds the real one. The agent reads its connector list from the gateway at boot and every hour. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/connectors) |
 | **TypeSafe Jev** | Every judgement call: does a new email, event or message need you, can it wait, how urgent is it; is this money owed; does a watched page match; did your own words ask for this action. | [`jev.ts`](apps/agent/src/integrations/jev.ts) · [`triage.ts`](apps/agent/src/modules/items/triage.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/jev) |
-| **Pinecone** | Memory by meaning, one namespace per source. Disconnecting a source deletes its namespace, so forgetting Slack really forgets it. | [`memory.ts`](apps/agent/src/modules/memory/memory.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/pinecone) |
+| **Pinecone** | Memory by meaning, one namespace per source. Disconnecting a source deletes its namespace and the items it kept. | [`memory.ts`](apps/agent/src/modules/memory/memory.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/pinecone) |
 | **Box** | A folder per money case with the evidence, the append-only ledger of everything sent, Rewind manifests, and Box items in the brief. | [`box.ts`](apps/agent/src/integrations/box.ts) · [`ledger.ts`](apps/agent/src/core/ledger.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/box) |
 | **Ollama Cloud** | A full brain option (`glm-5.3`) next to OpenAI, Anthropic and Gemini, through the same AI SDK loop and stall timers. | [`models.ts`](apps/agent/src/brain/models.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/models) |
 | **OpenAI · Anthropic · Gemini** | The brain and a fast model from whichever one key you bring; Codex or Claude Code in the workshop. | [`models.ts`](apps/agent/src/brain/models.ts) |
@@ -138,7 +138,7 @@ Fly.io asked for "a personal agent that lives on a Sprite" that uses "at least o
 | Requirement or partner | How Rusuban meets it | Check it here |
 | --- | --- | --- |
 | **"A personal agent that lives on a Sprite"** | The agent runs as a Sprite service on `rusuban-agent`, sleeps when idle and wakes on a signed tick or any request. A second Sprite, the workshop, runs untrusted code away from your accounts. | [`/health`](https://rusuban-agent-b6w3x.sprites.app/health) · [Watch it live](https://rusuban.84.46.247.92.sslip.io/live) · [Sprites docs](https://rusuban.84.46.247.92.sslip.io/docs/sprites) |
-| **"At least one Sprites connector"** | Twelve on the live install: OpenAI, TypeSafe, Pinecone, Box, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio. Ollama, Anthropic and Gemini are supported too. No provider key is on either Sprite. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [Connectors](https://rusuban.84.46.247.92.sslip.io/docs/connectors) |
+| **"At least one Sprites connector"** | Twelve on the live install: OpenAI, TypeSafe, Pinecone, Box, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio. Ollama, Anthropic and Gemini are supported too. No provider API key is on either Sprite. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [Connectors](https://rusuban.84.46.247.92.sslip.io/docs/connectors) |
 | **Code, demo, a sentence or two** | This repository, the live agent and its demo, and the submission text. | [Demo](#demo-video) · [`.github/submission`](.github/submission/fields.md) |
 | **TypeSafe Jev** | Jev makes every judgement call, including the trust check that decides whether one of your rules may skip a card. | [Jev docs](https://rusuban.84.46.247.92.sslip.io/docs/jev) |
 | **Pinecone** | Memory per source namespace; disconnect deletes the namespace. | [Pinecone docs](https://rusuban.84.46.247.92.sslip.io/docs/pinecone) · [Memory](https://rusuban.84.46.247.92.sslip.io/docs/memory) |
@@ -156,7 +156,7 @@ The developer's own agent has been running since 25 November 2026. On 26 Novembe
 | A watcher that found *A Light in the Attic* at £51.77, under a £60 target | [Errands and watchers](https://rusuban.84.46.247.92.sslip.io/docs/errands) |
 | A shopping errand that built a ₹500 cart under a ₹600 budget and stopped before paying | [Errands and watchers](https://rusuban.84.46.247.92.sslip.io/docs/errands) |
 | *Disconnect and forget* on Slack: the activity reads "Disconnected Slack", then "Forgot everything from Slack" | [Live view](https://rusuban.84.46.247.92.sslip.io/docs/live-view) · [Memory](https://rusuban.84.46.247.92.sslip.io/docs/memory) |
-| A Rewind to checkpoint v6: the email inside its undo window went out once, a removed device stayed removed, the waiting card was asked again | [Rewind](https://rusuban.84.46.247.92.sslip.io/docs/rewind) |
+| A Rewind to checkpoint v6: the email inside its undo window went out once, a removed device stayed removed, the waiting card expired instead of running | [Rewind](https://rusuban.84.46.247.92.sslip.io/docs/rewind) |
 
 ## The rest of the product
 
@@ -210,6 +210,8 @@ pnpm --filter @rusuban/site dev     # the site and docs on :3100
 - The developer's live agent thinks with OpenAI. Ollama, Anthropic and Gemini work through the same code but are not connected on that install.
 - The iPhone app waits on Apple's beta review for its public TestFlight link; the web app and the Android APK work today.
 - Shopping stops at checkout. You pay in the live browser yourself.
+- If you sign Codex in with a ChatGPT plan, that sign-in is kept on the workshop Sprite; API keys always stay in connectors.
+- Disconnect and forget deletes a source's items and memories; money cases, Box evidence and the send ledger keep their record.
 - The Usage screen prices OpenAI's models; other services are counted in tokens or requests.
 
 ## Licence

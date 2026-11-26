@@ -7,6 +7,7 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { Text } from '@/components/ui/text';
+import { ApiError } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import {
   canReply,
@@ -62,7 +63,22 @@ function ItemDetail() {
         </Pressable>
       </View>
       {q.data ? <Detail item={q.data} /> : null}
-      {q.isError ? <Text className="text-[15px] text-danger">Couldn't load this item.</Text> : null}
+      {q.isError ? (
+        q.error instanceof ApiError && q.error.status === 404 ? (
+          <View className="gap-2">
+            <Text className="font-sans-medium text-[17px] text-ink">This item is gone</Text>
+            <Text className="text-[15px] leading-6 text-muted">
+              Items are deleted when their account is disconnected. The activity line stays as a
+              record.
+            </Text>
+            <Pressable onPress={() => router.replace('/you/connections')} hitSlop={8}>
+              <Text className="text-[15px] font-sans-medium text-primary">Open Connections →</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Text className="text-[15px] text-danger">Couldn't load this item.</Text>
+        )
+      ) : null}
     </ScrollView>
   );
   if (Platform.OS !== 'web') return <View className="flex-1 bg-canvas">{body}</View>;

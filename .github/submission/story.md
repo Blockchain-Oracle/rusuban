@@ -28,7 +28,7 @@ Rusuban is your own agent on its own computer, a Fly.io Sprite. It reads what yo
 
 <p align="center"><img src="../assets/captures/case-detail.png" width="960" alt="A money-back case for Google Play: Refund owed ₦253.33, evidence in Box, Call them" /></p>
 
-The same card guards an email reply, a calendar change, a phone call, a web errand's checkout, a pull request and a published mini-app. Money, calls, deletes, new recipients, errands, pull requests, publishing and rule changes always ask. Emails wait 20 seconds after you approve, so Undo still cancels them.
+The same card guards an email reply, a calendar change, a phone call, a web errand's checkout, a pull request and a published mini-app. Money, calls, deletes, new recipients, errands, pull requests and publishing always ask; anything else skips its card only under a rule you confirmed on a second device. Emails wait 20 seconds after you approve, so Undo still cancels them.
 
 ## What it does
 
@@ -47,9 +47,9 @@ It runs on the web, an iPhone and an Android phone.
 <p align="center"><img src="../assets/diagrams/system-light.png" width="960" alt="Rusuban's system: apps, the agent Sprite, the workshop Sprite, QStash, and Sprites connectors" /></p>
 
 - **Two Sprites.** The agent Sprite runs the API, a worker and SQLite on its own disk. The workshop Sprite runs code from your repos behind an outbound allowlist, with no GitHub, mail or anything that can send.
-- **No keys on the Sprites.** Every service is reached through a Sprites connector with a placeholder key; the gateway adds the real one.
-- **Asleep until needed.** A signed QStash tick every 5 minutes, or any app request, wakes it. Each unit of work holds a Tasks API lease, so it never pauses mid-send; a send cut off by a restart is marked "May have run", never retried.
-- **Rewind without re-sending.** Every deploy saves a checkpoint. Before a restore, the agent writes a manifest to Box, so nothing goes out twice and every open card is asked again.
+- **No API keys on the Sprites.** Every service is reached through a Sprites connector with a placeholder key; the gateway adds the real one.
+- **Asleep until needed.** A signed QStash tick every 5 minutes, or any app request, wakes it. Each unit of work holds a Tasks API lease, so the Sprite stays awake while it works; a send cut off by a restart is marked "May have run", never retried.
+- **Rewind without re-sending.** Every deploy saves a checkpoint. Before a restore, the agent writes a manifest to Box, so nothing goes out twice, and every card still waiting expires instead of running.
 
 ## The partners
 

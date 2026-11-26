@@ -15,7 +15,7 @@ Rusuban is a personal agent on its own computer, a Fly.io Sprite. It reads your 
 3 · THE PARTNERS · 0:24
    [landing "all through Sprites" logo row]
 
-The Sprite sleeps until it's needed. Sprites connectors hold every key, so none of them sit on it. Jev is the judge: it decides what needs you, and whether you really asked. Pinecone is the memory. Box keeps the evidence, and a record of everything sent. And Ollama can be the brain.
+The Sprite sleeps until it's needed. Sprites connectors hold every API key, so none of them sit on it. Jev is the judge: it decides what needs you, and whether you really asked. Pinecone is the memory. Box keeps the evidence, and a record of everything sent. And Ollama can be the brain.
 
 4 · THE PROBLEM · 0:40
    [TechCrunch, 23 Feb 2026: "A Meta AI security researcher said an OpenClaw agent ran amok on her inbox"]
@@ -40,7 +40,7 @@ Now I'll walk you through the features, in the order you'd use them: connections
 8 · CONNECTIONS · 1:36
    [You → Connections]
 
-Connections. Gmail, Calendar, Drive, Slack, Box and its own email address, each through a Sprites connector. Disconnect one, and it forgets everything it learned from it.
+Connections. Gmail, Calendar, Drive, Slack, Box and its own email address, each through a Sprites connector. Disconnect one, and its items and memories are deleted too.
 
 9 · THE BRIEF · 1:45
    [Home → Needs you list]

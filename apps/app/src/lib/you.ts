@@ -585,6 +585,9 @@ export function activityHref(r: ActivityRow): string | null {
   if (id('callId')) return `/call/${id('callId')}`;
   if (id('watcherId')) return `/watcher/${id('watcherId')}`;
   if (r.jobId) {
+    if (r.kind.startsWith('case')) return `/case/${r.jobId}`;
+    if (r.kind.startsWith('call')) return `/call/${r.jobId}`;
+    if (r.kind.startsWith('watcher')) return `/watcher/${r.jobId}`;
     if (r.kind.startsWith('code')) return `/code/${r.jobId}`;
     if (r.kind.startsWith('app')) return `/mini-app/${r.jobId}`;
     if (r.kind.startsWith('errand')) return `/errand/${r.jobId}`;
@@ -597,6 +600,8 @@ export function activityHref(r: ActivityRow): string | null {
   if (id('deviceId') || r.kind === 'pair' || r.kind.startsWith('device')) return '/you/devices';
   if (r.kind.startsWith('rewind') || r.kind === 'checkpoint') return '/you/agent';
   if (r.kind.startsWith('source')) return '/you/connections';
-  if (r.kind === 'usage_limit') return '/you/usage';
+  if (r.kind === 'usage_limit' || /monthly limit/i.test(r.title)) return '/you/usage';
+  if (/quiet hours/i.test(r.title)) return '/you/routines';
+  if (r.kind === 'settings_changed') return '/you/settings';
   return null;
 }

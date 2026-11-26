@@ -12,7 +12,7 @@ Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", ta
 
 Reply to your own post with:
 
-> Every key stays in Sprites connectors, never on the Sprite. Memory in @pinecone, refund evidence in @Box, and @ollama can be the brain.
+> Every API key stays in a Sprites connector, never on the Sprite. Memory in @pinecone, refund evidence in @Box, and @ollama can be the brain.
 >
 > Set up your own in one command: https://rusuban.84.46.247.92.sslip.io/setup
 
@@ -24,7 +24,7 @@ Reply to your own post with:
 >
 > The AI can only suggest. Everything that would leave your accounts becomes a card showing exactly what will go out, and it waits for your OK. Emails wait 20 seconds so you can still undo, and calls, money and deletes always ask.
 >
-> Built on Fly.io Sprites and Sprites connectors (no keys on the machine), with Jev, Pinecone for memory, Box for evidence and a record of everything sent, and Ollama as a brain option.
+> Built on Fly.io Sprites and Sprites connectors (no API keys on the machine), with Jev, Pinecone for memory, Box for evidence and a record of everything sent, and Ollama as a brain option.
 >
 > Watch my agent work live, and email it: https://rusuban.84.46.247.92.sslip.io/live
 > Docs: https://rusuban.84.46.247.92.sslip.io/docs
