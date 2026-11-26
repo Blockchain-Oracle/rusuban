@@ -36,6 +36,8 @@ export interface Approval {
   result: Record<string, unknown> | null;
   undo: Record<string, unknown> | null;
   supersedesId: string | null;
+  /** Off the always-ask floor, so it may become a rule ("Allow in this chat", "Always allow"). */
+  allowable?: boolean;
   expiresAt: number;
   decidedAt: number | null;
   createdAt: number;

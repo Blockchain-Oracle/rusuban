@@ -62,7 +62,7 @@ export default function RulesScreen() {
           <RuleList
             title="Your rules"
             rules={d.rules}
-            empty="None yet. Add one below, or choose Always allow on a card."
+            empty="None yet. Add one below, or choose “Approve, and always allow” on a card."
           />
           {d.allowances.length ? (
             <RuleList title="Allowed in one conversation" rules={d.allowances} empty="" />

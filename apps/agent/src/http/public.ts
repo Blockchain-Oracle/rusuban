@@ -21,6 +21,12 @@ import { moneySummary } from '../modules/money/cases.ts';
 import { ASK_VERB, type PublicLookups, toPublic } from '../public/redact.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 
+/** The live view names the owner by first name only. */
+function ownerFirstName(name: string | null | undefined): string | null {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? first.slice(0, 40) : null;
+}
+
 const RECENT_SCAN = 300;
 /** Mail hosts people use: a "merchant" sending from one of these is a person, not a business. */
 const FREE_MAIL = new Set([
@@ -69,6 +75,10 @@ export function publicRoutes({ db, config }: Deps) {
   );
 
   const look: PublicLookups = {
+    // Read per request, so a name changed in Settings shows on the next poll.
+    get owner() {
+      return ownerFirstName(getSetting<string>(db, 'owner.name')) ?? undefined;
+    },
     approvalKind: (id) =>
       id
         ? (db.select({ kind: approvals.kind }).from(approvals).where(eq(approvals.id, id)).get()
@@ -129,6 +139,7 @@ export function publicRoutes({ db, config }: Deps) {
     return c.json({
       agent: {
         name: 'Rusuban',
+        owner: look.owner ?? null,
         state: 'awake',
         version: config.RUSUBAN_VERSION,
         awakeSince: startedAt,

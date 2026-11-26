@@ -38,9 +38,11 @@ const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
  * nav with counts, a top bar with the date and the agent pill, content on the dotted canvas.
  */
 export default function WebTabsLayout() {
-  const { status } = useSession();
+  const { status, role } = useSession();
   if (status === 'loading') return <View className="flex-1 bg-canvas" />;
   if (status === 'unpaired') return <Redirect href="/welcome" />;
+  // A watch-only device reads only the live view; the owner screens would answer 403.
+  if (role === 'viewer') return <Redirect href="/viewer" />;
   return <Shell />;
 }
 

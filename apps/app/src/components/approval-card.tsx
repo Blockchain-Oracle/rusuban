@@ -1,7 +1,7 @@
 import { Link, router } from 'expo-router';
 import { CalendarDays, Mail, PenLine, Phone, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
@@ -208,6 +208,29 @@ export function ApprovalCard({
               <Text>Deny</Text>
             </Button>
           </View>
+          {a.allowable && !cut && !compact ? (
+            <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+              {a.conversationId ? (
+                <Pressable
+                  disabled={decide.isPending}
+                  onPress={() => decide.mutate({ id: a.id, decision: 'conversation' })}
+                  className="py-1 active:opacity-70"
+                >
+                  <Text className="text-[13px] text-primary">Approve, and allow in this chat</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                disabled={decide.isPending}
+                onPress={() => decide.mutate({ id: a.id, decision: 'always' })}
+                className="py-1 active:opacity-70"
+              >
+                <Text className="text-[13px] text-primary">Approve, and always allow</Text>
+              </Pressable>
+              <Text className="text-[12px] text-muted">
+                Always allow is confirmed on another device.
+              </Text>
+            </View>
+          ) : null}
         </>
       ) : (
         <View className="flex-row items-center justify-between gap-3">

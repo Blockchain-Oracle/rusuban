@@ -16,9 +16,16 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useScreenFocused } from '@/lib/focus';
 import { timeAgo } from '@/lib/format';
+import { useSession } from '@/lib/session';
 
 interface PublicState {
-  agent: { name: string; state: string; version: string; awakeSince: number };
+  agent: {
+    name: string;
+    owner?: string | null;
+    state: string;
+    version: string;
+    awakeSince: number;
+  };
   stats: { activity24h: number; wakes24h: number; decided7d: number; pairedDevices: number };
   waiting: { count: number; items: { ask: string; at: number }[] };
   money: { openCount: number; owed: string[]; recovered: string[] };
@@ -38,15 +45,20 @@ const POLL_MS = 20_000;
  */
 export default function Viewer() {
   const focused = useScreenFocused();
+  // A watch-only device watches the agent it paired with; everyone else watches the live demo.
+  const { role, agent } = useSession();
+  const url = role === 'viewer' && agent ? agent.url : LIVE_URL;
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const q = useQuery({
-    queryKey: ['public', LIVE_URL],
-    queryFn: () => api<PublicState>({ url: LIVE_URL, token: null }, '/public/state'),
+    queryKey: ['public', url],
+    queryFn: () => api<PublicState>({ url, token: null }, '/public/state'),
     refetchInterval: focused ? POLL_MS : false,
     enabled: focused,
   });
   const s = q.data;
+  const who = s?.agent?.owner || (url === LIVE_URL ? 'Abu' : 'the owner');
+  const whose = who === 'the owner' ? "the owner's" : `${who}'s`;
   return (
     <DottedCanvas>
       <SafeAreaView className="flex-1">
@@ -65,12 +77,12 @@ export default function Viewer() {
             <Text className="font-sans-medium text-[34px] leading-10 text-muted">
               Watching{' '}
               <Text className="font-sans-medium text-[34px] leading-10 text-ink">
-                Abu's agent, live
+                {whose} agent, live
               </Text>
             </Text>
             <Text className="text-[15px] leading-6 text-muted">
-              What his agent is doing right now, with names and messages hidden. Anything it wants
-              to send waits for Abu's OK.
+              What the agent is doing right now, with names and messages hidden. Anything it wants
+              to send waits for {whose} OK.
             </Text>
           </View>
 
@@ -78,14 +90,14 @@ export default function Viewer() {
             <View className={cn('gap-4', wide && 'flex-1')}>
               <View className="flex-row gap-3">
                 <Stat label="Things done today" value={s ? String(s.stats.activity24h) : '–'} />
-                <Stat label="Waiting on Abu" value={s ? String(s.waiting.count) : '–'} dark />
+                <Stat label={`Waiting on ${who}`} value={s ? String(s.waiting.count) : '–'} dark />
               </View>
-              <Waiting s={s} />
-              <Money s={s} />
+              <Waiting s={s} who={who} />
+              <Money s={s} who={who} />
               <Jobs s={s} />
             </View>
             <View className={cn('gap-4', wide && 'flex-1')}>
-              <EmailTheAgent inbox={s?.inbox ?? null} />
+              <EmailTheAgent inbox={s?.inbox ?? null} whose={whose} />
               <View className="gap-1 rounded-card border border-line bg-surface p-2">
                 <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
                   <Text className="font-sans-medium text-[15px] text-ink">Live activity</Text>
@@ -134,11 +146,11 @@ export default function Viewer() {
   );
 }
 
-function Waiting({ s }: { s?: PublicState }) {
+function Waiting({ s, who }: { s?: PublicState; who: string }) {
   if (!s?.waiting.items.length) return null;
   return (
     <View className="gap-2 rounded-card border border-line bg-surface p-5">
-      <Text className="font-sans-medium text-[15px] text-ink">Waiting on Abu</Text>
+      <Text className="font-sans-medium text-[15px] text-ink">Waiting on {who}</Text>
       {s.waiting.items.map((w) => (
         <View key={`${w.ask}-${w.at}`} className="flex-row items-center gap-3">
           <View className="h-7 w-7 items-center justify-center rounded-tile bg-primary/10">
@@ -154,13 +166,13 @@ function Waiting({ s }: { s?: PublicState }) {
   );
 }
 
-function Money({ s }: { s?: PublicState }) {
+function Money({ s, who }: { s?: PublicState; who: string }) {
   if (!s || (!s.money.owed.length && !s.money.recovered.length)) return null;
   return (
     <View className="overflow-hidden rounded-card">
       <GradientFill from="#FC9C06" to="#FDC93A" />
       <View className="gap-1 p-5">
-        <Text className="font-sans-medium text-[15px] text-night">Money it found for Abu</Text>
+        <Text className="font-sans-medium text-[15px] text-night">Money it found for {who}</Text>
         <Text className="font-sans-semibold text-[36px] leading-[42px] text-night">
           {s.money.owed[0] ?? s.money.recovered[0]}
         </Text>
@@ -198,7 +210,7 @@ function Jobs({ s }: { s?: PublicState }) {
 }
 
 /** Judges can see the approval loop with their own mail (C17, D18). */
-function EmailTheAgent({ inbox }: { inbox: string | null }) {
+function EmailTheAgent({ inbox, whose }: { inbox: string | null; whose: string }) {
   const [copied, setCopied] = useState(false);
   if (!inbox) return null;
   return (
@@ -209,7 +221,7 @@ function EmailTheAgent({ inbox }: { inbox: string | null }) {
       </View>
       <Text className="text-[14px] leading-5 text-white/70">
         Write to it. Jev sorts your mail within minutes, the agent drafts a reply, and the reply
-        waits for Abu's OK before it reaches you. Watch it happen here.
+        waits for {whose} OK before it reaches you. Watch it happen here.
       </Text>
       <Pressable
         onPress={async () => {

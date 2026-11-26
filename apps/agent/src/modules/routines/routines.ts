@@ -69,7 +69,7 @@ export const SYSTEM_ROUTINES: SystemRoutine[] = [
   {
     kind: 'poll.drive',
     title: 'Check Drive',
-    what: 'Looks for files shared with you and new comments',
+    what: 'Looks for files shared with you that changed',
     source: 'drive',
     defaultEvery: POLL_MINUTES.drive,
     editable: 'interval',

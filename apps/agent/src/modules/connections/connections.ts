@@ -120,7 +120,7 @@ export const CATALOG: CatalogEntry[] = [
     logo: 'anthropic',
     provider: 'anthropic',
     group: 'brain',
-    what: 'The brain (Claude), and Claude Code in the workshop',
+    what: 'The brain, if you pick Claude, and Claude Code in the workshop',
   },
   {
     id: 'ollama',
@@ -128,7 +128,15 @@ export const CATALOG: CatalogEntry[] = [
     logo: 'ollama',
     provider: 'ollama',
     group: 'brain',
-    what: 'Drafts and the fallback brain',
+    what: 'The brain, if you pick Ollama (GLM)',
+  },
+  {
+    id: 'gemini',
+    name: 'Google Gemini',
+    logo: 'gemini',
+    provider: 'gemini',
+    group: 'brain',
+    what: 'The brain, if you pick Gemini',
   },
   {
     id: 'typesafe',
@@ -229,6 +237,9 @@ async function checkOne(gw: GatewayClient, config: Config, c: CatalogEntry): Pro
       case 'anthropic':
       case 'ollama':
         await gw.json(c.provider, '/v1/models');
+        break;
+      case 'gemini':
+        await gw.json('gemini', '/v1beta/models?pageSize=1');
         break;
       case 'pinecone':
         await gw.json('pinecone', '/indexes', {

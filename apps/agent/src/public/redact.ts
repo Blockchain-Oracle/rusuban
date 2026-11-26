@@ -23,7 +23,15 @@ export interface PublicLookups {
   caseLine(id: string): string | null;
   /** A watcher's public domain. */
   watcherDomain(id: string): string | null;
+  /** How the live view names the owner: their first name from Settings, or "the owner". */
+  owner?: string;
 }
+
+const ownerOf = (look: PublicLookups) => look.owner || 'the owner';
+const ownerTitle = (look: PublicLookups) => {
+  const o = ownerOf(look);
+  return o === 'the owner' ? 'The owner' : o;
+};
 
 /** Past-tense verbs for every action kind (code-owned). */
 export const DONE_VERB: Record<string, string> = {
@@ -108,11 +116,11 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
     },
     source_disconnected: (row) => `Disconnected ${SOURCE[str(row.source)] ?? 'a source'}`,
     source_reconnected: (row) => `Turned ${SOURCE[str(row.source)] ?? 'a source'} back on`,
-    triaged: (row) => {
+    triaged: (row, look) => {
       const s = SOURCE[str(row.source)] ?? 'a source';
       const bucket = str(detail(row, 'bucket'));
       return bucket === 'needs_you'
-        ? `Sorted something new from ${s}: needs Abu`
+        ? `Sorted something new from ${s}: needs ${ownerOf(look)}`
         : `Sorted something new from ${s}: can wait`;
     },
     // Cards and actions: the verb only, never the recipient or the text.
@@ -120,7 +128,7 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
       const kind = look.approvalKind(str(detail(row, 'approvalId')));
       const verb = kind ? DONE_VERB[kind] : null;
       if (!verb) return null;
-      if (row.outcome === 'done') return `${verb} with Abu's OK`;
+      if (row.outcome === 'done') return `${verb} with ${ownerOf(look)}'s OK`;
       if (row.outcome === 'uncertain') return `${verb}? (may have run)`;
       return `Didn't go through: ${verb.toLowerCase()}`;
     },
@@ -129,7 +137,9 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
       const kind = look.approvalKind(str(detail(row, 'approvalId')));
       const ask = kind ? ASK_VERB[kind] : null;
       if (!ask) return null;
-      return row.title.startsWith('Said no') ? `Abu said no to: ${ask}` : `Abu approved: ${ask}`;
+      return row.title.startsWith('Said no')
+        ? `${ownerTitle(look)} said no to: ${ask}`
+        : `${ownerTitle(look)} approved: ${ask}`;
     },
     approval_expired: fixed('A card expired; nothing was sent'),
     approval_withdrawn: fixed('Withdrew a card; nothing was sent'),
@@ -159,7 +169,8 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
     'app.build': fixed('Built a mini-app'),
     // The visitor lane (S10).
     visitor_mail: fixed('A visitor emailed the agent'),
-    visitor_draft: fixed("Drafted a reply to a visitor; it waits for Abu's OK"),
+    visitor_draft: (_row, look) =>
+      `Drafted a reply to a visitor; it waits for ${ownerOf(look)}'s OK`,
     visitor_limited: fixed('Paused replies to a visitor who wrote too often'),
   }),
 );

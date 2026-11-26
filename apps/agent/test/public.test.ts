@@ -68,6 +68,7 @@ test('live view lines: verbs, merchants and amounts, never people, text or ids',
     approvalKind: (id) => (id === 'ap-1' ? 'email.reply' : null),
     caseLine: (id) => (id === 'case-1' ? 'Google Play · ₦253.33' : null),
     watcherDomain: (id) => (id === 'w-1' ? 'books.toscrape.com' : null),
+    owner: 'Abu',
   };
   const action = recordActivity(db, {
     kind: 'action',

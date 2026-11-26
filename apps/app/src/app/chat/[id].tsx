@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { DottedCanvas } from '@/components/canvas';
 import { ItemChip } from '@/components/item-chip';
+import { Markdown } from '@/components/markdown';
 import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
 import { useApproval } from '@/lib/approvals';
@@ -270,11 +271,7 @@ function Message({ message: m }: { message: UIMessage }) {
       {m.parts.map((p, i) => {
         const key = `${m.id}-${i}`;
         if (p.type === 'text') {
-          return p.text.trim() ? (
-            <Text key={key} selectable className="text-[15px] leading-6 text-ink">
-              {p.text}
-            </Text>
-          ) : null;
+          return p.text.trim() ? <Markdown key={key}>{p.text}</Markdown> : null;
         }
         if (p.type.startsWith('tool-')) {
           const name = p.type.slice(5);

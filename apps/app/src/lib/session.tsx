@@ -19,6 +19,8 @@ import { secure } from './storage';
 
 const KEY_URL = 'rusuban.agentUrl';
 const KEY_TOKEN = 'rusuban.token';
+/** The device's role, kept so a watch-only device opens straight into the live view. */
+const KEY_ROLE = 'rusuban.role';
 
 export interface DeviceView {
   id: string;
@@ -33,6 +35,8 @@ interface SessionValue {
   status: Status;
   agent: Agent | null;
   device: DeviceView | null;
+  /** 'viewer' devices only read the agent's public view; every owner screen is closed to them. */
+  role: DeviceView['role'] | null;
   pair: (input: { url: string; code: string; name: string }) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -43,24 +47,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [agent, setAgent] = useState<Agent | null>(null);
   const [device, setDevice] = useState<DeviceView | null>(null);
+  const [role, setRole] = useState<DeviceView['role'] | null>(null);
 
   const signOut = useCallback(async () => {
-    await Promise.all([secure.remove(KEY_URL), secure.remove(KEY_TOKEN)]);
+    await Promise.all([secure.remove(KEY_URL), secure.remove(KEY_TOKEN), secure.remove(KEY_ROLE)]);
     setAgent(null);
     setDevice(null);
+    setRole(null);
     setStatus('unpaired');
   }, []);
 
   useEffect(() => {
     void (async () => {
-      const [url, token] = await Promise.all([secure.get(KEY_URL), secure.get(KEY_TOKEN)]);
+      const [url, token, savedRole] = await Promise.all([
+        secure.get(KEY_URL),
+        secure.get(KEY_TOKEN),
+        secure.get(KEY_ROLE),
+      ]);
       if (!url || !token) return setStatus('unpaired');
       const saved = { url, token };
       setAgent(saved);
+      if (savedRole === 'viewer' || savedRole === 'owner') setRole(savedRole);
       setStatus('paired');
       try {
         const me = await api<{ device: DeviceView }>(saved, '/api/whoami');
         setDevice(me.device);
+        setRole(me.device.role);
+        await secure.set(KEY_ROLE, me.device.role);
       } catch (err) {
         // Revoked or unknown token: back to pairing. Offline or asleep: keep the cached session.
         if (err instanceof ApiError && err.status === 401) await signOut();
@@ -78,15 +91,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         platform: Platform.OS === 'web' ? 'web' : Platform.OS,
       },
     });
-    await Promise.all([secure.set(KEY_URL, url), secure.set(KEY_TOKEN, res.token)]);
+    await Promise.all([
+      secure.set(KEY_URL, url),
+      secure.set(KEY_TOKEN, res.token),
+      secure.set(KEY_ROLE, res.device.role),
+    ]);
     setAgent({ url, token: res.token });
     setDevice(res.device);
+    setRole(res.device.role);
     setStatus('paired');
   }, []);
 
   const value = useMemo(
-    () => ({ status, agent, device, pair, signOut }),
-    [status, agent, device, pair, signOut],
+    () => ({ status, agent, device, role, pair, signOut }),
+    [status, agent, device, role, pair, signOut],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -102,9 +120,10 @@ export function useSession(): SessionValue {
  * (push tap, reload) would otherwise run before the token is read.
  */
 export function RequirePaired({ children }: { children: ReactNode }) {
-  const { status } = useSession();
+  const { status, role } = useSession();
   if (status === 'loading') return <View className="flex-1 bg-canvas" />;
   if (status === 'unpaired') return <Redirect href="/welcome" />;
+  if (role === 'viewer') return <Redirect href="/viewer" />;
   return <>{children}</>;
 }
 

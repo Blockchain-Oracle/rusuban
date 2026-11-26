@@ -6,9 +6,11 @@ import { useSession } from '@/lib/session';
 
 /** Native tabs on iOS/Android (PLAN §6): SF Symbols on iOS, Material icons on Android. */
 export default function TabsLayout() {
-  const { status } = useSession();
+  const { status, role } = useSession();
   if (status === 'loading') return <View className="flex-1 bg-canvas" />;
   if (status === 'unpaired') return <Redirect href="/welcome" />;
+  // A watch-only device reads only the live view; the owner screens would answer 403.
+  if (role === 'viewer') return <Redirect href="/viewer" />;
   return <Tabs />;
 }
 

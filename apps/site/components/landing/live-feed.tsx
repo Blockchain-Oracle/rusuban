@@ -11,7 +11,7 @@ import { cx, Logo } from './ui';
  */
 
 interface PublicState {
-  agent: { version: string };
+  agent: { version: string; owner?: string | null };
   stats: { activity24h: number; wakes24h: number; decided7d: number };
   waiting: { count: number; items: { ask: string; at: number }[] };
   money: { openCount: number; owed: string[]; recovered: string[] };
@@ -69,16 +69,22 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
   }, []);
 
   const recent = state?.recent.slice(0, full ? 30 : 9) ?? [];
+  // This feed is the developer's own agent; it names its owner once Settings has a name.
+  const who = state?.agent.owner || 'Abu';
   return (
     <div ref={ref} className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <Stat label="Things done today" value={state ? String(state.stats.activity24h) : '–'} />
-          <Stat label="Waiting on Abu" value={state ? String(state.waiting.count) : '–'} dark />
+          <Stat
+            label={`Waiting on ${who}`}
+            value={state ? String(state.waiting.count) : '–'}
+            dark
+          />
         </div>
         {state?.waiting.items.length ? (
           <div className="rounded-card border border-line bg-surface p-5">
-            <p className="mb-3 text-[15px] font-medium text-ink">Waiting on Abu</p>
+            <p className="mb-3 text-[15px] font-medium text-ink">Waiting on {who}</p>
             {state.waiting.items.map((w) => (
               <div key={`${w.ask}-${w.at}`} className="flex items-center gap-3 py-1.5 text-[14px]">
                 <span className="size-2 rounded-full bg-primary" />
@@ -91,13 +97,18 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
           </div>
         ) : null}
         {state && (state.money.owed.length || state.money.recovered.length) ? (
-          <div className="rounded-card p-5 text-black" style={{ background: 'linear-gradient(135deg, #FC9C06, #FDC93A)' }}>
-            <p className="text-[14px] font-medium">Money it found for Abu</p>
+          <div
+            className="rounded-card p-5 text-black"
+            style={{ background: 'linear-gradient(135deg, #FC9C06, #FDC93A)' }}
+          >
+            <p className="text-[14px] font-medium">Money it found for {who}</p>
             <p className="mt-1 text-[34px] font-semibold leading-none tracking-tight">
               {state.money.owed[0] ?? state.money.recovered[0]}
             </p>
             <p className="mt-1 text-[13px] text-black/70">
-              {state.money.owed.slice(1).length ? `+ ${state.money.owed.slice(1).join(' + ')} · ` : ''}
+              {state.money.owed.slice(1).length
+                ? `+ ${state.money.owed.slice(1).join(' + ')} · `
+                : ''}
               {state.money.openCount} open case{state.money.openCount === 1 ? '' : 's'}
             </p>
           </div>
@@ -106,8 +117,8 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
           <div className="rounded-card bg-night p-5 text-white">
             <p className="text-[15px] font-medium">Email the agent</p>
             <p className="mt-1 text-[14px] leading-6 text-white/70">
-              Write to it. Jev sorts your mail, the agent drafts a reply, and the reply waits for
-              Abu’s OK before it reaches you. Watch it happen here.
+              Write to it. Jev sorts your mail, the agent drafts a reply, and the reply waits for{' '}
+              {who}’s OK before it reaches you. Watch it happen here.
             </p>
             <button
               type="button"
@@ -126,21 +137,44 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
         <div className="flex items-center justify-between px-3 pb-2 pt-2">
           <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
             <span className="relative flex size-2">
-              <span className={cx('absolute inline-flex size-full rounded-full opacity-70', error ? 'bg-danger' : 'animate-ping bg-success')} />
-              <span className={cx('relative inline-flex size-2 rounded-full', error ? 'bg-danger' : 'bg-success')} />
+              <span
+                className={cx(
+                  'absolute inline-flex size-full rounded-full opacity-70',
+                  error ? 'bg-danger' : 'animate-ping bg-success',
+                )}
+              />
+              <span
+                className={cx(
+                  'relative inline-flex size-2 rounded-full',
+                  error ? 'bg-danger' : 'bg-success',
+                )}
+              />
             </span>
             {error ? 'The agent is unreachable right now' : 'Live activity'}
           </p>
-          <span className="text-[12px] text-muted">{state ? `${state.stats.wakes24h} wakes today · ${state.agent.version}` : ''}</span>
+          <span className="text-[12px] text-muted">
+            {state ? `${state.stats.wakes24h} wakes today · ${state.agent.version}` : ''}
+          </span>
         </div>
-        {!state && !error ? <p className="px-3 py-6 text-[14px] text-muted">Waking the agent…</p> : null}
+        {!state && !error ? (
+          <p className="px-3 py-6 text-[14px] text-muted">Waking the agent…</p>
+        ) : null}
         <ul>
           {recent.map((r) => (
-            <li key={`${r.kind}-${r.at}`} className="flex items-center gap-3 rounded-tile px-3 py-2.5">
+            <li
+              key={`${r.kind}-${r.at}`}
+              className="flex items-center gap-3 rounded-tile px-3 py-2.5"
+            >
               <span
                 className={cx(
                   'size-2 shrink-0 rounded-full',
-                  r.outcome === 'done' ? 'bg-success' : r.outcome === 'uncertain' ? 'bg-orange' : r.outcome === 'not_run' || r.outcome === 'failed' ? 'bg-danger' : 'bg-cyan',
+                  r.outcome === 'done'
+                    ? 'bg-success'
+                    : r.outcome === 'uncertain'
+                      ? 'bg-orange'
+                      : r.outcome === 'not_run' || r.outcome === 'failed'
+                        ? 'bg-danger'
+                        : 'bg-cyan',
                 )}
               />
               <span className="flex-1 text-[14px] leading-5 text-ink">{r.title}</span>
@@ -149,7 +183,8 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
           ))}
         </ul>
         <p className="flex items-center gap-2 px-3 pb-2 pt-3 text-[12px] text-muted">
-          <Logo slug="fly" name="Fly.io" size={20} /> Names, addresses and messages never leave the agent; this is its own redacted feed.
+          <Logo slug="fly" name="Fly.io" size={20} /> Names, addresses and messages never leave the
+          agent; this is its own redacted feed.
         </p>
       </div>
     </div>
@@ -158,7 +193,12 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
 
 function Stat({ label, value, dark }: { label: string; value: string; dark?: boolean }) {
   return (
-    <div className={cx('rounded-card p-5', dark ? 'bg-night text-white' : 'border border-line bg-surface text-ink')}>
+    <div
+      className={cx(
+        'rounded-card p-5',
+        dark ? 'bg-night text-white' : 'border border-line bg-surface text-ink',
+      )}
+    >
       <p className="text-[34px] font-medium leading-none tracking-tight">{value}</p>
       <p className={cx('mt-2 text-[13px]', dark ? 'text-white/60' : 'text-muted')}>{label}</p>
     </div>

@@ -74,8 +74,9 @@ export async function restoreQuarantine(dir: string, aside: string): Promise<voi
 }
 
 /**
- * Installs dependencies before the agent starts, so its test runs work inside the sandbox (which
- * has no network). Lifecycle scripts stay off: no repo code runs here.
+ * Installs dependencies before the coding agent starts, so its test runs don't need to fetch
+ * anything (the sandbox reaches only the Sprite's egress allowlist: the gateway, npm and OpenAI
+ * sign-in). Lifecycle scripts stay off: no repo code runs here.
  */
 export async function installDeps(
   dir: string,

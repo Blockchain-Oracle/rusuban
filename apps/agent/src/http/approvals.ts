@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { armSend } from '../approvals/executor.ts';
+import { ACTION_KINDS } from '../approvals/kinds.ts';
 import {
   decide,
   edit,
@@ -20,6 +21,25 @@ const decideBody = z.object({
 const editBody = z.object({ args: z.record(z.string(), z.unknown()) });
 const RECENT = 50;
 
+/**
+ * Whether a card may be turned into a rule ("Allow in this chat", "Always allow"): only action
+ * kinds off the always-ask floor. The app shows those two choices only when this is true.
+ */
+function allowable(a: { kind: string; action: unknown }): boolean {
+  const spec = ACTION_KINDS.get(a.kind);
+  if (!spec) return false;
+  try {
+    return !spec.floor?.(a.action as never);
+  } catch {
+    return false;
+  }
+}
+
+const withAllowable = <T extends { kind: string; action: unknown }>(a: T) => ({
+  ...a,
+  allowable: allowable(a),
+});
+
 /** Owner decisions on approval cards (PLAN §2.4, C4). Every write is compare-and-set. */
 export function approvalRoutes({ db, config, worker, log }: Deps) {
   const app = new Hono<AppEnv>();
@@ -27,21 +47,28 @@ export function approvalRoutes({ db, config, worker, log }: Deps) {
 
   app.get('/approvals', (c) =>
     c.json({
-      items:
-        c.req.query('status') === 'recent' ? recentApprovals(db, RECENT) : pendingApprovals(db),
+      items: (c.req.query('status') === 'recent'
+        ? recentApprovals(db, RECENT)
+        : pendingApprovals(db)
+      ).map(withAllowable),
     }),
   );
 
   app.get('/approvals/:id', (c) => {
     const a = getApproval(db, c.req.param('id'));
-    return a ? c.json(a) : c.json({ error: 'not_found' }, 404);
+    return a ? c.json(withAllowable(a)) : c.json({ error: 'not_found' }, 404);
   });
 
   app.post('/approvals/:id/decide', async (c) => {
     const parsed = decideBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     const device = c.get('device');
-    const result = decide(db, c.req.param('id'), parsed.data.decision, device.id);
+    const decision = parsed.data.decision;
+    if (decision === 'conversation' || decision === 'always') {
+      const card = getApproval(db, c.req.param('id'));
+      if (card && !allowable(card)) return c.json({ error: 'locked' }, 409);
+    }
+    const result = decide(db, c.req.param('id'), decision, device.id);
     if (!result.ok)
       return c.json({ error: result.reason }, result.reason === 'not_found' ? 404 : 409);
     const a = result.approval;
