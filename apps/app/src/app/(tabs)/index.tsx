@@ -9,6 +9,7 @@ import {
   CalendarDays,
   Eye,
   EyeOff,
+  Search,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react-native';
@@ -190,14 +191,29 @@ export default function Home() {
               ) : (
                 <View />
               )}
-              <Pressable
-                onPress={() => setCustomizing((v) => !v)}
-                accessibilityRole="button"
-                className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 active:opacity-70"
-              >
-                <SlidersHorizontal size={13} color="#A3A3A3" />
-                <Text className="text-[13px] text-muted">{customizing ? 'Done' : 'Customize'}</Text>
-              </Pressable>
+              <View className="flex-row items-center gap-2">
+                {/* On the web search is ⌘K and the top bar; phones get it here. */}
+                {Platform.OS !== 'web' ? (
+                  <Pressable
+                    onPress={() => router.push('/search')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Search"
+                    className="h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-surface active:opacity-70"
+                  >
+                    <Search size={14} color="#A3A3A3" />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  onPress={() => setCustomizing((v) => !v)}
+                  accessibilityRole="button"
+                  className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 active:opacity-70"
+                >
+                  <SlidersHorizontal size={13} color="#A3A3A3" />
+                  <Text className="text-[13px] text-muted">
+                    {customizing ? 'Done' : 'Customize'}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
             <Text className="font-sans-medium text-[32px] leading-10 text-muted">
               {greeting()},{'\n'}

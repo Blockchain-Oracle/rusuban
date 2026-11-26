@@ -1,0 +1,202 @@
+import { useQuery } from '@tanstack/react-query';
+import { type Href, router } from 'expo-router';
+import {
+  Activity,
+  Brain,
+  Gauge,
+  Plug,
+  Repeat,
+  Search,
+  Server,
+  Settings2,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react-native';
+import type { ComponentType } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Mark } from '@/components/brand/mark';
+import { LogoTile } from '@/components/logo-tile';
+import { Text } from '@/components/ui/text';
+import { Page, Pill, untilText } from '@/components/you-ui';
+import { api } from '@/lib/api';
+import { timeAgo } from '@/lib/format';
+import { useInboxAddress } from '@/lib/items';
+import { useAgent, useSession } from '@/lib/session';
+import { usd } from '@/lib/you';
+
+interface Summary {
+  activity: { today: number; last: { title: string; at: number } | null };
+  usage: { spentMicros: number; limitUsd: number | null };
+  routines: { on: number; total: number; next: { title: string; at: number } | null };
+  memory: { facts: number; sources: string[] };
+  connections: { id: string; logo: string; name: string; state: string }[];
+  rules: { yours: number; allowances: number; pending: number; floor: number };
+  devices: number;
+  agent: { version: string; url: string | null };
+  settings: { name: string | null; timezone: string };
+}
+
+/** You (surfaces §6): one hub, a live line per screen, every screen one tap away. */
+export default function YouHub() {
+  const agent = useAgent();
+  const { device } = useSession();
+  const { width } = useWindowDimensions();
+  const cols = width >= 1100 ? 3 : 2;
+  const s = useQuery({
+    queryKey: ['you', 'summary'],
+    queryFn: () => api<Summary>(agent, '/api/you'),
+  }).data;
+  const inbox = useInboxAddress().data?.inbox;
+  const attention = s?.connections.filter((c) => c.state === 'error').length ?? 0;
+  const live = s?.connections.filter((c) => c.state === 'connected') ?? [];
+
+  const tiles: {
+    href: Href;
+    icon: ComponentType<{ size?: number; color?: string }>;
+    title: string;
+    line: string;
+    extra?: React.ReactNode;
+  }[] = [
+    {
+      href: '/you/activity',
+      icon: Activity,
+      title: 'Activity',
+      line: s
+        ? `${s.activity.today} today${s.activity.last ? ` · latest ${timeAgo(s.activity.last.at)}` : ''}`
+        : '…',
+    },
+    {
+      href: '/you/usage',
+      icon: Gauge,
+      title: 'Usage',
+      line: s
+        ? `${usd(s.usage.spentMicros)} this month${s.usage.limitUsd ? ` of $${s.usage.limitUsd}` : ''}`
+        : '…',
+    },
+    {
+      href: '/you/routines',
+      icon: Repeat,
+      title: 'Routines',
+      line: s
+        ? s.routines.next
+          ? `${s.routines.on} on · ${s.routines.next.title} ${untilText(s.routines.next.at)}`
+          : `${s.routines.on} on`
+        : '…',
+    },
+    {
+      href: '/you/memory',
+      icon: Brain,
+      title: 'Memory',
+      line: s ? `${s.memory.facts} fact${s.memory.facts === 1 ? '' : 's'} kept` : '…',
+    },
+    {
+      href: '/you/connections',
+      icon: Plug,
+      title: 'Connections',
+      line: s
+        ? attention
+          ? `${attention} need${attention === 1 ? 's' : ''} a look`
+          : `${live.length} connected`
+        : '…',
+      extra: (
+        <View className="flex-row">
+          {live.slice(0, 6).map((c, i) => (
+            <View key={c.id} style={{ marginLeft: i ? -8 : 0 }}>
+              <LogoTile slug={c.logo} name={c.name} size={26} />
+            </View>
+          ))}
+        </View>
+      ),
+    },
+    {
+      href: '/you/rules',
+      icon: ShieldCheck,
+      title: 'Rules',
+      line: s
+        ? `${s.rules.floor} locked · ${s.rules.yours} yours${s.rules.pending ? ` · ${s.rules.pending} to confirm` : ''}`
+        : '…',
+    },
+    {
+      href: '/you/devices',
+      icon: Smartphone,
+      title: 'Devices',
+      line: s ? `${s.devices} paired` : '…',
+    },
+    {
+      href: '/you/agent',
+      icon: Server,
+      title: 'Agent',
+      line: s ? `${s.agent.version} · checkpoints and Rewind` : '…',
+    },
+    {
+      href: '/you/settings',
+      icon: Settings2,
+      title: 'Settings',
+      line: s ? `${s.settings.timezone}${s.settings.name ? ` · ${s.settings.name}` : ''}` : '…',
+    },
+  ];
+
+  return (
+    <Page
+      muted="You,"
+      title="your agent and its rules"
+      back={false}
+      width={1100}
+      right={<Pill label="Search" icon={Search} onPress={() => router.push('/search')} />}
+    >
+      <View className="flex-row items-center gap-4 rounded-card border border-white/10 bg-night p-5">
+        <Mark size={44} />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-sans-medium text-[17px] text-white">
+            {s?.settings.name ? `${s.settings.name}'s Rusuban` : 'Your Rusuban'}
+          </Text>
+          <Text className="text-[13px] text-white/60" numberOfLines={1}>
+            {agent.url.replace('https://', '')} · this device: {device?.name ?? '…'}
+          </Text>
+        </View>
+        <View className="flex-row items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+          <View className="h-2 w-2 rounded-full bg-success" />
+          <Text className="text-[12px] text-white">{s?.agent.version ?? '…'}</Text>
+        </View>
+      </View>
+
+      <View className="flex-row flex-wrap gap-3">
+        {tiles.map((t) => (
+          <Pressable
+            key={t.title}
+            onPress={() => router.push(t.href)}
+            accessibilityRole="link"
+            accessibilityLabel={`${t.title}: ${t.line}`}
+            className="min-h-[124px] justify-between gap-3 rounded-card border border-line bg-surface p-4 active:opacity-80"
+            style={{ width: `${(100 - (cols - 1) * 2) / cols}%` as `${number}%`, flexGrow: 1 }}
+          >
+            <View className="flex-row items-start justify-between">
+              <View className="h-10 w-10 items-center justify-center rounded-tile bg-primary/10">
+                <t.icon size={19} color="#097BFF" />
+              </View>
+              {t.extra}
+            </View>
+            <View className="gap-0.5">
+              <Text className="font-sans-medium text-[16px] text-ink">{t.title}</Text>
+              <Text className="text-[13px] leading-5 text-muted" numberOfLines={2}>
+                {t.line}
+              </Text>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+
+      {inbox ? (
+        <View className="gap-1 rounded-card border border-line bg-surface p-5">
+          <Text className="text-[13px] text-muted">Rusuban's own email address</Text>
+          <Text selectable className="font-sans-medium text-[17px] text-ink">
+            {inbox.email}
+          </Text>
+          <Text className="text-[13px] leading-5 text-muted">
+            Forward anything to it; it shows up in Needs you within 5 minutes.
+          </Text>
+        </View>
+      ) : null}
+    </Page>
+  );
+}

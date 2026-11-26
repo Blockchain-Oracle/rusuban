@@ -1,0 +1,215 @@
+import * as Clipboard from 'expo-clipboard';
+import { Copy, RefreshCw, Unplug } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { LogoTile } from '@/components/logo-tile';
+import { MONO } from '@/components/sheet';
+import { Text } from '@/components/ui/text';
+import { Loading, Note, Page, Pill } from '@/components/you-ui';
+import { cn } from '@/lib/cn';
+import { timeAgo } from '@/lib/format';
+import { type Connection, useConnectionAction, useConnections } from '@/lib/you';
+
+const GROUPS: { id: Connection['group']; title: string }[] = [
+  { id: 'accounts', title: 'Your accounts' },
+  { id: 'brain', title: 'Brain and memory' },
+  { id: 'tools', title: 'Tools' },
+];
+
+const STATE: Record<Connection['state'], { label: string; cls: string }> = {
+  connected: { label: 'Connected', cls: 'bg-success/15 text-success' },
+  error: { label: 'Needs a look', cls: 'bg-orange/15 text-orange' },
+  off: { label: 'Disconnected here', cls: 'bg-tab-card text-muted' },
+  missing: { label: 'Not set up', cls: 'bg-tab-card text-muted' },
+};
+
+/** Connections (surfaces §6, C15, R6): every account and service, through Sprites connectors. */
+export default function ConnectionsScreen() {
+  const q = useConnections();
+  const act = useConnectionAction();
+  const [open, setOpen] = useState<string | null>(null);
+  const items = q.data?.items ?? [];
+
+  return (
+    <Page
+      muted="Connections,"
+      title="through Sprites connectors"
+      right={
+        <Pill
+          label={
+            act.isPending && act.variables?.action === 'check' && !act.variables.id
+              ? 'Checking…'
+              : 'Check all'
+          }
+          icon={RefreshCw}
+          onPress={() => act.mutate({ action: 'check' })}
+        />
+      }
+    >
+      <Note>
+        Keys never live on your agent's Sprite: each service is reached through its Sprites
+        connector, which adds the key on the way out.
+      </Note>
+      {q.isLoading ? <Loading /> : null}
+      {GROUPS.map((g) => (
+        <View key={g.id} className="gap-2">
+          <Text className="px-1 text-[12px] uppercase tracking-[1.2px] text-muted">{g.title}</Text>
+          <View className="gap-1 rounded-card border border-line bg-surface p-2">
+            {items
+              .filter((c) => c.group === g.id)
+              .map((c) => (
+                <ConnectionRow
+                  key={c.id}
+                  c={c}
+                  open={open === c.id}
+                  onPress={() => setOpen(open === c.id ? null : c.id)}
+                />
+              ))}
+          </View>
+        </View>
+      ))}
+    </Page>
+  );
+}
+
+function ConnectionRow({
+  c,
+  open,
+  onPress,
+}: {
+  c: Connection;
+  open: boolean;
+  onPress: () => void;
+}) {
+  const act = useConnectionAction();
+  const [confirm, setConfirm] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const state = STATE[c.state];
+  const busy = act.isPending;
+  return (
+    <View className={cn('rounded-tile', open && 'bg-canvas')}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${c.name}: ${state.label}`}
+        className="flex-row items-center gap-3 px-3 py-3 active:opacity-70"
+      >
+        <LogoTile slug={c.logo} name={c.name} size={38} />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-sans-medium text-[15px] text-ink">{c.name}</Text>
+          <Text className="text-[13px] text-muted" numberOfLines={1}>
+            {c.what}
+          </Text>
+        </View>
+        <Text className={cn('rounded-full px-2.5 py-1 text-[12px]', state.cls)}>{state.label}</Text>
+      </Pressable>
+      {open ? (
+        <View className="gap-3 px-3 pb-4">
+          <View className="gap-1">
+            <Line label="Through">
+              {c.provider === 'composio'
+                ? 'Composio, via a Sprites connector'
+                : `${c.name} Sprites connector`}
+            </Line>
+            <Line label="Last used">
+              {c.lastUsedAt
+                ? `${timeAgo(c.lastUsedAt)} · ${c.callsThisMonth.toLocaleString()} requests this month`
+                : 'Not yet'}
+            </Line>
+            {c.source ? <Line label="Items">{`${c.items} in Needs you and Can wait`}</Line> : null}
+            <Line label="Checked">
+              {c.checkedAt
+                ? `${timeAgo(c.checkedAt)}${c.checkNote ? ` · ${c.checkNote}` : ' · fine'}`
+                : 'Not yet'}
+            </Line>
+          </View>
+          {c.state === 'missing' ? (
+            <Note>
+              Connect it with the Rusuban installer on your Mac (its connectors step), then press
+              Check again.
+            </Note>
+          ) : null}
+          <View className="flex-row flex-wrap gap-2">
+            <Pill
+              label={busy && act.variables?.action === 'check' ? 'Checking…' : 'Check again'}
+              icon={RefreshCw}
+              onPress={() => act.mutate({ action: 'check', id: c.id })}
+            />
+            {c.source && c.state !== 'off' && !confirm ? (
+              <Pill
+                label="Disconnect and forget"
+                icon={Unplug}
+                tone="danger"
+                onPress={() => setConfirm(true)}
+              />
+            ) : null}
+            {c.source && c.state === 'off' ? (
+              <Pill
+                label="Turn back on"
+                tone="primary"
+                onPress={() => act.mutate({ action: 'reconnect', id: c.id })}
+              />
+            ) : null}
+          </View>
+          {confirm ? (
+            <View className="gap-2 rounded-tile border border-danger/30 bg-danger/5 p-3">
+              <Text className="text-[14px] leading-5 text-ink">
+                Rusuban stops reading {c.name}, and deletes what it kept from it: {c.items} item
+                {c.items === 1 ? '' : 's'} and every {c.name} fact in memory (its Pinecone
+                namespace). This can't be undone.
+              </Text>
+              <View className="flex-row gap-2">
+                <Pill
+                  label={busy ? 'Forgetting…' : `Disconnect ${c.name}`}
+                  tone="danger"
+                  disabled={busy}
+                  onPress={() =>
+                    act.mutate(
+                      { action: 'disconnect', id: c.id },
+                      { onSettled: () => setConfirm(false) },
+                    )
+                  }
+                />
+                <Pill label="Keep" onPress={() => setConfirm(false)} />
+              </View>
+            </View>
+          ) : null}
+          {c.removeCommand ? (
+            <View className="gap-1.5">
+              <Text className="text-[13px] text-muted">
+                To remove the connector itself (and its key) from Sprites, run on your Mac:
+              </Text>
+              <Pressable
+                onPress={async () => {
+                  await Clipboard.setStringAsync(c.removeCommand ?? '');
+                  setCopied(true);
+                }}
+                className="flex-row items-center gap-2 rounded-tile bg-night px-3 py-2.5 active:opacity-80"
+                accessibilityLabel="Copy the command"
+              >
+                <Text
+                  className="flex-1 text-[12px] text-white"
+                  style={{ fontFamily: MONO }}
+                  selectable
+                >
+                  {c.removeCommand}
+                </Text>
+                <Copy size={14} color="#FFFFFF" />
+              </Pressable>
+              {copied ? <Text className="text-[12px] text-success">Copied</Text> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function Line({ label, children }: { label: string; children: string }) {
+  return (
+    <View className="flex-row gap-3">
+      <Text className="w-[84px] text-[13px] text-muted">{label}</Text>
+      <Text className="flex-1 text-[13px] leading-5 text-ink">{children}</Text>
+    </View>
+  );
+}

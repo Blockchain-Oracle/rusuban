@@ -89,7 +89,8 @@ function activityFilter(q: Record<string, string | undefined>): SQL | undefined 
       .match(/[\p{L}\p{N}@.'-]{2,}/gu)
       ?.slice(0, 6) ?? [];
   return and(
-    q.ticks === '1' ? undefined : sql`${activity.kind} != 'tick'`,
+    // Check-ins and restarts are noise in the list (wakes have the heatmap); ask by kind to see them.
+    q.kind ? undefined : sql`${activity.kind} not in ('tick', 'boot')`,
     q.kind ? eq(activity.kind, q.kind) : undefined,
     q.source ? eq(activity.source, q.source) : undefined,
     q.outcome && OUTCOMES[q.outcome] ? OUTCOMES[q.outcome] : undefined,
@@ -112,6 +113,56 @@ const csvCell = (v: unknown) => {
 export function youRoutes({ db, config, log, worker }: Deps) {
   const app = new Hono<AppEnv>();
   const kick = (why: string) => void worker.kick(why).catch((e) => log(`[worker] ${String(e)}`));
+
+  /** The You hub in one call: a line of live state per screen. */
+  app.get('/you', (c) => {
+    const tz = ownerZone(db);
+    const dayStart = clock.now() - ((clock.now() + localParts(clock.now(), tz).offsetMs) % MS.day);
+    const today =
+      db
+        .select({ n: sql<number>`count(*)` })
+        .from(activity)
+        .where(and(gte(activity.at, dayStart), sql`${activity.kind} not in ('tick', 'boot')`))
+        .get()?.n ?? 0;
+    const last = db
+      .select({ title: activity.title, at: activity.at })
+      .from(activity)
+      .where(sql`${activity.kind} not in ('tick', 'boot')`)
+      .orderBy(desc(activity.id))
+      .get();
+    const routines = listRoutines(db);
+    const next = routines
+      .filter((r) => r.enabled && r.nextRunAt)
+      .sort((a, b) => (a.nextRunAt ?? 0) - (b.nextRunAt ?? 0))[0];
+    const u = usageThisMonth(db);
+    const r = listRules(db);
+    const mem = memorySources(db);
+    return c.json({
+      activity: { today, last: last ?? null },
+      usage: { spentMicros: u.spentMicros, limitUsd: u.limitUsd },
+      routines: {
+        on: routines.filter((x) => x.enabled).length,
+        total: routines.length,
+        next: next ? { title: next.title, at: next.nextRunAt } : null,
+      },
+      memory: { facts: mem.reduce((n, m) => n + m.count, 0), sources: mem.map((m) => m.source) },
+      connections: listConnections(db).map((x) => ({
+        id: x.id,
+        logo: x.logo,
+        name: x.name,
+        state: x.state,
+      })),
+      rules: {
+        yours: r.rules.length,
+        allowances: r.allowances.length,
+        pending: r.pending.length,
+        floor: r.floor.length,
+      },
+      devices: listDevices(db).filter((d) => !d.revokedAt).length,
+      agent: { version: config.RUSUBAN_VERSION, url: config.PUBLIC_URL ?? null },
+      settings: { name: getSetting<string>(db, 'owner.name') ?? null, timezone: tz },
+    });
+  });
 
   // ── Settings ──────────────────────────────────────────────────────────────
   app.get('/settings', (c) => {

@@ -182,11 +182,7 @@ interface CheckResult {
 }
 
 /** One cheap read per service (S00 probe paths). Search and scrape services aren't spent on. */
-async function checkOne(
-  gw: GatewayClient,
-  config: Config,
-  c: CatalogEntry,
-): Promise<CheckResult> {
+async function checkOne(gw: GatewayClient, config: Config, c: CatalogEntry): Promise<CheckResult> {
   const at = clock.now();
   if (!gw.has(c.provider)) return { ok: false, at, note: 'No connector for this Sprite' };
   try {

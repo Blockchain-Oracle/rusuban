@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react';
 import { Platform, useColorScheme as useSystemScheme, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { onWaking } from '@/lib/api';
+import { useAppearance } from '@/lib/appearance';
 import { useLiveFeed } from '@/lib/live';
 import { routePushTaps } from '@/lib/push';
 import { QueryProvider } from '@/lib/query';
@@ -75,11 +76,27 @@ function Shell() {
   const system = useSystemScheme();
   const { setColorScheme } = useColorScheme();
   const webDark = useWebDark();
+  // Settings → Appearance on this device; "system" follows the phone or the browser.
+  const appearance = useAppearance();
   useEffect(
-    () => setColorScheme(Platform.OS === 'web' ? (webDark ? 'dark' : 'light') : 'system'),
-    [setColorScheme, webDark],
+    () =>
+      setColorScheme(
+        appearance !== 'system'
+          ? appearance
+          : Platform.OS === 'web'
+            ? webDark
+              ? 'dark'
+              : 'light'
+            : 'system',
+      ),
+    [setColorScheme, webDark, appearance],
   );
-  const dark = Platform.OS === 'web' ? webDark : system === 'dark';
+  const dark =
+    appearance !== 'system'
+      ? appearance === 'dark'
+      : Platform.OS === 'web'
+        ? webDark
+        : system === 'dark';
   return (
     <ThemeProvider value={brandNav(dark)}>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -94,6 +111,19 @@ function Shell() {
         <Stack.Screen
           name="chat/[id]"
           options={{ headerShown: Platform.OS !== 'web', title: 'Chat', headerBackTitle: 'Chats' }}
+        />
+        <Stack.Screen
+          name="search"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : {
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [1],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 28,
+                }
+          }
         />
         <Stack.Screen
           name="approval/[id]"

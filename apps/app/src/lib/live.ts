@@ -42,6 +42,8 @@ function apply(event: string, payload: unknown) {
       void queryClient.invalidateQueries({ queryKey: ['call'] });
       void queryClient.invalidateQueries({ queryKey: ['code-task'] });
       void queryClient.invalidateQueries({ queryKey: ['mini-app'] });
+      // Rule and device cards change the Rules and Devices screens.
+      void queryClient.invalidateQueries({ queryKey: ['you'] });
       queryClient.setQueryData<{ items: Row[] }>(['approvals', 'pending'], (old) => {
         const items = (old?.items ?? []).filter((x) => x.id !== a.id);
         return { items: a.status === 'pending' ? [a, ...items] : items };
@@ -133,6 +135,20 @@ function apply(event: string, payload: unknown) {
     case 'activity':
       void queryClient.invalidateQueries({ queryKey: ['activity'] });
       void queryClient.invalidateQueries({ queryKey: ['home'] });
+      void queryClient.invalidateQueries({ queryKey: ['you'] });
+      break;
+    case 'routine':
+      void queryClient.invalidateQueries({ queryKey: ['you', 'routines'] });
+      break;
+    case 'rule':
+      void queryClient.invalidateQueries({ queryKey: ['you', 'rules'] });
+      break;
+    case 'connections':
+      void queryClient.invalidateQueries({ queryKey: ['you', 'connections'] });
+      void queryClient.invalidateQueries({ queryKey: ['you', 'memory'] });
+      break;
+    case 'rewind':
+      void queryClient.invalidateQueries();
       break;
     case 'run':
     case 'message': {

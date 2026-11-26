@@ -45,6 +45,8 @@ export function createApp(deps: Deps) {
     origin: config.WEB_ORIGINS,
     allowHeaders: ['Authorization', 'Content-Type', 'Last-Event-ID'],
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    // The CSV export names its file in this header; the web app reads it across origins.
+    exposeHeaders: ['Content-Disposition'],
     maxAge: 600,
   });
   app.use('/api/*', appCors);

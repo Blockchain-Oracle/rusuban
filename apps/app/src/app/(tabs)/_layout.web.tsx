@@ -1,16 +1,37 @@
-import { Redirect } from 'expo-router';
+import { type Href, Redirect, router } from 'expo-router';
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
-import { Briefcase, CheckCircle2, Home, MessageSquare, UserRound } from 'lucide-react-native';
+import {
+  Activity,
+  Brain,
+  Briefcase,
+  CheckCircle2,
+  Home,
+  MessageSquare,
+  Repeat,
+  Search,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react-native';
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
+import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
 import { useMoney } from '@/lib/money';
 import { useSession } from '@/lib/session';
+import { useConnections } from '@/lib/you';
+
+const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
+  { href: '/you/activity', label: 'Activity', icon: Activity },
+  { href: '/you/routines', label: 'Routines', icon: Repeat },
+  { href: '/you/memory', label: 'Memory', icon: Brain },
+  { href: '/you/rules', label: 'Rules', icon: ShieldCheck },
+];
 
 /**
  * The web app is the ChronoTask platform layout (PLAN §6): left sidebar with the mark and GENERAL
@@ -26,6 +47,18 @@ export default function WebTabsLayout() {
 function Shell() {
   const pending = usePendingApprovals().data?.items.length ?? 0;
   const openCases = useMoney().data?.openCount ?? 0;
+  const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
+  // ⌘K / Ctrl+K opens search from anywhere (surfaces §6).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        router.push('/search');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   return (
     // expo-router/ui components are not NativeWind-registered: layout goes through style.
     <Tabs style={{ flex: 1, flexDirection: 'row' }}>
@@ -52,11 +85,69 @@ function Shell() {
             <NavItem icon={UserRound} label="You" />
           </TabTrigger>
         </TabList>
+        <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
+        <View className="gap-1">
+          {YOU_LINKS.map((l) => (
+            <Pressable
+              key={l.label}
+              onPress={() => router.push(l.href)}
+              className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+            >
+              <l.icon size={16} color="#A3A3A3" />
+              <Text className="text-[14px] text-muted">{l.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {accounts.length ? (
+          <>
+            <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">
+              My accounts
+            </Text>
+            <View className="gap-1">
+              {accounts.map((a) => (
+                <Pressable
+                  key={a.id}
+                  onPress={() => router.push('/you/connections')}
+                  className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                  accessibilityLabel={`${a.name}: ${a.state}`}
+                >
+                  <LogoTile slug={a.logo} name={a.name} size={22} />
+                  <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
+                    {a.name}
+                  </Text>
+                  <View
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full',
+                      a.state === 'connected'
+                        ? 'bg-success'
+                        : a.state === 'error'
+                          ? 'bg-orange'
+                          : 'bg-line',
+                    )}
+                  />
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
       </View>
       <View className="flex-1 bg-canvas">
         <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-8">
           <Text className="text-[14px] text-muted">{today()}</Text>
-          <AgentPill state="awake" />
+          <View className="flex-row items-center gap-3">
+            <Pressable
+              onPress={() => router.push('/search')}
+              accessibilityLabel="Search"
+              className="w-[280px] flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 web:hover:border-muted"
+            >
+              <Search size={15} color="#A3A3A3" />
+              <Text className="flex-1 text-[13px] text-muted">Search</Text>
+              <Text className="rounded-md bg-tab-card px-1.5 py-0.5 text-[11px] text-muted">
+                ⌘K
+              </Text>
+            </Pressable>
+            <AgentPill state="awake" />
+          </View>
         </View>
         <DottedCanvas>
           <TabSlot style={{ flex: 1 }} />
