@@ -60,7 +60,12 @@ export default function PrivacyPage() {
   return (
     <Section className="py-16">
       <article className="mx-auto max-w-[760px]">
-        <TwoTone as="h1" muted="Privacy," ink="in plain words." className="text-[40px] leading-[1.1] md:text-[52px]" />
+        <TwoTone
+          as="h1"
+          muted="Privacy,"
+          ink="in plain words."
+          className="text-[40px] leading-[1.1] md:text-[52px]"
+        />
         <p className="mt-3 text-[14px] text-muted">Last updated 26 November 2026</p>
         <div className="mt-10 flex flex-col gap-8">
           {BLOCKS.map(([title, paras]) => (
@@ -76,7 +81,9 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-[20px] font-medium text-ink">Contact</h2>
             <p className="mt-3 text-[15px] leading-7 text-muted">
-              Questions about this policy: write to <span className="text-ink">rusuban@agentmail.to</span>. The developer reads every message.
+              Questions about this policy: write to{' '}
+              <span className="text-ink">rusuban@agentmail.to</span>. The developer reads every
+              message.
             </p>
           </section>
         </div>

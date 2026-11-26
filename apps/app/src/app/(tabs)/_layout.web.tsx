@@ -2,6 +2,8 @@ import { type Href, Redirect, router } from 'expo-router';
 import { TabList, TabSlot, Tabs, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
 import {
   Activity,
+  ArrowUpRight,
+  BookOpen,
   Brain,
   Briefcase,
   CheckCircle2,
@@ -24,6 +26,7 @@ import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
 import { useMoney } from '@/lib/money';
 import { useSession } from '@/lib/session';
+import { openSite } from '@/lib/site';
 import { useConnections } from '@/lib/you';
 
 const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
@@ -130,6 +133,15 @@ function Shell() {
                 <Text className="text-[14px] text-muted">{l.label}</Text>
               </Pressable>
             ))}
+            <Pressable
+              onPress={() => openSite('/docs')}
+              accessibilityRole="link"
+              className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+            >
+              <BookOpen size={16} color="#A3A3A3" />
+              <Text className="flex-1 text-[14px] text-muted">Docs</Text>
+              <ArrowUpRight size={13} color="#A3A3A3" />
+            </Pressable>
           </View>
           {accounts.length ? (
             <>

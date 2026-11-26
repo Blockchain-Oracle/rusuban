@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn';
 import { useScreenFocused } from '@/lib/focus';
 import { timeAgo } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { openSite } from '@/lib/site';
 
 interface PublicState {
   agent: {
@@ -105,7 +106,7 @@ export default function Viewer() {
                     {s ? `${s.stats.wakes24h} wakes today` : ''}
                   </Text>
                 </View>
-                {(s?.recent ?? []).map((r) => (
+                {collapse(s?.recent ?? []).map((r) => (
                   <View
                     key={`${r.kind}-${r.at}`}
                     className="flex-row items-center gap-3 rounded-tile px-3 py-2.5"
@@ -122,7 +123,12 @@ export default function Viewer() {
                               : 'bg-cyan',
                       )}
                     />
-                    <Text className="flex-1 text-[14px] leading-5 text-ink">{r.title}</Text>
+                    <Text className="flex-1 text-[14px] leading-5 text-ink">
+                      {r.title}
+                      {r.n > 1 ? (
+                        <Text className="text-[12px] text-muted">{`  ×${r.n}`}</Text>
+                      ) : null}
+                    </Text>
                     <Text className="text-[12px] text-muted">{timeAgo(r.at)}</Text>
                   </View>
                 ))}
@@ -137,13 +143,32 @@ export default function Viewer() {
               </View>
             </View>
           </View>
-          <Button variant="outline" size="lg" onPress={() => router.push('/connect')}>
-            <Text>Connect my own agent</Text>
-          </Button>
+          <View className="flex-row flex-wrap gap-3">
+            <Button variant="outline" size="lg" onPress={() => router.push('/connect')}>
+              <Text>Connect my own agent</Text>
+            </Button>
+            <Button variant="outline" size="lg" onPress={() => openSite('/setup')}>
+              <Text>Set up your own</Text>
+            </Button>
+            <Button variant="ghost" size="lg" onPress={() => openSite('/docs')}>
+              <Text>Read the docs</Text>
+            </Button>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </DottedCanvas>
   );
+}
+
+/** Runs of the same line ("Woke up", "Woke up", …) read as one line with a count. */
+function collapse<T extends { title: string; outcome?: string }>(rows: T[]): (T & { n: number })[] {
+  const out: (T & { n: number })[] = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && last.title === r.title && last.outcome === r.outcome) last.n += 1;
+    else out.push({ ...r, n: 1 });
+  }
+  return out;
 }
 
 function Waiting({ s, who }: { s?: PublicState; who: string }) {

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
 import { LogoTile } from '@/components/logo-tile';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { openSite } from '@/lib/site';
 
 const WORKS_WITH = [
   ['gmail', 'Gmail'],
@@ -47,6 +48,12 @@ export default function Welcome() {
             <Button size="lg" variant="outline" onPress={() => router.push('/viewer')}>
               <Text>Watch Abu's agent live</Text>
             </Button>
+            <Pressable
+              onPress={() => openSite('/docs')}
+              className="items-center py-2 active:opacity-70"
+            >
+              <Text className="text-[14px] text-primary">What is Rusuban? Read the docs →</Text>
+            </Pressable>
           </View>
         </View>
       </SafeAreaView>

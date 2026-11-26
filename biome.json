@@ -16,7 +16,12 @@
       "!pnpm-workspace.yaml",
       "!pnpm-lock.yaml",
       "!apps/app/assets",
-      "!packages/brand/logos"
+      "!packages/brand/logos",
+      "!apps/site/public",
+      "!apps/site/app/icon.svg",
+      "!apps/site/.source",
+      "!apps/app/public/index.html",
+      "!.github/assets"
     ]
   },
   "formatter": {
@@ -53,7 +58,9 @@
   },
   "overrides": [
     {
-      "includes": ["apps/app/**"],
+      "includes": [
+        "apps/app/**"
+      ],
       "linter": {
         "rules": {
           "correctness": {
@@ -63,7 +70,9 @@
       }
     },
     {
-      "includes": ["apps/app/src/global.css"],
+      "includes": [
+        "apps/app/src/global.css"
+      ],
       "linter": {
         "rules": {
           "suspicious": {

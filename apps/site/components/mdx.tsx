@@ -30,7 +30,9 @@ function Icon({ name, ...props }: { name: string } & ComponentProps<'svg'>) {
 export function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
-    img: (props: ComponentProps<'img'>) => <ImageZoom {...(props as ComponentProps<typeof ImageZoom>)} />,
+    img: (props: ComponentProps<'img'>) => (
+      <ImageZoom {...(props as ComponentProps<typeof ImageZoom>)} />
+    ),
     Accordion,
     Accordions,
     Files,

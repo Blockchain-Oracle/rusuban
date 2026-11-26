@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import {
   Activity,
+  ArrowUpRight,
+  BookOpen,
   Brain,
   Gauge,
   Plug,
@@ -22,6 +24,7 @@ import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { useInboxAddress } from '@/lib/items';
 import { useAgent, useSession } from '@/lib/session';
+import { openSite } from '@/lib/site';
 import { usd } from '@/lib/you';
 
 interface Summary {
@@ -197,6 +200,21 @@ export default function YouHub() {
           </Text>
         </View>
       ) : null}
+
+      <Pressable
+        onPress={() => openSite('/docs')}
+        accessibilityRole="link"
+        className="flex-row items-center gap-3 rounded-card border border-line bg-surface p-5 active:opacity-80 web:hover:bg-tab-card"
+      >
+        <BookOpen size={18} color="#097BFF" />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-sans-medium text-[15px] text-ink">Docs and help</Text>
+          <Text className="text-[13px] leading-5 text-muted">
+            Every screen, how approvals keep you safe, and how to set up your own.
+          </Text>
+        </View>
+        <ArrowUpRight size={16} color="#A3A3A3" />
+      </Pressable>
     </Page>
   );
 }

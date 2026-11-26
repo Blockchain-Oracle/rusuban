@@ -1,7 +1,7 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Download } from 'lucide-react-native';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { ChevronRight, Download } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import {
@@ -20,6 +20,7 @@ import { useAgent } from '@/lib/session';
 import {
   type ActivityFilter,
   type ActivityRow,
+  activityHref,
   filterQuery,
   SOURCE_LOGO,
   SOURCE_NAME,
@@ -169,8 +170,17 @@ export default function ActivityScreen() {
 
 function Row({ r }: { r: ActivityRow }) {
   const logo = r.source ? SOURCE_LOGO[r.source] : undefined;
+  const href = activityHref(r);
   return (
-    <View className="flex-row items-start gap-3 px-3 py-2.5">
+    <Pressable
+      disabled={!href}
+      onPress={() => href && router.push(href as Href)}
+      accessibilityRole={href ? 'link' : undefined}
+      className={cn(
+        'flex-row items-start gap-3 rounded-tile px-3 py-2.5',
+        href && 'active:bg-tab-card web:hover:bg-tab-card',
+      )}
+    >
       <View className={cn('mt-1.5 h-2 w-2 rounded-full', OUTCOME_DOT[r.outcome] ?? 'bg-muted')} />
       <View className="flex-1 gap-0.5">
         <Text className="text-[14px] leading-5 text-ink">{r.title}</Text>
@@ -199,7 +209,8 @@ function Row({ r }: { r: ActivityRow }) {
         </View>
       </View>
       {logo ? <LogoTile slug={logo} name={SOURCE_NAME[r.source ?? ''] ?? ''} size={26} /> : null}
-    </View>
+      {href ? <ChevronRight size={16} color="#A3A3A3" style={{ marginTop: 2 }} /> : null}
+    </Pressable>
   );
 }
 

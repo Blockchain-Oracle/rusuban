@@ -23,6 +23,17 @@ interface PublicState {
 /** A poll that hasn't answered in this long is dropped and tried again on the next round. */
 const FETCH_TIMEOUT_MS = 12_000;
 
+/** Runs of the same line ("Woke up", "Woke up", …) read as one line with a count. */
+function collapse<T extends { title: string; outcome?: string }>(rows: T[]): (T & { n: number })[] {
+  const out: (T & { n: number })[] = [];
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && last.title === r.title && last.outcome === r.outcome) last.n += 1;
+    else out.push({ ...r, n: 1 });
+  }
+  return out;
+}
+
 function ago(at: number): string {
   const s = Math.max(0, Math.round((Date.now() - at) / 1000));
   if (s < 45) return 'just now';
@@ -50,7 +61,10 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
       inFlight = ctrl;
       const deadline = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
       try {
-        const res = await fetch(`${LIVE_AGENT_URL}/public/state`, { cache: 'no-store', signal: ctrl.signal });
+        const res = await fetch(`${LIVE_AGENT_URL}/public/state`, {
+          cache: 'no-store',
+          signal: ctrl.signal,
+        });
         if (!res.ok) throw new Error(String(res.status));
         setState((await res.json()) as PublicState);
         setError(false);
@@ -80,7 +94,7 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
     };
   }, []);
 
-  const recent = state?.recent.slice(0, full ? 30 : 9) ?? [];
+  const recent = collapse(state?.recent ?? []).slice(0, full ? 30 : 9);
   // This feed is the developer's own agent; it names its owner once Settings has a name.
   const who = state?.agent.owner || 'Abu';
   return (
@@ -189,7 +203,10 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
                         : 'bg-cyan',
                 )}
               />
-              <span className="flex-1 text-[14px] leading-5 text-ink">{r.title}</span>
+              <span className="flex-1 text-[14px] leading-5 text-ink">
+                {r.title}
+                {r.n > 1 ? <span className="ml-1.5 text-[12px] text-muted">×{r.n}</span> : null}
+              </span>
               <span className="shrink-0 text-[12px] text-muted">{ago(r.at)}</span>
             </li>
           ))}

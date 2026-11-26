@@ -2,7 +2,14 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
-import { ApprovalCard, AppWindow, CallCard, ConnectorsTile, MoneyCard, NeedsYouCard } from './fragments';
+import {
+  ApprovalCard,
+  AppWindow,
+  CallCard,
+  ConnectorsTile,
+  MoneyCard,
+  NeedsYouCard,
+} from './fragments';
 import { Mark, Pill } from './ui';
 
 /**
@@ -61,19 +68,49 @@ export function Hero() {
         >
           <AppWindow className="text-left" />
         </motion.div>
-        <Fly still={still} from={{ x: -120, y: -40 }} delay={0.9} drift={7} className="-left-24 top-36 hidden lg:block">
+        <Fly
+          still={still}
+          from={{ x: -120, y: -40 }}
+          delay={0.9}
+          drift={7}
+          className="-left-24 top-36 hidden lg:block"
+        >
           <NeedsYouCard />
         </Fly>
-        <Fly still={still} from={{ x: 120, y: -60 }} delay={1.05} drift={6} className="-right-28 -top-8 hidden lg:block">
+        <Fly
+          still={still}
+          from={{ x: 120, y: -60 }}
+          delay={1.05}
+          drift={6}
+          className="-right-28 -top-8 hidden lg:block"
+        >
           <ApprovalCard />
         </Fly>
-        <Fly still={still} from={{ x: -100, y: 80 }} delay={1.2} drift={8} className="-bottom-10 -left-16 hidden md:block">
+        <Fly
+          still={still}
+          from={{ x: -100, y: 80 }}
+          delay={1.2}
+          drift={8}
+          className="-bottom-10 -left-16 hidden md:block"
+        >
           <MoneyCard />
         </Fly>
-        <Fly still={still} from={{ x: 100, y: 90 }} delay={1.35} drift={7} className="-bottom-12 -right-20 hidden md:block">
+        <Fly
+          still={still}
+          from={{ x: 100, y: 90 }}
+          delay={1.35}
+          drift={7}
+          className="-bottom-12 -right-20 hidden md:block"
+        >
           <CallCard />
         </Fly>
-        <Fly still={still} from={{ x: 0, y: 110 }} delay={1.5} drift={5} className="-bottom-20 left-1/2 hidden -translate-x-1/2 lg:block">
+        <Fly
+          still={still}
+          from={{ x: 0, y: 110 }}
+          delay={1.5}
+          drift={5}
+          className="-bottom-20 left-1/2 hidden -translate-x-1/2 lg:block"
+        >
           <ConnectorsTile />
         </Fly>
       </div>
@@ -99,13 +136,22 @@ function Fly({
   return (
     <div className={`absolute z-10 text-left ${className ?? ''}`}>
       <motion.div
-        initial={still ? false : { opacity: 0, x: from.x, y: from.y, scale: 0.9, rotate: from.x > 0 ? 4 : -4 }}
+        initial={
+          still
+            ? false
+            : { opacity: 0, x: from.x, y: from.y, scale: 0.9, rotate: from.x > 0 ? 4 : -4 }
+        }
         animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: 0 }}
         transition={{ delay, type: 'spring', stiffness: 110, damping: 11 }}
       >
         <motion.div
           animate={still ? undefined : { y: [0, -drift, 0] }}
-          transition={{ delay: delay + 1, duration: 5 + drift / 2, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}
+          transition={{
+            delay: delay + 1,
+            duration: 5 + drift / 2,
+            repeat: Number.POSITIVE_INFINITY,
+            ease: 'easeInOut',
+          }}
         >
           {children}
         </motion.div>

@@ -6,7 +6,12 @@ import { source } from '@/lib/source';
 export default function Layout({ children }: LayoutProps<'/docs'>) {
   const base = baseOptions();
   return (
-    <DocsLayout tree={source.getPageTree()} tabMode="navbar" {...base} nav={{ ...base.nav, mode: 'top' }}>
+    <DocsLayout
+      tree={source.getPageTree()}
+      tabMode="navbar"
+      {...base}
+      nav={{ ...base.nav, mode: 'top' }}
+    >
       {children}
     </DocsLayout>
   );

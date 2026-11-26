@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import {
   AlertTriangle,
   ArrowDown,
   ArrowRight,
   ArrowUp,
   CalendarDays,
+  ChevronRight,
   Eye,
   EyeOff,
   Search,
@@ -24,18 +25,12 @@ import { MoneyCard } from '@/components/money-card';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
+import { cn } from '@/lib/cn';
 import { greeting, timeAgo } from '@/lib/format';
 import { type CardKey, HOME_CARDS, homeRows, useHomeLayout } from '@/lib/home-layout';
 import { groupItems, useBrief, useNeedsYou, useNextEvents } from '@/lib/items';
 import { useAgent } from '@/lib/session';
-
-interface ActivityRow {
-  id: number;
-  at: number;
-  kind: string;
-  title: string;
-  outcome: string;
-}
+import { type ActivityRow, activityHref } from '@/lib/you';
 
 const startOfDay = () => new Date(new Date().setHours(0, 0, 0, 0)).getTime();
 const timeOf = (iso: string) =>
@@ -156,25 +151,38 @@ export default function Home() {
         <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">
           Recent activity
         </Text>
-        {recent.map((r) => (
-          <View key={r.id} className="flex-row items-center gap-3 px-3 py-3">
-            <View
-              className="h-2 w-2 rounded-full"
-              style={{
-                backgroundColor:
-                  r.outcome === 'done'
-                    ? '#2BB673'
-                    : r.outcome === 'not_run'
-                      ? '#FF4A2A'
-                      : '#A3A3A3',
-              }}
-            />
-            <Text className="flex-1 text-[15px] text-ink" numberOfLines={1}>
-              {r.title}
-            </Text>
-            <Text className="text-[13px] text-muted">{timeAgo(r.at)}</Text>
-          </View>
-        ))}
+        {recent.map((r) => {
+          const href = activityHref(r);
+          return (
+            <Pressable
+              key={r.id}
+              disabled={!href}
+              onPress={() => href && router.push(href as Href)}
+              accessibilityRole={href ? 'link' : undefined}
+              className={cn(
+                'flex-row items-center gap-3 rounded-tile px-3 py-3',
+                href && 'active:bg-tab-card web:hover:bg-tab-card',
+              )}
+            >
+              <View
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor:
+                    r.outcome === 'done'
+                      ? '#2BB673'
+                      : r.outcome === 'not_run'
+                        ? '#FF4A2A'
+                        : '#A3A3A3',
+                }}
+              />
+              <Text className="flex-1 text-[15px] text-ink" numberOfLines={1}>
+                {r.title}
+              </Text>
+              <Text className="text-[13px] text-muted">{timeAgo(r.at)}</Text>
+              {href ? <ChevronRight size={15} color="#A3A3A3" /> : null}
+            </Pressable>
+          );
+        })}
       </View>
     ),
   };

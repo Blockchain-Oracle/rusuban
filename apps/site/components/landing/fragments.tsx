@@ -1,4 +1,4 @@
-import { Badge, Logo, Mark, cx } from './ui';
+import { Badge, cx, Logo, Mark } from './ui';
 
 /**
  * The product, drawn in HTML: the same cards the app shows (Home, Needs you, an approval card,
@@ -8,15 +8,43 @@ import { Badge, Logo, Mark, cx } from './ui';
 
 export function NeedsYouCard({ className }: { className?: string }) {
   const rows = [
-    { logo: 'gmail', name: 'Gmail', title: 'Dana asked to move Thursday’s review', why: 'She needs an answer today', n: 8, tone: 'red' as const },
-    { logo: 'slack', name: 'Slack', title: '@you in #launch: final copy?', why: 'Blocking the release', n: 6, tone: 'orange' as const },
-    { logo: 'google-calendar', name: 'Calendar', title: 'Two meetings overlap at 15:00', why: 'Pick one to move', n: 3, tone: 'yellow' as const },
+    {
+      logo: 'gmail',
+      name: 'Gmail',
+      title: 'Dana asked to move Thursday’s review',
+      why: 'She needs an answer today',
+      n: 8,
+      tone: 'red' as const,
+    },
+    {
+      logo: 'slack',
+      name: 'Slack',
+      title: '@you in #launch: final copy?',
+      why: 'Blocking the release',
+      n: 6,
+      tone: 'orange' as const,
+    },
+    {
+      logo: 'google-calendar',
+      name: 'Calendar',
+      title: 'Two meetings overlap at 15:00',
+      why: 'Pick one to move',
+      n: 3,
+      tone: 'yellow' as const,
+    },
   ];
   return (
-    <div className={cx('w-[300px] rounded-card border border-line bg-surface p-4 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.25)]', className)}>
+    <div
+      className={cx(
+        'w-[300px] rounded-card border border-line bg-surface p-4 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.25)]',
+        className,
+      )}
+    >
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[13px] font-medium text-ink">Needs you</span>
-        <span className="rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-medium text-white">3</span>
+        <span className="rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-medium text-white">
+          3
+        </span>
       </div>
       <div className="flex flex-col gap-2.5">
         {rows.map((r) => (
@@ -36,7 +64,12 @@ export function NeedsYouCard({ className }: { className?: string }) {
 
 export function ApprovalCard({ className }: { className?: string }) {
   return (
-    <div className={cx('w-[300px] rounded-card border border-line bg-surface p-4 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.25)]', className)}>
+    <div
+      className={cx(
+        'w-[300px] rounded-card border border-line bg-surface p-4 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.25)]',
+        className,
+      )}
+    >
       <div className="mb-2 flex items-center gap-2">
         <Logo slug="gmail" name="Gmail" size={24} />
         <span className="text-[13px] font-medium text-ink">Reply in a thread</span>
@@ -54,7 +87,9 @@ export function ApprovalCard({ className }: { className?: string }) {
       <div className="flex gap-2">
         <span className="rounded-lg bg-tab px-3 py-1.5 text-[12px] text-ink">Edit</span>
         <span className="rounded-lg bg-tab px-3 py-1.5 text-[12px] text-ink">Deny</span>
-        <span className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-[12px] font-medium text-white">Approve</span>
+        <span className="ml-auto rounded-lg bg-primary px-3 py-1.5 text-[12px] font-medium text-white">
+          Approve
+        </span>
       </div>
     </div>
   );
@@ -63,7 +98,10 @@ export function ApprovalCard({ className }: { className?: string }) {
 export function MoneyCard({ className }: { className?: string }) {
   return (
     <div
-      className={cx('w-[230px] rounded-card p-4 text-black shadow-[0_18px_40px_-18px_rgba(252,156,6,0.6)]', className)}
+      className={cx(
+        'w-[230px] rounded-card p-4 text-black shadow-[0_18px_40px_-18px_rgba(252,156,6,0.6)]',
+        className,
+      )}
       style={{ background: 'linear-gradient(135deg, #FC9C06, #FDC93A)' }}
     >
       <p className="text-[13px] font-medium">Money found</p>
@@ -79,7 +117,12 @@ export function MoneyCard({ className }: { className?: string }) {
 
 export function CallCard({ className }: { className?: string }) {
   return (
-    <div className={cx('w-[260px] rounded-card bg-night p-4 text-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.5)]', className)}>
+    <div
+      className={cx(
+        'w-[260px] rounded-card bg-night p-4 text-white shadow-[0_18px_40px_-18px_rgba(0,0,0,0.5)]',
+        className,
+      )}
+    >
       <div className="mb-2 flex items-center gap-2">
         <span className="relative flex size-2">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-70" />
@@ -89,7 +132,8 @@ export function CallCard({ className }: { className?: string }) {
         <span className="ml-auto text-[11px] text-white/50">02:41</span>
       </div>
       <p className="text-[12px] leading-5 text-white/80">
-        <span className="text-cyan">Rusuban:</span> Hi, I’m an AI assistant calling for Abu about a refund…
+        <span className="text-cyan">Rusuban:</span> Hi, I’m an AI assistant calling for Abu about a
+        refund…
       </p>
       <p className="mt-1 text-[12px] leading-5 text-white/60">
         <span className="text-white/80">Bolt:</span> I can see it. $18, back in 3–5 days.
@@ -99,9 +143,23 @@ export function CallCard({ className }: { className?: string }) {
 }
 
 export function ConnectorsTile({ className }: { className?: string }) {
-  const logos = ['gmail', 'google-calendar', 'slack', 'box', 'github', 'elevenlabs', 'pinecone', 'typesafe'];
+  const logos = [
+    'gmail',
+    'google-calendar',
+    'slack',
+    'box',
+    'github',
+    'elevenlabs',
+    'pinecone',
+    'typesafe',
+  ];
   return (
-    <div className={cx('w-[200px] rounded-card border border-line bg-surface p-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.25)]', className)}>
+    <div
+      className={cx(
+        'w-[200px] rounded-card border border-line bg-surface p-3 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.25)]',
+        className,
+      )}
+    >
       <p className="mb-2 text-[12px] text-muted">via Sprites connectors</p>
       <div className="grid grid-cols-4 gap-2">
         {logos.map((l) => (
@@ -115,7 +173,12 @@ export function ConnectorsTile({ className }: { className?: string }) {
 /** The web app's Home, small: sidebar, greeting, the three ChronoTask card moods. */
 export function AppWindow({ className }: { className?: string }) {
   return (
-    <div className={cx('overflow-hidden rounded-panel border border-line bg-surface shadow-[0_40px_80px_-30px_rgba(0,0,0,0.35)]', className)}>
+    <div
+      className={cx(
+        'overflow-hidden rounded-panel border border-line bg-surface shadow-[0_40px_80px_-30px_rgba(0,0,0,0.35)]',
+        className,
+      )}
+    >
       <div className="flex h-9 items-center gap-1.5 border-b border-line px-4">
         <span className="size-2.5 rounded-full bg-[#FF5F57]" />
         <span className="size-2.5 rounded-full bg-[#FEBC2E]" />
@@ -138,9 +201,17 @@ export function AppWindow({ className }: { className?: string }) {
             ['Jobs', 3],
             ['You', 0],
           ].map(([label, n], i) => (
-            <div key={label} className={cx('flex items-center rounded-lg px-2 py-1.5 text-[11px]', i === 0 ? 'bg-tab font-medium text-ink' : 'text-muted')}>
+            <div
+              key={label}
+              className={cx(
+                'flex items-center rounded-lg px-2 py-1.5 text-[11px]',
+                i === 0 ? 'bg-tab font-medium text-ink' : 'text-muted',
+              )}
+            >
               {label}
-              {n ? <span className="ml-auto rounded bg-primary px-1 text-[9px] text-white">{n}</span> : null}
+              {n ? (
+                <span className="ml-auto rounded bg-primary px-1 text-[9px] text-white">{n}</span>
+              ) : null}
             </div>
           ))}
         </aside>
@@ -148,18 +219,26 @@ export function AppWindow({ className }: { className?: string }) {
           <p className="text-[20px] font-medium leading-6 text-muted">
             Good morning, <span className="text-ink">Abu</span>
           </p>
-          <p className="mb-3 text-[11px] text-muted">3 things need you · 8 can wait · 2 on your calendar</p>
+          <p className="mb-3 text-[11px] text-muted">
+            3 things need you · 8 can wait · 2 on your calendar
+          </p>
           <div className="grid grid-cols-3 gap-2.5">
             <div className="col-span-2 rounded-xl border border-line bg-surface p-3">
               <p className="mb-2 text-[11px] font-medium text-ink">Needs you</p>
               {['Dana: move Thursday?', 'Spotify price rise', 'Bolt refund owed'].map((t, i) => (
                 <div key={t} className="mb-1.5 flex items-center gap-2 text-[11px] text-ink">
-                  <Badge n={[8, 6, 3][i] ?? 3} tone={(['red', 'orange', 'yellow'] as const)[i] ?? 'yellow'} />
+                  <Badge
+                    n={[8, 6, 3][i] ?? 3}
+                    tone={(['red', 'orange', 'yellow'] as const)[i] ?? 'yellow'}
+                  />
                   {t}
                 </div>
               ))}
             </div>
-            <div className="rounded-xl p-3 text-black" style={{ background: 'linear-gradient(135deg, #FC9C06, #FDC93A)' }}>
+            <div
+              className="rounded-xl p-3 text-black"
+              style={{ background: 'linear-gradient(135deg, #FC9C06, #FDC93A)' }}
+            >
               <p className="text-[10px]">Money found</p>
               <p className="text-[18px] font-semibold leading-6">$412</p>
             </div>

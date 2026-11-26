@@ -1,6 +1,6 @@
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { APP_URL } from './site';
 import { appName } from './shared';
+import { APP_URL } from './site';
 
 export function baseOptions(): BaseLayoutProps {
   return {

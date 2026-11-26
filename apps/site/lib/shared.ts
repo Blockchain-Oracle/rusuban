@@ -4,7 +4,6 @@ export const appName = 'Rusuban';
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 
-
 const getImageUrl = createGetUrl(docsImageRoute);
 
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {

@@ -308,6 +308,8 @@ export interface ActivityRow {
   id: number;
   at: number;
   kind: string;
+  /** The code task, mini-app or errand a row belongs to. */
+  jobId?: string | null;
   title: string;
   startedBy: 'you' | 'routine' | 'item' | 'nobody' | 'system';
   basis: string | null;
@@ -570,4 +572,31 @@ export function useNotificationsOff() {
   return useMutation({
     mutationFn: () => api<{ disabled: number }>(agent, '/api/push/mine', { method: 'DELETE' }),
   });
+}
+
+/**
+ * Where an activity row leads: the case, call, task, card or setting it is about, so every
+ * mention in Activity and on Home opens its thing. Null when there is nothing to open.
+ */
+export function activityHref(r: ActivityRow): string | null {
+  const d = r.detail ?? {};
+  const id = (k: string) => (typeof d[k] === 'string' && d[k] ? (d[k] as string) : null);
+  if (id('caseId')) return `/case/${id('caseId')}`;
+  if (id('callId')) return `/call/${id('callId')}`;
+  if (id('watcherId')) return `/watcher/${id('watcherId')}`;
+  if (r.jobId) {
+    if (r.kind.startsWith('code')) return `/code/${r.jobId}`;
+    if (r.kind.startsWith('app')) return `/mini-app/${r.jobId}`;
+    if (r.kind.startsWith('errand')) return `/errand/${r.jobId}`;
+  }
+  if (id('approvalId')) return `/approval/${id('approvalId')}`;
+  if (id('itemId')) return `/item/${id('itemId')}`;
+  if (id('routineId') || r.kind.startsWith('routine')) return '/you/routines';
+  if (id('memoryId') || r.kind.startsWith('memory')) return '/you/memory';
+  if (id('ruleId') || r.kind.startsWith('rule')) return '/you/rules';
+  if (id('deviceId') || r.kind === 'pair' || r.kind.startsWith('device')) return '/you/devices';
+  if (r.kind.startsWith('rewind') || r.kind === 'checkpoint') return '/you/agent';
+  if (r.kind.startsWith('source')) return '/you/connections';
+  if (r.kind === 'usage_limit') return '/you/usage';
+  return null;
 }

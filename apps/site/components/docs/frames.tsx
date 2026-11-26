@@ -57,7 +57,13 @@ export function Phone({ src, alt, caption }: { src: string; alt: string; caption
       <div className="w-full max-w-[16rem] rounded-[2.6rem] bg-[#111113] p-[3%] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)]">
         <div className="overflow-hidden rounded-[2.2rem] bg-black">
           {/* biome-ignore lint/performance/noImgElement: a static export serves files as they are */}
-          <img src={src} alt={alt} loading="lazy" decoding="async" className="block aspect-[390/844] w-full object-cover object-top" />
+          <img
+            src={src}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            className="block aspect-[390/844] w-full object-cover object-top"
+          />
         </div>
       </div>
       {caption ? (
@@ -73,17 +79,19 @@ export function Phone({ src, alt, caption }: { src: string; alt: string; caption
 export function Phones({ children }: { children: ReactNode }) {
   return (
     <div className="not-prose -mx-4 my-8 overflow-x-auto px-4 [scrollbar-width:none]">
-      <div className="grid min-w-[34rem] auto-cols-fr grid-flow-col gap-5 sm:min-w-0">{children}</div>
+      <div className="grid min-w-[34rem] auto-cols-fr grid-flow-col gap-5 sm:min-w-0">
+        {children}
+      </div>
     </div>
   );
 }
 
 const DIAGRAM_SIZE: Record<string, { width: number; height: number }> = {
-  'approval': { width: 1568, height: 528 },
+  approval: { width: 1568, height: 528 },
   'code-task': { width: 1568, height: 698 },
-  'rewind': { width: 1568, height: 712 },
-  'system': { width: 1568, height: 1844 },
-  'wake': { width: 1568, height: 680 },
+  rewind: { width: 1568, height: 712 },
+  system: { width: 1568, height: 1844 },
+  wake: { width: 1568, height: 680 },
 };
 
 /** An architecture diagram from its Mermaid source: the light picture in light mode, the dark one in dark. */
@@ -100,20 +108,41 @@ export function Diagram({
   width?: number;
   height?: number;
 }) {
-  const size = { width: width ?? DIAGRAM_SIZE[name]?.width ?? 1600, height: height ?? DIAGRAM_SIZE[name]?.height ?? 900 };
+  const size = {
+    width: width ?? DIAGRAM_SIZE[name]?.width ?? 1600,
+    height: height ?? DIAGRAM_SIZE[name]?.height ?? 900,
+  };
   return (
     <figure className="not-prose my-8">
       <div className="overflow-hidden rounded-[16px] border border-fd-border bg-fd-card">
-        <ImageZoom src={`/diagrams/${name}-light.png`} alt={alt} {...size} className="block h-auto w-full dark:hidden" />
-        <ImageZoom src={`/diagrams/${name}-dark.png`} alt={alt} {...size} className="hidden h-auto w-full dark:block" />
+        <ImageZoom
+          src={`/diagrams/${name}-light.png`}
+          alt={alt}
+          {...size}
+          className="block h-auto w-full dark:hidden"
+        />
+        <ImageZoom
+          src={`/diagrams/${name}-dark.png`}
+          alt={alt}
+          {...size}
+          className="hidden h-auto w-full dark:block"
+        />
       </div>
-      {caption ? <figcaption className="mt-2.5 text-[13px] text-fd-muted-foreground">{caption}</figcaption> : null}
+      {caption ? (
+        <figcaption className="mt-2.5 text-[13px] text-fd-muted-foreground">{caption}</figcaption>
+      ) : null}
     </figure>
   );
 }
 
 /** Real service logos in white tiles, as in the app. */
-export function Logos({ items, size = 36 }: { items: [slug: string, name: string][]; size?: number }) {
+export function Logos({
+  items,
+  size = 36,
+}: {
+  items: [slug: string, name: string][];
+  size?: number;
+}) {
   return (
     <div className="not-prose my-6 flex flex-wrap gap-x-5 gap-y-3">
       {items.map(([slug, name]) => (
@@ -141,11 +170,20 @@ export function Stats({ items }: { items: [value: string, label: string][] }) {
           key={label}
           className={cx(
             'rounded-[18px] p-4',
-            i === 0 ? 'bg-[#000] text-white dark:bg-fd-primary' : 'border border-fd-border bg-fd-card',
+            i === 0
+              ? 'bg-[#000] text-white dark:bg-fd-primary'
+              : 'border border-fd-border bg-fd-card',
           )}
         >
           <p className="text-[26px] font-medium leading-none tracking-tight">{value}</p>
-          <p className={cx('mt-2 text-[13px] leading-snug', i === 0 ? 'text-white/70' : 'text-fd-muted-foreground')}>{label}</p>
+          <p
+            className={cx(
+              'mt-2 text-[13px] leading-snug',
+              i === 0 ? 'text-white/70' : 'text-fd-muted-foreground',
+            )}
+          >
+            {label}
+          </p>
         </div>
       ))}
     </div>
@@ -157,7 +195,11 @@ export function Quote({ children, who }: { children: ReactNode; who?: string }) 
   return (
     <div className="not-prose my-5 rounded-[16px] border border-fd-border bg-fd-card px-5 py-4">
       <p className="text-[15px] leading-7 text-fd-foreground">{children}</p>
-      {who ? <p className="mt-1.5 text-[12px] uppercase tracking-[0.12em] text-fd-muted-foreground">{who}</p> : null}
+      {who ? (
+        <p className="mt-1.5 text-[12px] uppercase tracking-[0.12em] text-fd-muted-foreground">
+          {who}
+        </p>
+      ) : null}
     </div>
   );
 }

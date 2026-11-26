@@ -1,7 +1,7 @@
 import { APK_URL, APP_URL, INSTALL_COMMAND, TESTFLIGHT_URL } from '@/lib/site';
 import { CopyCommand } from './copy-command';
 import { ApprovalCard, CallCard, MoneyCard, NeedsYouCard } from './fragments';
-import { Logo, Mark, Pill, Section, TwoTone, cx } from './ui';
+import { cx, Logo, Mark, Pill, Section, TwoTone } from './ui';
 
 /** The landing's sections (surfaces §8), in the ChronoTask landing language. */
 
@@ -14,12 +14,23 @@ export function Nav() {
           <span className="text-[17px] font-semibold text-ink">Rusuban</span>
         </a>
         <div className="hidden items-center gap-6 text-[14px] text-muted md:flex">
-          <a href="/live" className="hover:text-ink">Live</a>
-          <a href="/#how" className="hover:text-ink">How it works</a>
-          <a href="/docs" className="hover:text-ink">Docs</a>
-          <a href="/#app" className="hover:text-ink">Get the app</a>
+          <a href="/live" className="hover:text-ink">
+            Live
+          </a>
+          <a href="/#how" className="hover:text-ink">
+            How it works
+          </a>
+          <a href="/docs" className="hover:text-ink">
+            Docs
+          </a>
+          <a href="/#app" className="hover:text-ink">
+            Get the app
+          </a>
         </div>
-        <a href="/setup" className="ml-auto rounded-xl bg-primary px-4 py-2 text-[14px] font-medium text-white transition hover:brightness-110">
+        <a
+          href="/setup"
+          className="ml-auto rounded-xl bg-primary px-4 py-2 text-[14px] font-medium text-white transition hover:brightness-110"
+        >
           Set up your own
         </a>
         {/* Phones: the same links behind a menu button (a native disclosure, no script needed). */}
@@ -29,8 +40,20 @@ export function Nav() {
             className="flex size-10 cursor-pointer list-none items-center justify-center rounded-xl border border-line bg-surface [&::-webkit-details-marker]:hidden"
           >
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden className="text-ink">
-              <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="group-open:hidden" />
-              <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="hidden group-open:block" />
+              <path
+                d="M3 5h12M3 9h12M3 13h12"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                className="group-open:hidden"
+              />
+              <path
+                d="M4.5 4.5l9 9M13.5 4.5l-9 9"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                className="hidden group-open:block"
+              />
             </svg>
           </summary>
           <div className="absolute right-0 top-12 flex w-56 flex-col rounded-card border border-line bg-surface p-2 text-[15px] text-ink shadow-[0_20px_40px_-20px_rgba(0,0,0,0.25)]">
@@ -67,7 +90,9 @@ const BUILT_ON = [
 export function BuiltOn() {
   return (
     <Section className="pb-6 pt-24">
-      <p className="mb-5 text-center text-[13px] uppercase tracking-[0.18em] text-muted">Built on</p>
+      <p className="mb-5 text-center text-[13px] uppercase tracking-[0.18em] text-muted">
+        Built on
+      </p>
       <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
         {BUILT_ON.map(([slug, name]) => (
           <span key={slug} className="flex items-center gap-2 text-[14px] text-ink/80">
@@ -91,43 +116,57 @@ export function Problem() {
       <div className="grid gap-12 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <Pill dot="orange">The problem</Pill>
-          <TwoTone as="h2" muted="Every week, a few things need you." ink="They hide in five apps." className="mt-5 text-[36px] leading-[1.1] md:text-[48px]" />
+          <TwoTone
+            as="h2"
+            muted="Every week, a few things need you."
+            ink="They hide in five apps."
+            className="mt-5 text-[36px] leading-[1.1] md:text-[48px]"
+          />
           <p className="mt-6 text-[17px] leading-7 text-muted">
-            A client wants to move Thursday. An airline still owes you a refund. A subscription quietly
-            went up. A pharmacy needs a call. Nobody does these unless you do, so someone has to:
+            A client wants to move Thursday. An airline still owes you a refund. A subscription
+            quietly went up. A pharmacy needs a call. Nobody does these unless you do, so someone
+            has to:
           </p>
           <ol className="mt-5 flex flex-col gap-3">
             {steps.map((s, i) => (
               <li key={s} className="flex gap-3 text-[16px] leading-6 text-ink">
-                <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-tab text-[12px] font-medium text-ink">{i + 1}</span>
+                <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-tab text-[12px] font-medium text-ink">
+                  {i + 1}
+                </span>
                 {s}
               </li>
             ))}
           </ol>
-          <p className="mt-5 text-[16px] leading-7 text-muted">Miss one and the refund window closes, or two meetings land on top of each other.</p>
+          <p className="mt-5 text-[16px] leading-7 text-muted">
+            Miss one and the refund window closes, or two meetings land on top of each other.
+          </p>
         </div>
         <div className="flex flex-col gap-4">
           <div className="rounded-card border border-line bg-surface p-6">
             <p className="text-[15px] font-medium text-ink">Where today’s helpers stop</p>
             <ul className="mt-4 flex flex-col gap-4 text-[15px] leading-6 text-muted">
               <li>
-                <b className="font-medium text-ink">Filters and reminders</b> sort your mail and ping you. They do none of the work.
+                <b className="font-medium text-ink">Filters and reminders</b> sort your mail and
+                ping you. They do none of the work.
               </li>
               <li>
-                <b className="font-medium text-ink">Personal agents</b> can now read your accounts and act, but people report them deleting an
-                inbox after being told to confirm first, or stopping to ask at every step.
+                <b className="font-medium text-ink">Personal agents</b> can now read your accounts
+                and act, but people report them deleting an inbox after being told to confirm first,
+                or stopping to ask at every step.
               </li>
               <li>
-                <b className="font-medium text-ink">Disconnecting</b> an app from some of them doesn’t erase what they already read.
+                <b className="font-medium text-ink">Disconnecting</b> an app from some of them
+                doesn’t erase what they already read.
               </li>
             </ul>
           </div>
           <div className="rounded-card bg-night p-6 text-white">
             <p className="text-[15px] font-medium">The idea</p>
             <p className="mt-3 text-[15px] leading-6 text-white/75">
-              Rusuban is your own agent on its own computer, a Fly.io Sprite. It reads what you connect, sorts what
-              needs you with Jev, and drafts the reply, the claim, the call or the pull request. You see exactly what
-              will go out and approve, edit or say no. Your job becomes saying yes.
+              Rusuban is your own agent on its own computer, a Fly.io Sprite. It reads what you
+              connect, sorts what needs you with Jev, and drafts the reply, the claim, the call or
+              the pull request. You see exactly what will go out and approve, edit or say no. Your
+              job becomes saying yes.
             </p>
           </div>
         </div>
@@ -138,12 +177,30 @@ export function Problem() {
 
 export function Approvals() {
   const points = [
-    ['Exact fields', 'The card shows what will be sent, to whom, looked up on the server, never the model’s own summary.'],
-    ['Edit before approve', 'Change a line, then approve the new version. The old card is replaced.'],
-    ['Undo window', 'Emails wait 20 seconds after you approve. Undo cancels them; later, a compensating action where one exists.'],
-    ['Because you said', 'Every card quotes the words of yours it rests on. Rules you made say which decision they came from.'],
-    ['Always asks', 'Money, calls, deletes, new recipients, publishing and rule changes always ask. Anything else skips the card only under a rule you confirmed on a second device.'],
-    ['Nothing twice', 'Rewind restores the agent from a checkpoint; a record kept in Box stops anything being sent again.'],
+    [
+      'Exact fields',
+      'The card shows what will be sent, to whom, looked up on the server, never the model’s own summary.',
+    ],
+    [
+      'Edit before approve',
+      'Change a line, then approve the new version. The old card is replaced.',
+    ],
+    [
+      'Undo window',
+      'Emails wait 20 seconds after you approve. Undo cancels them; later, a compensating action where one exists.',
+    ],
+    [
+      'Because you said',
+      'Every card quotes the words of yours it rests on. Rules you made say which decision they came from.',
+    ],
+    [
+      'Always asks',
+      'Money, calls, deletes, new recipients, publishing and rule changes always ask. Anything else skips the card only under a rule you confirmed on a second device.',
+    ],
+    [
+      'Nothing twice',
+      'Rewind restores the agent from a checkpoint; a record kept in Box stops anything being sent again.',
+    ],
   ];
   return (
     <Section id="approvals" className="py-24">
@@ -151,7 +208,11 @@ export function Approvals() {
         <div className="grid items-center gap-12 lg:grid-cols-[1fr_auto]">
           <div>
             <Pill>Approvals</Pill>
-            <TwoTone muted="Nothing leaves" ink="without your OK." className="mt-5 text-[36px] leading-[1.1] md:text-[48px]" />
+            <TwoTone
+              muted="Nothing leaves"
+              ink="without your OK."
+              className="mt-5 text-[36px] leading-[1.1] md:text-[48px]"
+            />
             <div className="mt-8 grid gap-5 sm:grid-cols-2">
               {points.map(([t, d]) => (
                 <div key={t}>
@@ -160,6 +221,12 @@ export function Approvals() {
                 </div>
               ))}
             </div>
+            <a
+              href="/docs/approvals"
+              className="mt-6 inline-block text-[15px] font-medium text-primary hover:underline"
+            >
+              How approvals, rules and undo work →
+            </a>
           </div>
           <div className="relative mx-auto flex w-[320px] flex-col items-center gap-4">
             <ApprovalCard />
@@ -182,23 +249,53 @@ export function Bento() {
     <Section id="modules" className="py-24">
       <div className="mx-auto mb-12 flex max-w-[760px] flex-col items-center text-center">
         <Pill>What it does</Pill>
-        <TwoTone muted="Six jobs people hand to agents," ink="done on your accounts." className="mt-5 text-[36px] leading-[1.1] md:text-[48px]" />
+        <TwoTone
+          muted="Six jobs people hand to agents,"
+          ink="done on your accounts."
+          className="mt-5 text-[36px] leading-[1.1] md:text-[48px]"
+        />
       </div>
       <div className="grid grid-cols-12 gap-5">
-        <BentoCard span="lg:col-span-7" title="Morning brief" body="At your time: what needs you, what can wait, today, and what it couldn’t check. Jev sorts every new email, event, file and mention." logos={['gmail', 'google-calendar', 'google-drive', 'slack']}>
+        <BentoCard
+          span="lg:col-span-7"
+          title="Morning brief"
+          href="/docs/brief"
+          body="At your time: what needs you, what can wait, today, and what it couldn’t check. Jev sorts every new email, event, file and mention."
+          logos={['gmail', 'google-calendar', 'google-drive', 'slack']}
+        >
           <NeedsYouCard className="mx-auto" />
         </BentoCard>
-        <BentoCard span="lg:col-span-5" title="Money back" body="Finds refunds owed, price rises and trials about to bill in your Gmail, keeps the evidence in Box, drafts the claim and chases." logos={['gmail', 'box']}>
+        <BentoCard
+          span="lg:col-span-5"
+          title="Money back"
+          href="/docs/money-back"
+          body="Finds refunds owed, price rises and trials about to bill in your Gmail, keeps the evidence in Box, drafts the claim and chases."
+          logos={['gmail', 'box']}
+        >
           <MoneyCard className="mx-auto" />
         </BentoCard>
-        <BentoCard span="lg:col-span-5" title="Phone calls" body="Calls a business on your Twilio number with a brief you approved. It says it’s an AI calling for you, and the transcript lands in the case." logos={['elevenlabs', 'twilio']}>
+        <BentoCard
+          span="lg:col-span-5"
+          title="Phone calls"
+          href="/docs/calls"
+          body="Calls a business on your Twilio number with a brief you approved. It says it’s an AI calling for you, and the transcript lands in the case."
+          logos={['elevenlabs', 'twilio']}
+        >
           <CallCard className="mx-auto" />
         </BentoCard>
-        <BentoCard span="lg:col-span-7" title="Errands and watchers" body="Reads and searches the web, watches a page for a price or a restock, and drives a real browser up to checkout. You take over to pay." logos={['browserbase', 'firecrawl', 'exa']}>
+        <BentoCard
+          span="lg:col-span-7"
+          title="Errands and watchers"
+          href="/docs/errands"
+          body="Reads and searches the web, watches a page for a price or a restock, and drives a real browser up to checkout. You take over to pay."
+          logos={['browserbase', 'firecrawl', 'exa']}
+        >
           <div className="mx-auto w-[320px] rounded-card border border-line bg-surface p-4 shadow-sm">
             <div className="flex items-center justify-between text-[13px]">
               <span className="font-medium text-ink">Watching a jacket</span>
-              <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success">hit</span>
+              <span className="rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success">
+                hit
+              </span>
             </div>
             <p className="mt-2 text-[28px] font-semibold tracking-tight text-ink">
               $109 <span className="text-[14px] font-normal text-muted line-through">$140</span>
@@ -206,18 +303,38 @@ export function Bento() {
             <p className="text-[12px] text-muted">under your $120 · checked every hour</p>
           </div>
         </BentoCard>
-        <BentoCard span="lg:col-span-6" title="Code and pull requests" body="“Add a health route to my repo”: a coding agent works in a separate, locked-down Sprite; you read the diff and approve a draft PR." logos={['github', 'openai']}>
+        <BentoCard
+          span="lg:col-span-6"
+          title="Code and pull requests"
+          href="/docs/code-tasks"
+          body="“Add a health route to my repo”: a coding agent works in a separate, locked-down Sprite; you read the diff and approve a draft PR."
+          logos={['github', 'openai']}
+        >
           <div className="mx-auto w-[340px] overflow-hidden rounded-card border border-line bg-surface font-mono text-[12px] shadow-sm">
-            <div className="border-b border-line px-3 py-2 font-sans text-[12px] text-muted">src/server.ts · +3 −0</div>
+            <div className="border-b border-line px-3 py-2 font-sans text-[12px] text-muted">
+              src/server.ts · +3 −0
+            </div>
             <div className="bg-success/10 px-3 py-0.5 text-ink">+ app.get('/health', (c) =&gt;</div>
-            <div className="bg-success/10 px-3 py-0.5 text-ink">+   c.json({'{'} ok: true, uptime {'}'}))</div>
-            <div className="px-3 py-0.5 text-muted">  export default app;</div>
+            <div className="bg-success/10 px-3 py-0.5 text-ink">
+              + c.json({'{'} ok: true, uptime {'}'}))
+            </div>
+            <div className="px-3 py-0.5 text-muted"> export default app;</div>
           </div>
         </BentoCard>
-        <BentoCard span="lg:col-span-6" title="Mini-apps" body="“Make me a dashboard of money recovered”: built in the workshop, shown in a sandbox with no network, shared only if you approve." logos={['openai']}>
+        <BentoCard
+          span="lg:col-span-6"
+          title="Mini-apps"
+          href="/docs/mini-apps"
+          body="“Make me a dashboard of money recovered”: built in the workshop, shown in a sandbox with no network, shared only if you approve."
+          logos={['openai']}
+        >
           <div className="mx-auto flex h-[120px] w-[300px] items-end gap-2 rounded-card border border-line bg-surface p-4 shadow-sm">
             {[30, 55, 40, 80, 62, 95].map((h, i) => (
-              <div key={h} className="flex-1 rounded-t-md" style={{ height: `${h}%`, background: i === 5 ? '#FC9C06' : '#097BFF' }} />
+              <div
+                key={h}
+                className="flex-1 rounded-t-md"
+                style={{ height: `${h}%`, background: i === 5 ? '#FC9C06' : '#097BFF' }}
+              />
             ))}
           </div>
         </BentoCard>
@@ -231,21 +348,38 @@ function BentoCard({
   title,
   body,
   logos,
+  href,
   children,
 }: {
   span: string;
   title: string;
   body: string;
   logos: string[];
+  /** Its docs page: every feature card says how to read more. */
+  href: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className={cx('col-span-12 overflow-hidden rounded-card border border-line bg-surface', span)}>
-      <div className="dots flex min-h-[220px] items-center justify-center border-b border-line bg-canvas px-6 py-8">{children}</div>
+    <div
+      className={cx('col-span-12 overflow-hidden rounded-card border border-line bg-surface', span)}
+    >
+      <div className="dots flex min-h-[220px] items-center justify-center border-b border-line bg-canvas px-6 py-8">
+        {children}
+      </div>
       <div className="flex items-start gap-4 p-6">
         <div className="flex-1">
-          <h3 className="text-[18px] font-medium text-ink">{title}</h3>
+          <h3 className="text-[18px] font-medium text-ink">
+            <a href={href} className="hover:text-primary">
+              {title}
+            </a>
+          </h3>
           <p className="mt-1 text-[14px] leading-6 text-muted">{body}</p>
+          <a
+            href={href}
+            className="mt-3 inline-block text-[14px] font-medium text-primary hover:underline"
+          >
+            How it works →
+          </a>
         </div>
         <div className="flex -space-x-2">
           {logos.map((l) => (
@@ -262,14 +396,37 @@ export function HowItWorks() {
     <Section id="how" className="py-24">
       <div className="mx-auto mb-12 flex max-w-[760px] flex-col items-center text-center">
         <Pill>How it works</Pill>
-        <TwoTone muted="Its own computer," ink="asleep until it’s needed." className="mt-5 text-[36px] leading-[1.1] md:text-[48px]" />
+        <TwoTone
+          muted="Its own computer,"
+          ink="asleep until it’s needed."
+          className="mt-5 text-[36px] leading-[1.1] md:text-[48px]"
+        />
         <p className="mt-4 text-[16px] leading-7 text-muted">
-          Rusuban runs on a Fly.io Sprite: a small computer that sleeps when idle and wakes in a second or two when a request arrives.
-          Its keys never live on it; each service is reached through a Sprites connector that adds the key on the way out.
+          Rusuban runs on a Fly.io Sprite: a small computer that sleeps when idle and wakes in a
+          second or two when a request arrives. Its API keys never live on it; each service is
+          reached through a Sprites connector that adds the key on the way out.
         </p>
+        <div className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-1 text-[15px] font-medium">
+          <a href="/docs/how-it-works" className="text-primary hover:underline">
+            How it works →
+          </a>
+          <a href="/docs/sprites" className="text-primary hover:underline">
+            How it uses Sprites →
+          </a>
+          <a href="/docs/architecture" className="text-primary hover:underline">
+            Architecture →
+          </a>
+        </div>
       </div>
       <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1.3fr_auto_1fr]">
-        <Box title="You" lines={['Web app, iPhone, Android', 'Approve, edit, undo', 'A push when something needs you']} />
+        <Box
+          title="You"
+          lines={[
+            'Web app, iPhone, Android',
+            'Approve, edit, undo',
+            'A push when something needs you',
+          ]}
+        />
         <Arrow />
         <div className="rounded-card border-2 border-primary/40 bg-surface p-5">
           <div className="flex items-center gap-2">
@@ -277,12 +434,22 @@ export function HowItWorks() {
             <p className="text-[15px] font-medium text-ink">rusuban-agent Sprite</p>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 text-[13px]">
-            {['Sleeps when idle', 'Wakes on a request', 'SQLite on its own disk', 'Checkpoints and Rewind', 'Approvals and rules', 'Woken every 5 min by Upstash'].map((t) => (
-              <span key={t} className="rounded-lg bg-tab px-2.5 py-1.5 text-ink">{t}</span>
+            {[
+              'Sleeps when idle',
+              'Wakes on a request',
+              'SQLite on its own disk',
+              'Checkpoints and Rewind',
+              'Approvals and rules',
+              'Woken every 5 min by Upstash',
+            ].map((t) => (
+              <span key={t} className="rounded-lg bg-tab px-2.5 py-1.5 text-ink">
+                {t}
+              </span>
             ))}
           </div>
           <div className="mt-3 rounded-lg border border-dashed border-line p-2.5 text-[12px] text-muted">
-            <b className="font-medium text-ink">Workshop Sprite</b>: code tasks and mini-apps run here, with no connector that can send, pay or push.
+            <b className="font-medium text-ink">Workshop Sprite</b>: code tasks and mini-apps run
+            here, with no connector that can send, pay or push.
           </div>
         </div>
         <Arrow />
@@ -290,7 +457,18 @@ export function HowItWorks() {
           <p className="text-[15px] font-medium text-ink">Sprites connectors</p>
           <p className="mt-1 text-[13px] text-muted">The keys live here, never on the Sprite.</p>
           <div className="mt-3 grid grid-cols-5 gap-2">
-            {['openai', 'typesafe', 'pinecone', 'composio', 'gmail', 'slack', 'box', 'github', 'elevenlabs', 'browserbase'].map((l) => (
+            {[
+              'openai',
+              'typesafe',
+              'pinecone',
+              'composio',
+              'gmail',
+              'slack',
+              'box',
+              'github',
+              'elevenlabs',
+              'browserbase',
+            ].map((l) => (
               <Logo key={l} slug={l} name={l} size={34} />
             ))}
           </div>
@@ -354,7 +532,17 @@ export function Integrations() {
       <div className="rounded-panel bg-surface p-6 md:p-12">
         <div className="flex flex-col items-center text-center">
           <Pill>Integrations</Pill>
-          <TwoTone muted="Your accounts and the services it uses," ink="all through Sprites." className="mt-5 max-w-[760px] text-[32px] leading-[1.15] md:text-[42px]" />
+          <TwoTone
+            muted="Your accounts and the services it uses,"
+            ink="all through Sprites."
+            className="mt-5 max-w-[760px] text-[32px] leading-[1.15] md:text-[42px]"
+          />
+          <a
+            href="/docs/connectors"
+            className="mt-4 text-[15px] font-medium text-primary hover:underline"
+          >
+            Every connector, and what each one turns on →
+          </a>
         </div>
         <div className="mt-10 grid grid-cols-4 gap-4 sm:grid-cols-5 md:grid-cols-10">
           {WALL.map(([slug, name]) => (
@@ -372,35 +560,54 @@ export function Integrations() {
 export function GetApp() {
   const tiles = [
     { title: 'Web app', sub: 'Any browser', href: APP_URL, cta: 'Open' },
-    { title: 'iPhone', sub: TESTFLIGHT_URL ? 'TestFlight' : 'TestFlight, coming soon', href: TESTFLIGHT_URL, cta: 'Join' },
+    {
+      title: 'iPhone',
+      sub: TESTFLIGHT_URL ? 'TestFlight' : 'TestFlight, coming soon',
+      href: TESTFLIGHT_URL,
+      cta: 'Join',
+    },
     { title: 'Android', sub: 'Install the APK', href: APK_URL, cta: 'Download' },
   ];
   return (
     <Section id="app" className="py-24">
-      <div className="overflow-hidden rounded-panel p-8 text-white md:p-14" style={{ background: 'linear-gradient(135deg, #097BFF 0%, #1EC7FA 100%)' }}>
+      <div
+        className="overflow-hidden rounded-panel p-8 text-white md:p-14"
+        style={{ background: 'linear-gradient(135deg, #097BFF 0%, #1EC7FA 100%)' }}
+      >
         <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-[13px]">Get the app</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-[13px]">
+              Get the app
+            </span>
             <h2 className="mt-5 text-[36px] font-medium leading-[1.1] tracking-[-0.02em] md:text-[48px]">
               <span className="text-white/70">One agent,</span> every screen you have.
             </h2>
             <p className="mt-4 max-w-[440px] text-[16px] leading-7 text-white/80">
-              Pair a phone or a browser with a six-digit code. Approve from a push; watch it finish on the other screen.
+              Pair a phone or a browser with a six-digit code. Approve from a push; watch it finish
+              on the other screen.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {tiles.map((t) => (
-              <div key={t.title} className="flex flex-col justify-between rounded-card bg-white p-5 text-ink">
+              <div
+                key={t.title}
+                className="flex flex-col justify-between rounded-card bg-white p-5 text-ink"
+              >
                 <div>
                   <p className="text-[17px] font-medium">{t.title}</p>
                   <p className="mt-1 text-[13px] text-muted">{t.sub}</p>
                 </div>
                 {t.href ? (
-                  <a href={t.href} className="mt-6 rounded-xl bg-primary px-3 py-2 text-center text-[14px] font-medium text-white transition hover:brightness-110">
+                  <a
+                    href={t.href}
+                    className="mt-6 rounded-xl bg-primary px-3 py-2 text-center text-[14px] font-medium text-white transition hover:brightness-110"
+                  >
                     {t.cta}
                   </a>
                 ) : (
-                  <span className="mt-6 rounded-xl bg-tab px-3 py-2 text-center text-[14px] text-muted">Soon</span>
+                  <span className="mt-6 rounded-xl bg-tab px-3 py-2 text-center text-[14px] text-muted">
+                    Soon
+                  </span>
                 )}
               </div>
             ))}
@@ -417,10 +624,15 @@ export function SetupCard() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_1.1fr] [&>*]:min-w-0">
         <div>
           <Pill dot="success">Set up your own</Pill>
-          <TwoTone muted="Your agent," ink="in your Fly.io account." className="mt-5 text-[36px] leading-[1.1] md:text-[48px]" />
+          <TwoTone
+            muted="Your agent,"
+            ink="in your Fly.io account."
+            className="mt-5 text-[36px] leading-[1.1] md:text-[48px]"
+          />
           <p className="mt-4 text-[16px] leading-7 text-muted">
-            One command on your Mac creates the Sprite in your account, connects your keys through hidden prompts
-            (they go straight into Sprites connectors and aren’t kept on your Mac or the Sprite), and prints a pairing code.
+            One command on your Mac creates the Sprite in your account, connects your keys through
+            hidden prompts (they go straight into Sprites connectors and aren’t kept on your Mac or
+            the Sprite), and prints a pairing code.
           </p>
         </div>
         <div className="rounded-panel border border-line bg-surface p-6 md:p-8">
@@ -444,8 +656,13 @@ export function SetupCard() {
             </div>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-[14px]">
-            <span className="text-muted">About 10 minutes · safe to re-run · <code className="text-ink">--uninstall</code> removes it</span>
-            <a href="/docs/self-hosting" className="font-medium text-primary hover:underline">Read the guide</a>
+            <span className="text-muted">
+              About 10 minutes · safe to re-run · <code className="text-ink">--uninstall</code>{' '}
+              removes it
+            </span>
+            <a href="/docs/self-hosting" className="font-medium text-primary hover:underline">
+              Read the guide
+            </a>
           </div>
         </div>
       </div>
@@ -454,7 +671,16 @@ export function SetupCard() {
 }
 
 export function Footer() {
-  const tiles = ['gmail', 'slack', 'box', 'github', 'google-calendar', 'elevenlabs', 'pinecone', 'typesafe'];
+  const tiles = [
+    'gmail',
+    'slack',
+    'box',
+    'github',
+    'google-calendar',
+    'elevenlabs',
+    'pinecone',
+    'typesafe',
+  ];
   return (
     <footer className="mt-16 overflow-hidden border-t border-line bg-surface">
       <div className="mx-auto max-w-[1180px] px-5 pt-14 md:px-8">
@@ -469,8 +695,22 @@ export function Footer() {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-10 text-[14px] sm:grid-cols-3">
-            <FooterCol title="Product" links={[['Watch it live', '/live'], ['Get the app', '/#app'], ['Set up your own', '/setup']]} />
-            <FooterCol title="Docs" links={[['Overview', '/docs'], ['How it works', '/docs/how-it-works'], ['Approvals and safety', '/docs/approvals']]} />
+            <FooterCol
+              title="Product"
+              links={[
+                ['Watch it live', '/live'],
+                ['Get the app', '/#app'],
+                ['Set up your own', '/setup'],
+              ]}
+            />
+            <FooterCol
+              title="Docs"
+              links={[
+                ['Overview', '/docs'],
+                ['How it works', '/docs/how-it-works'],
+                ['Approvals and safety', '/docs/approvals'],
+              ]}
+            />
             <FooterCol title="Legal" links={[['Privacy', '/privacy']]} />
           </div>
         </div>
@@ -479,7 +719,15 @@ export function Footer() {
             Rusuban
           </p>
           {tiles.map((t, i) => (
-            <span key={t} className="absolute" style={{ left: `${6 + i * 12}%`, top: `${[10, 40, 0, 30, 15, 45, 5, 35][i]}%`, transform: `rotate(${[-8, 6, -4, 10, -6, 4, -10, 7][i]}deg)` }}>
+            <span
+              key={t}
+              className="absolute"
+              style={{
+                left: `${6 + i * 12}%`,
+                top: `${[10, 40, 0, 30, 15, 45, 5, 35][i]}%`,
+                transform: `rotate(${[-8, 6, -4, 10, -6, 4, -10, 7][i]}deg)`,
+              }}
+            >
               <Logo slug={t} name={t} size={i % 3 === 0 ? 52 : 42} className="shadow-lg" />
             </span>
           ))}
@@ -499,7 +747,9 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
       <ul className="flex flex-col gap-2 text-muted">
         {links.map(([t, h]) => (
           <li key={h}>
-            <a href={h} className="hover:text-ink">{t}</a>
+            <a href={h} className="hover:text-ink">
+              {t}
+            </a>
           </li>
         ))}
       </ul>

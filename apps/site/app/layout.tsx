@@ -4,7 +4,11 @@ import { Provider } from '@/components/provider';
 import { SITE_URL } from '@/lib/site';
 import './global.css';
 
-const figtree = Figtree({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-figtree' });
+const figtree = Figtree({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-figtree',
+});
 
 const title = 'Rusuban — everything that needs you, handled by your own agent';
 const description =
