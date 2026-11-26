@@ -2,7 +2,7 @@ import { CODE } from '@rusuban/shared';
 import { type GatewayClient, GatewayError } from '@rusuban/sprites';
 
 /**
- * GitHub through the Sprites connector (PLAN S08, D2). Only the agent has it: the workshop gets
+ * GitHub through the Sprites connector. Only the agent has it: the workshop gets
  * a repo as a tarball and hands back files, and the pull request is published here after the
  * owner approves it. Checked live 2026-11-25: `/user/repos` lists private repos (scopes
  * `repo, read:org`), and `/repos/{r}/tarball/{ref}` answers 302 to a signed codeload URL that the
@@ -179,7 +179,7 @@ const isDraftRefusal = (err: unknown) =>
   err instanceof GatewayError && err.status === 422 && /draft/i.test(err.bodySnippet ?? '');
 
 /**
- * Blobs → tree → commit → branch → pull request (PLAN S08). The first three are content
+ * Blobs → tree → commit → branch → pull request. The first three are content
  * addressed, so a retry only makes the same objects again; the branch and the pull request are
  * created once, never retried. If the pull request is refused, the new branch is deleted again
  * so nothing is left behind.
@@ -256,7 +256,7 @@ export async function publishPullRequest(
   } catch (err) {
     // Only a definite refusal (4xx) means no pull request exists: then the new branch goes.
     // A timeout or a 5xx may have created it, so the branch stays for the owner to check
-    // (Codex S08 #8).
+    //.
     if (
       err instanceof GatewayError &&
       err.status !== undefined &&

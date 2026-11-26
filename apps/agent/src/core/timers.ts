@@ -5,7 +5,7 @@ import { timers } from '../db/schema.ts';
 import { clock } from './clock.ts';
 
 /**
- * Due work lives in SQLite and rides the 5-minute tick (PLAN §2.5): one open timer per
+ * Due work lives in SQLite and rides the 5-minute tick: one open timer per
  * (kind, ref). A handler either finishes a timer or returns its next due time (recurring).
  */
 

@@ -10,7 +10,7 @@ import { ACTION_KINDS, withAllowable } from './kinds.ts';
 import type { Approval } from './store.ts';
 
 /**
- * Undo (PLAN §2.4.8, §2.8.15). Inside the window it cancels the queued send. After the send it
+ * Undo. Inside the window it cancels the queued send. After the send it
  * queues the compensating call as its own approval row (id `undo-<original>`), so a double tap
  * can never run it twice. Where nothing can take it back, it says so.
  */

@@ -25,7 +25,7 @@ import { secure } from '@/lib/storage';
 export const FIRST_DAY_SEEN = 'rusuban.firstDaySeen';
 
 /**
- * First day (surfaces §1, C1 + C3): right after pairing the agent speaks first with today's
+ * First day: right after pairing the agent speaks first with today's
  * brief, built from what it actually found. "Sounds right" goes Home; "Something's off" opens a
  * chat to correct it. Three first tasks come from the real brief, never from a template.
  */

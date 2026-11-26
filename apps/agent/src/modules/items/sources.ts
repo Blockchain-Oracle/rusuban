@@ -11,7 +11,7 @@ import { composioExecute } from '../../integrations/composio.ts';
 import { markPoll, markVanished, upsertItem } from './store.ts';
 
 /**
- * Pollers (PLAN S04): Gmail 15 min, Calendar 30 min, Drive 60 min, AgentMail 5 min, all riding
+ * Pollers: Gmail 15 min, Calendar 30 min, Drive 60 min, AgentMail 5 min, all riding
  * the 5-minute tick. Each keeps a cursor so the next run starts where the last one stopped, and
  * records whether it could check its source (the brief's "couldn't check" line).
  */
@@ -86,7 +86,7 @@ export async function pollGmail(ctx: WorkerContext): Promise<void> {
     async (gw) => {
       const owner = await ownerAddress({ gw, config });
       // A run that hit the page cap left a page token: carry on from it with the same query and
-      // only move the cursor once every page was read (Codex S04 #5).
+      // only move the cursor once every page was read.
       const resume = getSetting<GmailResume>(db, 'poll.gmail.resume');
       const cursor =
         resume?.cursor ??
@@ -227,7 +227,7 @@ export async function pollCalendar(ctx: WorkerContext): Promise<void> {
           true,
         );
       }
-      // Cancelled or moved out of the window: the list no longer returns it (Codex S04 #6). Only
+      // Cancelled or moved out of the window: the list no longer returns it. Only
       // from a complete list; a capped one would make the events past the cap look gone.
       if ((data?.items?.length ?? 0) < CAL_MAX_RESULTS && !data?.nextPageToken)
         markVanished(db, seen, now - MS.hour, now + CAL_AHEAD_MS);
@@ -289,7 +289,7 @@ export interface AgentInbox {
   email: string;
 }
 
-/** Rusuban's own inbox (PLAN D8, C17), created once; the address shows in Settings and on the landing page. */
+/** Rusuban's own inbox, created once; the address shows in Settings and on the landing page. */
 export async function ensureInbox(db: Db, gw: GatewayClient): Promise<AgentInbox | null> {
   const known = getSetting<AgentInbox>(db, 'agentmail.inbox');
   if (known) return known;

@@ -19,7 +19,7 @@ export interface ActivityInput {
   hideFromLiveView?: boolean;
 }
 
-/** Writes one activity row and announces it on the global stream (PLAN C14). */
+/** Writes one activity row and announces it on the global stream. */
 export function recordActivity(db: Db, input: ActivityInput): ActivityRow {
   const row = db
     .insert(activity)

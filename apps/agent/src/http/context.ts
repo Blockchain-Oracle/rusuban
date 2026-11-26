@@ -20,7 +20,7 @@ export type AppEnv = {
 /**
  * The caller's IP, for rate limits. Behind the Sprite proxy the socket address is the proxy's,
  * so the forwarding headers come first; which one the proxy sets is reported by /api/whoami and
- * recorded in PLAN §11b once seen from outside (probe item 19).
+ * checked from outside with the day-1 probe.
  */
 export function clientIp(c: Context<AppEnv>): { ip: string; source: string } {
   const fly = c.req.header('fly-client-ip');

@@ -1,7 +1,6 @@
 /**
- * Design tokens sampled from the ChronoTask family by Outcrowd on Dribbble
- * (context/build-research/07-design-direction.md). Dark values are derived from the
- * "Dark Mode for ChronoTask Platform" shot and are contrast-checked in S03.
+ * Rusuban's design tokens, shared by the app and the site: a light canvas, white cards, one blue
+ * for actions, orange for money. Dark values are contrast-checked against the light ones.
  */
 
 export const palette = {
@@ -45,7 +44,7 @@ export const palette = {
   },
 } as const;
 
-/** Numbered square priority badges (8 → red … 2 → green) as on the ChronoTask board. */
+/** Numbered square priority badges (8 → red … 2 → green). */
 export const priorityBadge = {
   critical: '#FF4A2A',
   high: '#FC9C06',
@@ -61,7 +60,7 @@ export const radius = {
   pill: 999,
 } as const;
 
-/** Final family picked in S03 by overlaying both on the board (PLAN §6). */
+/** Final family picked in S03 by overlaying both on the board. */
 export const fontCandidates = ['Figtree', 'Wix Madefor Display'] as const;
 export const fontWeights = [400, 500] as const;
 

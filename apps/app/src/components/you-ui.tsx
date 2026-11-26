@@ -8,7 +8,7 @@ import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
 
 /**
- * Building blocks of the You screens (surfaces §6), in the ChronoTask style the rest of the app
+ * Building blocks of the You screens, in the style the rest of the app
  * uses: two-tone headings, white cards with large radii on the dotted canvas, pill chips, the
  * blue underline for the chosen option.
  */
@@ -132,7 +132,7 @@ export function Pill({
   );
 }
 
-/** One choice of several, ChronoTask's blue underline. */
+/** One choice of several, with a blue underline. */
 export function Segmented<T extends string>({
   options,
   value,

@@ -3,7 +3,7 @@ import type { Config } from '../config.ts';
 import { offNow } from '../core/sources.ts';
 
 /**
- * Composio tool execution through the gateway (PLAN §11b: Custom API connector "composio",
+ * Composio tool execution through the gateway (a Custom API connector named "composio",
  * prefix /api/v3.1, envelope {data, successful, error, log_id}). Connected account ids come from
  * the agent config (written by the installer), because the Sprite cannot list accounts.
  */

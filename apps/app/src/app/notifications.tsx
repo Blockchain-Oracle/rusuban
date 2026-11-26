@@ -14,7 +14,7 @@ const PINGS = [
   'Money found that is owed to you',
 ];
 
-/** Notifications (surfaces §1): asked from a tap, never on launch. */
+/** Notifications: asked from a tap, never on launch. */
 export default function NotificationsScreen() {
   return (
     <RequirePaired>

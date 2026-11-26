@@ -3,7 +3,7 @@ import { LEASE } from '@rusuban/shared';
 import { insideSprite, socketRequest } from './socket.ts';
 
 /**
- * Tasks-API leases keep the Sprite from pausing while a unit of work runs (PLAN §2.1, §2.8.4).
+ * Tasks-API leases keep the Sprite from pausing while a unit of work runs.
  * Each unit gets its own task name, so leases are independent and reference-counting is just
  * "one task per unit". Outside a Sprite (local dev) leases are no-ops.
  */

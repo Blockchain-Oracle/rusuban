@@ -37,7 +37,7 @@ const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
 ];
 
 /**
- * The web app is the ChronoTask platform layout (PLAN §6): left sidebar with the mark and GENERAL
+ * The web app layout: left sidebar with the mark and GENERAL
  * nav with counts, a top bar with the date and the agent pill, content on the dotted canvas.
  */
 export default function WebTabsLayout() {
@@ -57,7 +57,7 @@ function Shell() {
   const pending = usePendingApprovals().data?.items.length ?? 0;
   const openCases = useMoney().data?.openCount ?? 0;
   const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
-  // ⌘K / Ctrl+K opens search from anywhere (surfaces §6).
+  // ⌘K / Ctrl+K opens search from anywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {

@@ -7,7 +7,7 @@ import type { Paths } from './config.ts';
 import { baseEnv, stop, tail, unprivileged } from './proc.ts';
 
 /**
- * The coding agents the workshop can run (PLAN S08, D19). Each one gets a clean home of its own
+ * The coding agents the workshop can run. Each one gets a clean home of its own
  * (never the Sprite image's settings), runs unprivileged, and reports what it does as a stream
  * of steps the agent relays to the app.
  *

@@ -3,7 +3,7 @@ import { composioExecute } from '../integrations/composio.ts';
 import type { ExecContext } from './kinds.ts';
 
 /**
- * Server-side lookups of what an action touches (PLAN §2.4.7, §2.8.9). A card shows these, never
+ * Server-side lookups of what an action touches. A card shows these, never
  * the model's own description, and the executor looks them up again right before sending: a
  * thread with a newer message or an event with a new etag means "not run".
  */

@@ -1,7 +1,7 @@
 import { type Agent, api } from './api';
 
 /**
- * Web push with VAPID (PLAN §2.5): a service worker (public/sw.js) shows the notification and
+ * Web push with VAPID: a service worker (public/sw.js) shows the notification and
  * opens `data.url` on click. On iPhone, web push needs the web app added to the Home Screen.
  */
 

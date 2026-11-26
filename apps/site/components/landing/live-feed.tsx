@@ -5,7 +5,7 @@ import { LIVE_AGENT_URL, POLL_MS } from '@/lib/site';
 import { cx, Logo } from './ui';
 
 /**
- * The owner's real agent, redacted by its own allowlist (C17, surfaces §7): polled every 20 s only
+ * The owner's real agent, redacted by its own allowlist: polled every 20 s only
  * while this section is on screen and the tab is visible, never a held-open stream, so a visitor's
  * open tab doesn't keep the Sprite awake.
  */

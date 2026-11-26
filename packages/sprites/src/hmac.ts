@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * Signed requests between the agent and the workshop (PLAN §2.7, §2.8.5). The workshop URL is
+ * Signed requests between the agent and the workshop. The workshop URL is
  * public, so every request carries an HMAC over method, path, time and body hash, made with a
  * secret only the two Sprites hold. A request older than five minutes, or one already seen, is
  * refused. Responses travel over TLS and the agent treats everything that comes back as

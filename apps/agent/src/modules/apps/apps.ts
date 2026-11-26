@@ -26,7 +26,7 @@ import { agentStep, applyEvent } from '../code/steps.ts';
 import { countsText, isDataset, schemaFor, scopeText, snapshot } from './data.ts';
 
 /**
- * Mini-apps (PLAN S08, C10, D14, §2.8.13): "make me a dashboard of …" is built in the workshop as
+ * Mini-apps: "make me a dashboard of …" is built in the workshop as
  * one HTML file, reviewed in the app, and goes live only through a publish card. A share link is
  * its own card and carries a frozen snapshot of exactly the data it shows.
  */
@@ -224,7 +224,7 @@ export async function buildApp(
       // A published app stays live on its old version until the new one is approved.
       ...(cur?.publishedVersion ? { status: 'published' as const } : {}),
     });
-    // Stored here first; only then does the workshop drop its copy (Codex S08 #13).
+    // Stored here first; only then does the workshop drop its copy.
     await forgetJob(config, jobId).catch(() => {});
     await proposePublish(db, config, gw, id);
     if (config.PUBLIC_URL)

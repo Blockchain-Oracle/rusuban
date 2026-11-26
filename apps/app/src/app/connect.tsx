@@ -18,7 +18,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 /**
- * Connect agent (surfaces §1, C16): agent address (from a rusuban://connect deep link or QR when
+ * Connect agent: agent address (from a rusuban://connect deep link or QR when
  * there is one), the 6-digit pairing code, and a name for this device.
  */
 export default function Connect() {

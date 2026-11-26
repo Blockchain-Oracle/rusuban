@@ -5,7 +5,7 @@ import { queryClient } from './query';
 import { useAgent } from './session';
 
 /**
- * Code tasks, the coding agent's sign-in, the repo picker and mini-apps (PLAN S08, C9, C10).
+ * Code tasks, the coding agent's sign-in, the repo picker and mini-apps.
  * Diffs, step text and command output are someone else's text: shown as plain text only.
  */
 
@@ -396,7 +396,7 @@ export function parseDiff(diff: string): DiffFile[] {
   const files: DiffFile[] = [];
   let cur: DiffFile | null = null;
   // Header lines (index, ---, +++) only come before a file's first hunk; inside a hunk a line
-  // such as "+++ x" is an added "++ x" (Codex S08 #16).
+  // such as "+++ x" is an added "++ x".
   let inHunk = false;
   let oldNo = 0;
   let newNo = 0;

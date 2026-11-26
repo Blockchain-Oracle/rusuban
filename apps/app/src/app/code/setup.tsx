@@ -27,7 +27,7 @@ import { queryClient } from '@/lib/query';
 import { RequirePaired } from '@/lib/session';
 
 /**
- * Code settings (PLAN S08): which coding agent runs code tasks, its sign-in, and the repos it
+ * Code settings: which coding agent runs code tasks, its sign-in, and the repos it
  * may touch. The ChatGPT sign-in happens on the owner's own workshop Sprite with a one-time code
  * (Codex device sign-in); the token never reaches this app or the agent.
  */

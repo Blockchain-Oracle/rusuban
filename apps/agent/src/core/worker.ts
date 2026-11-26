@@ -19,7 +19,7 @@ import {
 } from './timers.ts';
 
 /**
- * The in-process worker (PLAN §2.1). Handlers only write rows; the worker does the work, and
+ * The in-process worker. Handlers only write rows; the worker does the work, and
  * only while something woke the Sprite (a client request, a QStash tick, a webhook). Every drain
  * holds a Tasks-API lease so the Sprite never pauses mid-run.
  */
@@ -38,7 +38,7 @@ export type TimerHandler = (timer: TimerRow, ctx: WorkerContext) => Promise<numb
 const timerHandlers = new Map<string, TimerHandler>();
 
 /**
- * How the Routines screen steers timers (PLAN C13, C14): a switched-off routine or background work
+ * How the Routines screen steers timers: a switched-off routine or background work
  * over the monthly limit is skipped, an owner-set interval replaces the handler's own, and every
  * run lands in the history. Set once by the routines module.
  */
@@ -209,7 +209,7 @@ export function createWorker(ctx: WorkerContext) {
 }
 
 /**
- * Runs on every drain (PLAN §2.5, §2.8.4): a warm pause never restarts the process, so boot
+ * Runs on every drain: a warm pause never restarts the process, so boot
  * recovery alone cannot catch a send frozen mid-flight. Returns how many rows it changed.
  */
 export function sweep(db: Db): number {
@@ -224,7 +224,7 @@ export function sweep(db: Db): number {
 }
 
 /**
- * Boot recovery (PLAN §2.1), on every cold start: runs that were running are interrupted, sends
+ * Boot recovery, on every cold start: runs that were running are interrupted, sends
  * that were in flight may have run, and claims from the dead process are released.
  */
 export function recoverAtBoot(db: Db): {

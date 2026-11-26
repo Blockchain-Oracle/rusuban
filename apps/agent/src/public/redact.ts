@@ -1,7 +1,7 @@
 import type { ActivityRow } from '../core/activity.ts';
 
 /**
- * The live view's allowlist (PLAN §2.8.11, C17). Each activity kind maps to a line written by code
+ * The live view's allowlist. Each activity kind maps to a line written by code
  * from fields that may be shown to anyone: action names, merchants and amounts (money back),
  * public web domains (watchers), service names. People's names, addresses, message text, repo
  * names and ids never leave through here. Kinds not listed are dropped, and so is any row the
@@ -143,7 +143,7 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
     },
     approval_expired: fixed('A card expired; nothing was sent'),
     approval_withdrawn: fixed('Withdrew a card; nothing was sent'),
-    // Money back: merchants and amounts are shown (surfaces §7).
+    // Money back: merchants and amounts are shown.
     case_found: (row, look) => {
       const line = look.caseLine(str(detail(row, 'caseId')));
       return line ? `Found money owed: ${line}` : null;
@@ -167,7 +167,7 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
     errand_ended: fixed('A web errand stopped'),
     'code.task': fixed('Started a code task in its sandbox'),
     'app.build': fixed('Built a mini-app'),
-    // The visitor lane (S10).
+    // The visitor lane.
     visitor_mail: fixed('A visitor emailed the agent'),
     visitor_draft: (_row, look) =>
       `Drafted a reply to a visitor; it waits for ${ownerOf(look)}'s OK`,

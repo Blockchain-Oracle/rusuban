@@ -1,4 +1,4 @@
-// Rusuban web push (PLAN §2.5): show the notification; a click focuses the app on data.url.
+// Rusuban web push: show the notification; a click focuses the app on data.url.
 self.addEventListener('push', (event) => {
   const msg = event.data ? event.data.json() : {};
   event.waitUntil(

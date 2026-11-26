@@ -1,5 +1,5 @@
 /**
- * The mini-app template (PLAN S08, C10, §2.8.13). A mini-app is one self-contained HTML file:
+ * The mini-app template. A mini-app is one self-contained HTML file:
  * inline CSS and JS, no network (the agent serves it with `connect-src 'none'` inside a sandboxed
  * frame), data handed in once by the app as the approved snapshot. The builder sees the data's
  * shape and a made-up sample, never the owner's real data.

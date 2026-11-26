@@ -29,7 +29,7 @@ import {
 import { APP_AGENTS_MD, APP_TEMPLATE_HTML } from './template.ts';
 
 /**
- * Jobs (PLAN S08, §2.8.5): one at a time, because the workshop is one small computer and a
+ * Jobs: one at a time, because the workshop is one small computer and a
  * checkpoint restore would kill anything else. A job holds a Tasks lease while it runs, streams
  * its steps (replayable from any point), and ends with a result the agent fetches: the diff,
  * every changed file in full, the test run it saw, and the agent's own summary.

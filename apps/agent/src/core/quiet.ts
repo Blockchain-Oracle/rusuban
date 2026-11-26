@@ -5,7 +5,7 @@ import { localMinutes, nextLocalTime, ownerZone } from './localtime.ts';
 import { getSetting, setSetting } from './settings.ts';
 
 /**
- * Quiet hours (PLAN C13): pushes that the owner didn't schedule (a card waiting, a watcher hit, a
+ * Quiet hours: pushes that the owner didn't schedule (a card waiting, a watcher hit, a
  * call ending) are held and released together when quiet hours end. The brief and the owner's
  * own routines arrive at the time the owner chose.
  */

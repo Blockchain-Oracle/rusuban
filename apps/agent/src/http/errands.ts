@@ -23,7 +23,7 @@ const inputBody = z.discriminatedUnion('type', [
   z.object({ type: z.literal('back') }),
 ]);
 
-/** Web errands (PLAN S07, surfaces §5): list, detail, live view, take-over. */
+/** Web errands: list, detail, live view, take-over. */
 export function errandRoutes({ db, log }: Deps) {
   const app = new Hono<AppEnv>();
 
@@ -54,7 +54,7 @@ export function errandRoutes({ db, log }: Deps) {
       const closed = new Promise<void>((resolve) => stream.onAbort(resolve));
       const untrack = trackStream(c.get('device').id, () => stream.abort());
       // One write in flight at a time; a slow phone gets the newest frame, never a backlog
-      // (Codex S07 #10). The end of the browser ends the stream.
+      //. The end of the browser ends the stream.
       let writing = false;
       let pending: Frame | null | undefined;
       let lastAt = 0;

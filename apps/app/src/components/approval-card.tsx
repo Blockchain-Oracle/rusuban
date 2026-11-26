@@ -17,7 +17,7 @@ import {
 import { cn } from '@/lib/cn';
 
 /**
- * An approval card (PLAN C4, surfaces §4): the action in plain words, the fields exactly as they
+ * An approval card: the action in plain words, the fields exactly as they
  * will be sent (never JSON), "Because you said …", an honest undo line, and the decision buttons.
  * The same record renders inline in chat (compact) and as the detail sheet/panel (full).
  */
@@ -72,7 +72,7 @@ export function ApprovalCard({
   const secondsLeft = useCountdown(windowEnds);
   const canUndoAfter = a.status === 'done' && a.undo && !(a.undo as { undone?: boolean }).undone;
   // Every field shows, even in chat. If a long text had to be cut, approving happens on the full
-  // card: nobody approves what they couldn't read (Codex S06 #2).
+  // card: nobody approves what they couldn't read.
   const fields = a.preview.fields;
   const cut = compact && fields.some((f) => TRUNCATE.has(f.label) && f.value.length > CUT_AT);
 

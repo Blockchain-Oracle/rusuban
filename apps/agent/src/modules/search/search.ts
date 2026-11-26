@@ -15,7 +15,7 @@ import {
 } from '../../db/schema.ts';
 
 /**
- * Search ⌘K (PLAN §7, surfaces §6): one box over items, jobs (cases, calls, errands, watchers,
+ * Search ⌘K: one box over items, jobs (cases, calls, errands, watchers,
  * code tasks, mini-apps), routines, memory and activity. Every word must appear (in any of a
  * row's fields), matched as a substring, so "spot" finds Spotify; the data is small, so a scan
  * with a cap per kind is fast and needs no index to keep in step.

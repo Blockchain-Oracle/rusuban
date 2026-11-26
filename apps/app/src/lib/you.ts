@@ -4,7 +4,7 @@ import { queryClient } from './query';
 import { useAgent } from './session';
 
 /**
- * The You area (surfaces §6, S09): settings, memory, rules, routines, activity, usage,
+ * The You area: settings, memory, rules, routines, activity, usage,
  * connections, devices, the agent and Rewind, and search. Every list refreshes from the live feed
  * (`routine`, `rule`, `connections`, `activity`, `rewind` events → `['you', …]`).
  */

@@ -1,5 +1,5 @@
 /**
- * Turns a mini-app page into the document the app or a share link shows (PLAN §2.8.13). A CSP
+ * Turns a mini-app page into the document the app or a share link shows. A CSP
  * meta tag goes first, before anything the page wrote (several policies only ever tighten, so the
  * page can't loosen it), and the data is inlined as a script value escaped for HTML, so no row can
  * close the script.
@@ -7,7 +7,7 @@
  * CSP can't stop a page navigating itself (`location = 'https://x/?data=…'`), so the page never
  * runs at the top: it is framed inside a script-free wrapper whose policy allows no frames, and
  * the browser then refuses the framed page's own navigations before any request leaves (checked
- * in Chromium 2026-11-26, Codex S08 #2). Share links serve the wrapper with the same policy as a
+ * in Chromium 2026-11-26). Share links serve the wrapper with the same policy as a
  * header plus `sandbox`.
  */
 

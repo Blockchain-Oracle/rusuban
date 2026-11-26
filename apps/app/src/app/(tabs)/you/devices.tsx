@@ -18,7 +18,7 @@ type Device = DeviceView & { lastSeenAt: number | null; revokedAt: number | null
 
 const ICON = { ios: Smartphone, android: Smartphone, web: Globe, cli: Terminal } as const;
 
-/** Devices (surfaces §6, C16): who can reach your agent, and adding one safely. */
+/** Devices: who can reach your agent, and adding one safely. */
 export default function DevicesScreen() {
   const agent = useAgent();
   const { device, signOut } = useSession();
@@ -64,7 +64,7 @@ export default function DevicesScreen() {
         label="Unpair this device"
         tone="danger"
         onPress={async () => {
-          // Cancel this device's token on the agent too, not just here (C16).
+          // Cancel this device's token on the agent too, not just here.
           if (device)
             await api(agent, `/api/devices/${device.id}`, { method: 'DELETE' }).catch(() => {});
           await signOut();

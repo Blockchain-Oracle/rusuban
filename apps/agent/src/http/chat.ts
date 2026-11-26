@@ -13,7 +13,7 @@ import { conversations } from '../db/schema.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 /**
- * Chat (PLAN §2.3). `POST /api/chat` accepts the `useChat` request shape but trusts only the
+ * Chat. `POST /api/chat` accepts the `useChat` request shape but trusts only the
  * newest user message: history lives on the server, never in what the client sends.
  */
 /** A needs-you item the message is about: only its id; the server loads the content. */

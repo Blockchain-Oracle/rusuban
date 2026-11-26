@@ -26,7 +26,7 @@ import { recordUnits } from '../usage/usage.ts';
 import { browsers, type ElementFacts, LiveBrowser } from './browser.ts';
 
 /**
- * Web errands and shopping (PLAN C8, S07, §2.8.2). An errand runs only after its plan card is
+ * Web errands and shopping. An errand runs only after its plan card is
  * approved: goal, sites, what it may do, budget. A sub-agent then drives a real browser one
  * action at a time from an AI aria snapshot. Code, not the model, holds the lines:
  * - it only goes to the plan's sites;
@@ -148,7 +148,7 @@ export async function draftErrand(
     : shopping
       ? (['browse', 'search', 'add_to_cart'] as const)
       : (['browse', 'search'] as const);
-  // A budget without a currency would silently mean "no limit": refuse it (Codex S07 #7).
+  // A budget without a currency would silently mean "no limit": refuse it.
   if (input.budget?.trim() && !validateBudget(input.budget.trim()))
     throw new Error('Write the budget with its currency, like £50 or $120.');
   const id = randomUUID();
@@ -304,7 +304,7 @@ async function runErrand(db: Db, config: Config, id: string, log: (m: string) =>
     await live?.close();
     if (sessionId) {
       await releaseSession(gw, sessionId, log);
-      // Browser minutes for Usage, on the errand (C14).
+      // Browser minutes for Usage, on the errand.
       recordUnits(db, {
         service: 'browserbase',
         unit: 'minute',
@@ -350,7 +350,7 @@ async function loop(
 ) {
   const plan = e.plan;
   const notes: string[] = [];
-  // One deadline for everything the run does: model calls stop with the session (Codex S07 #9).
+  // One deadline for everything the run does: model calls stop with the session.
   const deadline = AbortSignal.timeout(Math.max(1_000, timeLeft(startedAt)));
   let budget = MAX_STEPS;
   let extended = false;
@@ -408,7 +408,7 @@ async function loop(
       continue;
     }
     // The owner may have taken over or stopped it while the model was thinking: they win, and
-    // nothing decided before that is acted on (Codex S07 #5).
+    // nothing decided before that is acted on.
     if (getErrand(db, e.id)?.status !== 'running') continue;
     if (d.note) step(db, e.id, d.note);
 
@@ -460,7 +460,7 @@ async function act(
 ): Promise<string> {
   const plan = e.plan;
   const line = d.ref ? refLine(snapshot, d.ref) : null;
-  // Facts about the element come from the DOM, never from page text (Codex S07 #2).
+  // Facts about the element come from the DOM, never from page text.
   const facts = d.ref ? await live.describe(d.ref).catch(() => null) : null;
   // The agent never types or clicks inside a frame from another site (an embedded form).
   if (facts?.frameUrl && !domainAllowed(facts.frameUrl, plan.domains) && d.action !== 'scroll')
@@ -564,7 +564,7 @@ async function act(
 /**
  * The cart total, read by code from the page: amounts on a "Total" line or just below it
  * (tables put the figure in the next cell). The largest such figure is the grand total, so an
- * item price is never mistaken for it (Codex S07 #7).
+ * item price is never mistaken for it.
  */
 export function cartTotal(snapshot: string, currency: string | null): Money | null {
   const lines = snapshot.split('\n');
@@ -600,7 +600,7 @@ async function askOwner(
 /**
  * A submission becomes its own card, bound to what it sends: the button, the page, and the form's
  * fields and values as they are now (secrets masked). Approved, the element is checked again
- * right before pressing; if anything it would send changed, it is not pressed (Codex S07 #4).
+ * right before pressing; if anything it would send changed, it is not pressed.
  */
 async function askCard(
   db: Db,
@@ -683,7 +683,7 @@ async function notify(db: Db, config: Config, id: string, title: string) {
 // ── Wiring ─────────────────────────────────────────────────────────────────
 
 export function wireErrands(db: Db, config: Config, log: (m: string) => void): void {
-  // An edited plan card: the errand follows the new card and its plan (Codex S07 #8).
+  // An edited plan card: the errand follows the new card and its plan.
   onReplaced((before, after) => {
     if (before.kind !== 'errand.plan' || !before.jobId) return;
     const e = getErrand(db, before.jobId);

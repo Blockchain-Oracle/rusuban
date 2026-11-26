@@ -88,7 +88,7 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`caller agent: ${agentName()} → ${agentId}`);
     return number ? 0 : 1;
   }
-  // The workshop (S08): signed status, the coding agents it can run, and whether Codex is
+  // The workshop: signed status, the coding agents it can run, and whether Codex is
   // signed in. No job is started.
   if (command === 'workshop-check') {
     const { workshopStatus, workshopConfigured } = await import('./integrations/workshop.ts');

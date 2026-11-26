@@ -22,7 +22,7 @@ import { SessionProvider } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync();
 
-/** A push deep link to /approval/<id> keeps the tabs behind the sheet (PLAN §6). */
+/** A push deep link to /approval/<id> keeps the tabs behind the sheet. */
 export const unstable_settings = { anchor: '(tabs)' };
 
 const brandNav = (dark: boolean) => {

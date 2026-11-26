@@ -5,7 +5,7 @@ import { type RuleEffect, rules } from '../db/schema.ts';
 import type { ActionKind, Resolved } from './kinds.ts';
 
 /**
- * The gate every proposal passes before it becomes a card (PLAN §2.4.1, §2.8.7). Order: the
+ * The gate every proposal passes before it becomes a card. Order: the
  * locked floor, then rules (strictest wins), then for a rule-allowed action the taint, recipient
  * and trust checks. "run" happens only when a rule allows it and every check passes.
  */
@@ -33,7 +33,7 @@ export interface GateInput {
 
 export interface GateDeps {
   db: Db;
-  /** True when the address appears in the owner's own sent mail (§2.8.7). */
+  /** True when the address appears in the owner's own sent mail. */
   knownRecipient: (address: string) => Promise<boolean>;
   /** Jev's probability that the owner's words ask for this action; null = can't tell. */
   ownerAsked: (ownerText: string, action: string) => Promise<number | null>;
@@ -87,7 +87,7 @@ const MONTHS = [
 ];
 
 /**
- * Hard terms code compares for an auto-run (§2.4.2): recipients must match exactly when the owner
+ * Hard terms code compares for an auto-run: recipients must match exactly when the owner
  * typed addresses, or by name otherwise (and still be in sent mail); a calendar time must match a
  * date or weekday the owner wrote. Any mismatch keeps it on the card.
  */
@@ -127,7 +127,7 @@ export async function gate(input: GateInput, deps: GateDeps): Promise<GateResult
   const target = input.resolved?.target ?? spec.target(args);
   const recipients = input.resolved?.recipients ?? spec.recipients?.(args) ?? [];
   const matched = matchingRules(deps.db, spec.kind, target, input.conversationId);
-  // A deny rule wins over everything, the floor included (strictest wins, §2.4.1).
+  // A deny rule wins over everything, the floor included (strictest wins).
   const deny = matched.find((r) => r.effect === 'deny');
   if (deny) return { verdict: 'deny', reasons: ['A rule of yours blocks this.'], ruleId: deny.id };
   const floor = spec.floor?.(args);

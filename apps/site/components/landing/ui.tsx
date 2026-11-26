@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
-/** Small shared pieces of the landing (ChronoTask: pill labels, white logo tiles, two-tone type). */
+/** Small shared pieces of the landing (pill labels, white logo tiles, two-tone type). */
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
 }
 
-/** ChronoTask's pill section label, with a status dot (21st "Pill" 1600, our tokens). */
+/** A pill section label, with a status dot. */
 export function Pill({
   children,
   dot = 'primary',
@@ -61,7 +61,7 @@ export function Mark({ size = 36 }: { size?: number }) {
   return <img src="/mark.svg" alt="Rusuban" width={size} height={size} />;
 }
 
-/** "Muted words, ink words" headings (ChronoTask). */
+/** "Muted words, ink words" headings. */
 export function TwoTone({
   muted,
   ink,
@@ -99,7 +99,7 @@ export function Section({
   );
 }
 
-/** Numbered square priority badge (ChronoTask). */
+/** Numbered square priority badge. */
 export function Badge({ n, tone }: { n: number; tone: 'red' | 'orange' | 'yellow' | 'green' }) {
   const bg = { red: '#FF4A2A', orange: '#FC9C06', yellow: '#F7C531', green: '#2BB673' }[tone];
   return (

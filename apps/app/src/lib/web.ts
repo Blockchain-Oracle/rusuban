@@ -7,7 +7,7 @@ import { parseBlock } from './live';
 import { queryClient } from './query';
 import { useAgent } from './session';
 
-/** Watchers and web errands (PLAN C8). Page text and step notes are shown as plain text. */
+/** Watchers and web errands. Page text and step notes are shown as plain text. */
 
 export type WatcherKind = 'price_below' | 'in_stock' | 'change' | 'match';
 export interface Watcher {
@@ -193,7 +193,7 @@ export interface Frame {
 }
 
 /**
- * The live view stream (D26): screencast frames from the errand's browser, while the screen is
+ * The live view stream: screencast frames from the errand's browser, while the screen is
  * open and the app is in the foreground. Frames are never stored.
  */
 export function useLiveFrames(
@@ -218,7 +218,7 @@ export function useLiveFrames(
     if (!enabled || !active || ended) return;
     const controller = new AbortController();
     void (async () => {
-      // Reconnects after a drop, backing off; stops when the browser ends (Codex S07 #11).
+      // Reconnects after a drop, backing off; stops when the browser ends.
       for (let attempt = 0; !controller.signal.aborted; attempt++) {
         try {
           const res = await openStream(

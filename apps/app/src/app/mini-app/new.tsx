@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 import { useDatasets, useNewMiniApp } from '@/lib/code';
 import { RequirePaired } from '@/lib/session';
 
-/** A new mini-app (PLAN C10): what it should show and which of your data it may see. */
+/** A new mini-app: what it should show and which of your data it may see. */
 export default function NewMiniAppScreen() {
   return (
     <RequirePaired>

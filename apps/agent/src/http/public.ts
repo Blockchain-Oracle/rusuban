@@ -52,7 +52,7 @@ const RECENT_SHOWN = 30;
 const PUBLIC_RATE_PER_MINUTE = 60;
 
 /**
- * The redacted live view (PLAN C17, §2.8.10–11): polled JSON, never a held-open stream, so a
+ * The redacted live view: polled JSON, never a held-open stream, so a
  * judge's open tab doesn't keep the Sprite awake. GET only, any origin, allowlisted fields only.
  */
 export function publicRoutes({ db, config }: Deps) {
@@ -83,7 +83,7 @@ export function publicRoutes({ db, config }: Deps) {
       const c = id ? db.select().from(cases).where(eq(cases.id, id)).get() : undefined;
       if (!c) return null;
       // Only a business that sent from its own domain is named; a person (free mail, an address
-      // in the name) stays "a merchant" (Codex S10 #2).
+      // in the name) stays "a merchant".
       const business =
         c.merchantDomain && !FREE_MAIL.has(c.merchantDomain) && !/[@\d]{3,}|@/.test(c.merchant)
           ? c.merchant.slice(0, 40)

@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/text';
 import { headline, useMoney, useScan } from '@/lib/money';
 
 /**
- * Money found (surfaces §2, C6): the ChronoTask orange card. One big number owed to the owner,
+ * Money found: the orange card. One big number owed to the owner,
  * the count of open cases, Review; before any case, an honest "No money found yet · Scan".
  */
 export function MoneyCard() {

@@ -4,7 +4,7 @@ import type { Approval } from './approvals';
 import { queryClient } from './query';
 import { useAgent } from './session';
 
-/** Money back (PLAN C6) as the agent stores it. Merchant text is shown as plain text only. */
+/** Money back as the agent stores it. Merchant text is shown as plain text only. */
 export type CaseKind =
   | 'refund_owed'
   | 'bill_increase'

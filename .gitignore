@@ -27,3 +27,6 @@ web-build/
 # release artifacts are built for the site at deploy time
 apps/site/public/releases/
 apps/site/public/install.sh
+
+# Owner notes, kept local
+SETUP.md

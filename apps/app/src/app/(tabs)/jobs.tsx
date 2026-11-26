@@ -51,7 +51,7 @@ import {
 } from '@/lib/web';
 
 /**
- * Jobs (surfaces §5): every multi-step piece of work the agent runs. Money back is the first
+ * Jobs: every multi-step piece of work the agent runs. Money back is the first
  * kind: totals, open and closed cases, and a scan on demand. Calls, errands, code and mini-apps
  * join here as they are built.
  */
@@ -132,7 +132,7 @@ export default function JobsScreen() {
   );
 }
 
-/** Code tasks (C9): the coding agent, its repos, and every task with its diff size or PR. */
+/** Code tasks: the coding agent, its repos, and every task with its diff size or PR. */
 function CodeSection() {
   const basics = useCodeBasics();
   const q = useCodeTasks();
@@ -217,7 +217,7 @@ function CodeSection() {
   );
 }
 
-/** Mini-apps (C10): small read-only pages built from your own data. */
+/** Mini-apps: small read-only pages built from your own data. */
 function MiniAppsSection() {
   const q = useMiniApps();
   const items = q.data?.items ?? [];
@@ -270,7 +270,7 @@ function MiniAppsSection() {
   );
 }
 
-/** Errands (C8): browser runs, live ones first. */
+/** Errands: browser runs, live ones first. */
 function ErrandsSection() {
   const q = useErrands();
   const items = q.data?.items ?? [];
@@ -310,7 +310,7 @@ function ErrandsSection() {
   );
 }
 
-/** Watchers (C8): pages checked on a schedule, with a form to add one. */
+/** Watchers: pages checked on a schedule, with a form to add one. */
 function WatchersSection() {
   const q = useWatchers();
   const [adding, setAdding] = useState(false);
@@ -478,7 +478,7 @@ function NewWatcher({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Calls (C7): every call the agent placed or proposed, newest first. */
+/** Calls: every call the agent placed or proposed, newest first. */
 function CallsSection() {
   const q = useCalls();
   const items = q.data?.items ?? [];

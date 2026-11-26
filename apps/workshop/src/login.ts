@@ -7,7 +7,7 @@ import type { Paths } from './config.ts';
 import { baseEnv, run, stripAnsi } from './proc.ts';
 
 /**
- * "Sign in with your ChatGPT subscription" (PLAN S08). The workshop runs
+ * "Sign in with your ChatGPT subscription". The workshop runs
  * `codex login --device-auth`; the app shows the link and one-time code Codex prints; the owner
  * approves at OpenAI; Codex writes its sign-in to this Sprite's own Codex home. The token never
  * leaves the workshop: the agent and the app only ever see the link, the code and the state.

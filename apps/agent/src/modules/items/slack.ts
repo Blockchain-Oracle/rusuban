@@ -8,7 +8,7 @@ import { clip, minutes, toMs, withPoll } from './sources.ts';
 import { upsertItem } from './store.ts';
 
 /**
- * Slack poller (PLAN S04, every 15 min): messages that mention the owner and direct messages to
+ * Slack poller (every 15 min): messages that mention the owner and direct messages to
  * them, found with `search.messages` through the Slack connector (methods are called as
  * `/<method>`). The connector's scopes cannot read DM history directly; search covers both.
  */

@@ -54,7 +54,7 @@ const STARTED_LABEL: Record<string, string> = {
   system: 'Rusuban',
 };
 
-/** Activity (surfaces §6, C14): every wake, read, decision and action, with what you said. */
+/** Activity: every wake, read, decision and action, with what you said. */
 export default function ActivityScreen() {
   const agent = useAgent();
   const params = useLocalSearchParams<{ q?: string }>();

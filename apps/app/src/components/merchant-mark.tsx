@@ -19,7 +19,7 @@ const DOMAIN_LOGO: Record<string, string> = {
 const TONES = ['#097BFF', '#FC9C06', '#1EC7FA', '#343233', '#2BB673', '#FF4A2A'];
 
 /**
- * A merchant's mark (R11): the real logo when we have it, otherwise a monogram on a colour fixed
+ * A merchant's mark: the real logo when we have it, otherwise a monogram on a colour fixed
  * by the domain, so the same merchant always looks the same. Never a made-up logo.
  */
 export function MerchantMark({

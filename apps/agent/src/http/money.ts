@@ -22,7 +22,7 @@ import type { AppEnv, Deps } from './context.ts';
 const resolveBody = z.object({ amount: z.string().trim().max(40).optional() });
 const which = z.enum(['open', 'closed', 'all']).catch('all');
 
-/** Money back (PLAN S05, surfaces §5): the Money card, the list, a case, and its actions. */
+/** Money back: the Money card, the list, a case, and its actions. */
 export function moneyRoutes({ db, config, worker, log }: Deps) {
   const app = new Hono<AppEnv>();
 

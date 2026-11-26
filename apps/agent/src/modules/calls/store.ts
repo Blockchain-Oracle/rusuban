@@ -4,7 +4,7 @@ import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import type { Db } from '../../db/client.ts';
 import { type CallStatus, calls } from '../../db/schema.ts';
 
-/** Phone calls (PLAN C7, S06): one row per call, from its card to its transcript. */
+/** Phone calls: one row per call, from its card to its transcript. */
 
 export type Call = typeof calls.$inferSelect;
 export const LIVE: CallStatus[] = ['dialing', 'in_progress', 'processing'];

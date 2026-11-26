@@ -3,7 +3,7 @@ import { api } from './api';
 import { queryClient } from './query';
 import { useAgent } from './session';
 
-/** A needs-you item (PLAN C2) as the agent stores it. Text fields are shown as plain text only. */
+/** A needs-you item as the agent stores it. Text fields are shown as plain text only. */
 export interface Item {
   id: string;
   source: 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack' | 'watcher';
@@ -96,7 +96,7 @@ type ItemAction =
 /**
  * Hide (30 days), snooze or mark done — for one item or a whole group in one mutation. The rows
  * leave the list at once; on failure exactly those rows come back, whatever else changed in the
- * meantime (Codex S04 #16).
+ * meantime.
  */
 export function useItemAction() {
   const agent = useAgent();
@@ -213,7 +213,7 @@ export function useMoveItem() {
 /**
  * What "Reply / Ask" writes in the composer: the owner's intent only. The item itself travels
  * by id and reaches the model as someone else's data, so a crafted subject can never pass as
- * the owner's own words (Codex S04 #1).
+ * the owner's own words.
  */
 export function startPrompt(i: Item): string {
   if (i.source === 'calendar' && i.detail.needsAnswer) return 'Help me answer this invite.';

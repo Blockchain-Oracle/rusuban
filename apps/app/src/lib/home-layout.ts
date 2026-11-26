@@ -3,7 +3,7 @@ import { queryClient } from './query';
 import { secure } from './storage';
 
 /**
- * Home's Customize (surfaces §2): which cards show and in what order, kept on this device only.
+ * Home's Customize: which cards show and in what order, kept on this device only.
  * "Half" cards sit side by side on wide screens when they are next to each other.
  */
 export type CardKey = 'needs' | 'money' | 'did' | 'calendar' | 'activity';

@@ -2,9 +2,8 @@ import { insideSprite, socketRequest } from './socket.ts';
 
 /**
  * Self-checkpoints through the management socket: `GET /v1/checkpoints` lists them,
- * `POST /v1/checkpoint` creates one and streams NDJSON progress (context/01-sprites-platform/
- * checkpoints.md). Restore is destructive and is done with `sprite-env checkpoints restore`
- * only by the Rewind flow (PLAN S09, §2.8.1).
+ * `POST /v1/checkpoint` creates one and streams NDJSON progress. Restore is destructive and is done with `sprite-env checkpoints restore`
+ * only by the Rewind flow.
  */
 
 export interface CheckpointResult {

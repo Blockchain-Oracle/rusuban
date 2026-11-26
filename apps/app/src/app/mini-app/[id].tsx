@@ -15,7 +15,7 @@ import { timeAgo } from '@/lib/format';
 import { RequirePaired } from '@/lib/session';
 
 /**
- * A mini-app (PLAN C10, D14): the build's steps, then a preview and the publish card, then the
+ * A mini-app: the build's steps, then a preview and the publish card, then the
  * live app with share links you can turn off. The page runs sandboxed and only reads.
  */
 export default function MiniAppScreen() {

@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { ENGINE_LABEL, useCodeSetup, useNewCodeTask } from '@/lib/code';
 import { RequirePaired } from '@/lib/session';
 
-/** A new code task (PLAN C9): pick one of your repos, say what to change. */
+/** A new code task: pick one of your repos, say what to change. */
 export default function NewCodeTaskScreen() {
   return (
     <RequirePaired>

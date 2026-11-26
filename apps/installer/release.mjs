@@ -1,4 +1,4 @@
-// Builds the release visitors install from (PLAN S10): one tarball laid out like the repo
+// Builds the release visitors install from: one tarball laid out like the repo
 // (apps/agent/dist, apps/workshop/dist, scripts/dist) plus the installer, its SHA-256 in
 // latest.json, and install.sh, all into apps/site/public so the site serves them as static files.
 // Run with `pnpm release` from the repo root after `pnpm build:sprite`.

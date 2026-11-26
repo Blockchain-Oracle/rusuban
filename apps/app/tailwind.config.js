@@ -1,4 +1,4 @@
-// Tokens from the ChronoTask family (packages/brand, context/build-research/07-design-direction.md).
+// Rusuban design tokens (packages/brand).
 // Colours are CSS variables so light/dark switch without doubling every class.
 const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 

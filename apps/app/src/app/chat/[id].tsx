@@ -61,7 +61,7 @@ const READ_LABEL: Record<string, string> = {
   remember: 'Remembered that',
 };
 
-/** One conversation (surfaces §3). History lives on the agent; the stream resumes on reopen. */
+/** One conversation. History lives on the agent; the stream resumes on reopen. */
 export default function ChatThreadScreen() {
   return (
     <RequirePaired>
@@ -323,7 +323,7 @@ function LinkChip({ link, name }: { link: string; name: string }) {
   );
 }
 
-/** The live call under its card (C7): status and elapsed time, tap for the transcript. */
+/** The live call under its card: status and elapsed time, tap for the transcript. */
 function CallChip({ id }: { id: string }) {
   const q = useCall(id);
   const c = q.data?.call;

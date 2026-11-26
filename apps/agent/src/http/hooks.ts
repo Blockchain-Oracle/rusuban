@@ -10,7 +10,7 @@ import type { AppEnv, Deps } from './context.ts';
 const SIGNATURE_LIFETIME_MS = 6 * 60_000;
 
 /**
- * Signed inbound calls (PLAN §2.5, §2.7). The tick answers 202 at once and drains due work in
+ * Signed inbound calls. The tick answers 202 at once and drains due work in
  * the background under a lease; the signature is checked against the configured public URL,
  * never the URL seen behind the Sprite proxy, and each signature is accepted only once.
  */

@@ -5,7 +5,7 @@ import { onDrain, onTimer } from '../core/worker.ts';
 import { processOutbox } from './executor.ts';
 import { expireApproval, getApproval } from './store.ts';
 
-/** Reminders at 48 h, expiry at 72 h (PLAN §2.4.9), and the outbox on every drain. */
+/** Reminders at 48 h, expiry at 72 h, and the outbox on every drain. */
 
 onTimer('approval.remind', async (timer, { db, config }) => {
   const a = getApproval(db, timer.ref);
@@ -23,7 +23,7 @@ onTimer('approval.remind', async (timer, { db, config }) => {
 onTimer('approval.expire', async (timer, { db, kick }) => {
   if (expireApproval(db, timer.ref)) {
     const a = getApproval(db, timer.ref);
-    // "Nothing was sent" goes into the conversation; expiry never starts a run (§2.8.15).
+    // "Nothing was sent" goes into the conversation; expiry never starts a run.
     if (a) continueAfter(db, kick ?? (() => undefined), a, 'expired');
   }
   return undefined;

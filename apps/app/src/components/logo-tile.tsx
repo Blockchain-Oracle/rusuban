@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 import { LOGOS } from '@/lib/logos';
 
 /**
- * Real service logos in white rounded tiles, as on the ChronoTask boards. Files come from
+ * Real service logos in white rounded tiles. Files come from
  * packages/brand/logos; a missing logo falls back to the service's initial, never a fake mark.
  */
 export function LogoTile({

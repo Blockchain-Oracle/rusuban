@@ -39,7 +39,7 @@ interface Summary {
   settings: { name: string | null; timezone: string };
 }
 
-/** You (surfaces §6): one hub, a live line per screen, every screen one tap away. */
+/** You: one hub, a live line per screen, every screen one tap away. */
 export default function YouHub() {
   const agent = useAgent();
   const { device } = useSession();

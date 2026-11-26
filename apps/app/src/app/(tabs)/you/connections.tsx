@@ -23,7 +23,7 @@ const STATE: Record<Connection['state'], { label: string; cls: string }> = {
   missing: { label: 'Not set up', cls: 'bg-tab-card text-muted' },
 };
 
-/** Connections (surfaces §6, C15, R6): every account and service, through Sprites connectors. */
+/** Connections: every account and service, through Sprites connectors. */
 export default function ConnectionsScreen() {
   const q = useConnections();
   const act = useConnectionAction();

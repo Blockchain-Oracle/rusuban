@@ -7,7 +7,7 @@ import { type ReactNode, useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
 /**
- * TanStack Query for every resource (PLAN §2.6). Home and Approvals persist for 24 h so the app
+ * TanStack Query for every resource. Home and Approvals persist for 24 h so the app
  * paints yesterday's numbers instantly while the Sprite wakes; the live feed patches the cache.
  */
 

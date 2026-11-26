@@ -4,7 +4,7 @@ import { clock } from '../../core/clock.ts';
 import { localWeekday, nextLocalTime } from '../../core/localtime.ts';
 import type { RoutineDefinition, RoutineSchedule } from '../../db/schema.ts';
 
-/** When routines run, in the owner's timezone (PLAN C13). */
+/** When routines run, in the owner's timezone. */
 
 const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'a time like 08:00');
 

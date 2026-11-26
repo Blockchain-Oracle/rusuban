@@ -2,7 +2,7 @@ import { Share } from 'react-native';
 import type { Agent } from './api';
 
 /**
- * Activity as CSV (surfaces §6). On iOS and Android the file's text goes to the share sheet
+ * Activity as CSV. On iOS and Android the file's text goes to the share sheet
  * (Files, Mail, Notes…), which needs no extra native module in the installed build.
  */
 export async function exportCsv(agent: Agent, query: string): Promise<void> {

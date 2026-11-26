@@ -7,7 +7,7 @@ import { useApproval } from '@/lib/approvals';
 import { RequirePaired } from '@/lib/session';
 
 /**
- * Approval detail (surfaces §4): a native form sheet on iOS/Android, the ChronoTask slide-over
+ * Approval detail: a native form sheet on iOS/Android, a slide-over
  * panel on web. Push notifications deep-link here.
  */
 export default function ApprovalDetailScreen() {

@@ -23,7 +23,7 @@ function migrationsFolder(): string {
 }
 
 /**
- * Opens the database with the busy timeout and WAL set before migrating (PLAN §2.2). One writer
+ * Opens the database with the busy timeout and WAL set before migrating. One writer
  * process (the service); the CLI (`pair`, `devices`) may write briefly alongside it, which WAL and
  * the busy timeout handle.
  */

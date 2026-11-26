@@ -14,7 +14,7 @@ import {
 } from './lib.ts';
 
 /**
- * Day-1 probe (PLAN §11). Read-only or harmless writes only: no email, call, PR or purchase.
+ * Day-1 probe. Read-only or harmless writes only: no email, call, PR or purchase.
  * Results record HTTP status and response *shape*, never the owner's data.
  */
 
@@ -151,9 +151,7 @@ const models: Check[] = [
       });
       return r.ok
         ? pass(`${statusLine(r)} · placeholder key + beta header tolerated`)
-        : fail(
-            `${statusLine(r)} · ${errSnippet(r.text)} → use the header-stripping shim (PLAN §11.2)`,
-          );
+        : fail(`${statusLine(r)} · ${errSnippet(r.text)} → use a header-stripping shim`);
     },
   },
   {

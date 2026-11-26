@@ -14,7 +14,7 @@ import { actionKind, callError, NotRunError, withAllowable } from './kinds.ts';
 import type { Approval } from './store.ts';
 
 /**
- * The executor (PLAN §2.4.7, §2.8.3, §2.8.9). It is not a model tool. It claims a due outbox row,
+ * The executor. It is not a model tool. It claims a due outbox row,
  * consumes the approval with compare-and-set, re-checks the content hash, runs the stored call
  * exactly once and never retries. A failure after the request left is "May have run".
  */
@@ -23,7 +23,7 @@ export type Outcome = 'done' | 'not_run' | 'uncertain';
 type OutcomeListener = (approval: Approval, outcome: Outcome) => void;
 const listeners: OutcomeListener[] = [];
 
-/** Chat continuation subscribes here (an outcome becomes an event message, §2.3). */
+/** Chat continuation subscribes here (an outcome becomes an event message). */
 export function onOutcome(fn: OutcomeListener): void {
   listeners.push(fn);
 }
@@ -166,7 +166,7 @@ async function runOne(
   const claimed = claim(deps.db, row);
   if (!claimed) return false;
   const { o, a } = claimed;
-  // Fault injection (§2.8.17): prove "May have run" by dying between consume and result.
+  // Fault injection: prove "May have run" by dying between consume and result.
   if (
     process.env.RUSUBAN_FAULT === 'crash-after-consume' &&
     deps.config.NODE_ENV !== 'production'
@@ -192,7 +192,7 @@ async function runOne(
         .run();
       return true;
     }
-    // §2.8.9: the payload sent is the payload approved, byte for byte.
+    // The payload sent is the payload approved, byte for byte.
     if (hashOf({ kind: a.kind, payload: o.payload }) !== a.actionHash) {
       finish(deps.db, o, a, 'not_run', { error: 'content changed after approval' });
       return true;
@@ -220,7 +220,7 @@ export async function processOutbox(
   /** Tests pass a gateway; on the Sprite it is discovered. */
   gwOverride?: GatewayClient | null,
 ): Promise<number> {
-  // Right after a cold start, nothing leaves until the Rewind check has run (§2.8.1).
+  // Right after a cold start, nothing leaves until the Rewind check has run.
   if (sendsHeld()) return 0;
   const due = deps.db
     .select()
@@ -237,7 +237,7 @@ export async function processOutbox(
 }
 
 /**
- * Holds a lease from the decision until the send (§2.8.4) and fires the drain when the undo window
+ * Holds a lease from the decision until the send and fires the drain when the undo window
  * ends; the tick sweeper catches anything a pause froze.
  */
 export function armSend(

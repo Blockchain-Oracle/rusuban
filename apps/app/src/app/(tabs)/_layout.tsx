@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { usePendingApprovals } from '@/lib/approvals';
 import { useSession } from '@/lib/session';
 
-/** Native tabs on iOS/Android (PLAN §6): SF Symbols on iOS, Material icons on Android. */
+/** Native tabs on iOS/Android: SF Symbols on iOS, Material icons on Android. */
 export default function TabsLayout() {
   const { status, role } = useSession();
   if (status === 'loading') return <View className="flex-1 bg-canvas" />;

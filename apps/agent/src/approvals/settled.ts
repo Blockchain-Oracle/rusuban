@@ -17,7 +17,7 @@ export function onSettled(fn: Listener): void {
 type Replaced = (before: Approval, after: Approval) => void;
 const replacedListeners: Replaced[] = [];
 
-/** An edit replaced a card with a new one (§2.4.6): whoever tracked the old card follows the new. */
+/** An edit replaced a card with a new one: whoever tracked the old card follows the new. */
 export function onReplaced(fn: Replaced): void {
   replacedListeners.push(fn);
 }

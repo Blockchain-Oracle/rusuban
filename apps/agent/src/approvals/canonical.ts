@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Canonical JSON for approval hashes (PLAN §2.4.3): sorted keys, trimmed strings, lowercased email
+ * Canonical JSON for approval hashes: sorted keys, trimmed strings, lowercased email
  * addresses, ISO dates, no undefined. Two proposals that mean the same thing hash the same.
  */
 

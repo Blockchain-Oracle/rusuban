@@ -2,7 +2,7 @@ import { streamingFetch } from './net';
 
 /**
  * The agent API client. The agent sleeps when idle; the first request wakes it (1–2 s cold), so
- * callers show "Waking your agent…" only after WAKING_AFTER_MS (PLAN §2.6).
+ * callers show "Waking your agent…" only after WAKING_AFTER_MS.
  */
 export const WAKING_AFTER_MS = 400;
 /** A Sprite pauses after about 30 s with no requests; anything heard more recently means awake. */

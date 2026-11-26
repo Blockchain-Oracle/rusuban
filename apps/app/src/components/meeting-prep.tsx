@@ -16,7 +16,7 @@ interface Prep {
 }
 
 /**
- * The prep under the next meeting (PLAN S04): the agent's one-line note, the Drive docs that
+ * The prep under the next meeting: the agent's one-line note, the Drive docs that
  * look related, and the last email with the attendees. "Prep me" opens a chat about it.
  */
 export function MeetingPrep({ event }: { event: Item }) {

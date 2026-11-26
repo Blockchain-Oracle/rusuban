@@ -5,7 +5,7 @@ import type { Db } from '../db/client.ts';
 /**
  * Box through the Sprites connector (probe 2026-11-25): API under /2.0, uploads under /upload,
  * no deletes or sharing changes forwarded. Everything the agent keeps in Box lives under the
- * owner's own `Rusuban/` folder: `Ledger/` (S01) and `Cases/` (S05). Links point at the owner's
+ * owner's own `Rusuban/` folder: `Ledger/` and `Cases/`. Links point at the owner's
  * Box web app (the connector refuses shared links).
  */
 

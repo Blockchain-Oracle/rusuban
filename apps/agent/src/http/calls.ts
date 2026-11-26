@@ -45,7 +45,7 @@ const CASE_GOAL: Record<CaseKind, { topic: string; goal: string; mayAgree: strin
   },
 };
 
-/** Phone calls (PLAN S06, surfaces §5). */
+/** Phone calls. */
 export function callRoutes({ db, config, log }: Deps) {
   const app = new Hono<AppEnv>();
 

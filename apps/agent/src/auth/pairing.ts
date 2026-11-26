@@ -6,7 +6,7 @@ import type { Db } from '../db/client.ts';
 import { type DevicePlatform, type DeviceRole, devices, pairingCodes } from '../db/schema.ts';
 
 /**
- * Pairing codes and device tokens (PLAN §2.7, §2.8.14). A code is 6 digits, lives 10 minutes,
+ * Pairing codes and device tokens. A code is 6 digits, lives 10 minutes,
  * works once, and dies after 5 wrong guesses. A wrong guess can't be tied to one code, so every
  * live code counts it; with one code open at a time (the usual case) that is exact.
  */

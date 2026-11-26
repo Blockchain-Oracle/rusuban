@@ -7,7 +7,7 @@ import { z } from 'zod';
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(SPRITE.httpPort),
   /**
-   * The request-signing secret shared with the agent: the one secret on this Sprite (PLAN §2.1).
+   * The request-signing secret shared with the agent: the one secret on this Sprite.
    * Without it every route except /health answers 503.
    */
   WORKSHOP_SECRET: z

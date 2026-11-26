@@ -3,7 +3,7 @@ import type { GatewayClient } from '@rusuban/sprites';
 
 /**
  * TypeSafe Jev (`POST /v1/systemone`): judgement questions answered with calibrated confidence
- * (PLAN §2.3). Jev never does arithmetic or dates; code does those.
+ *. Jev never does arithmetic or dates; code does those.
  */
 
 export type JevQuestion =
@@ -30,7 +30,7 @@ export async function jevAsk(
 
 /**
  * Did the owner themselves state this fact in their own words? Guards the `remember` tool, so
- * text from an email the model read can never become a lasting "owner fact" (Codex S04 #2).
+ * text from an email the model read can never become a lasting "owner fact".
  */
 export async function ownerStated(
   gw: GatewayClient,
@@ -59,7 +59,7 @@ export async function ownerStated(
 
 /**
  * "Because you said": does the owner's own text ask for this action? Only the owner's words go
- * in, never tool output (PLAN §2.4.2). Returns Jev's yes-probability, or null if Jev can't answer.
+ * in, never tool output. Returns Jev's yes-probability, or null if Jev can't answer.
  */
 export async function ownerAsked(
   gw: GatewayClient,

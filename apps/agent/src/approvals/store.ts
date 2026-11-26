@@ -22,7 +22,7 @@ import {
 import { replaced } from './settled.ts';
 
 /**
- * The approval lifecycle (PLAN §2.4): propose → pending → decide → outbox → executor. Every
+ * The approval lifecycle: propose → pending → decide → outbox → executor. Every
  * transition is a compare-and-set on `status`, so a double tap or a second device can't apply a
  * decision twice. The model only ever reaches `propose`.
  */
@@ -31,7 +31,7 @@ export type Approval = typeof approvals.$inferSelect;
 
 /** Kind of the card that turns an "Always allow" into a rule; decided from another device. */
 export const RULE_ADD = 'rule.add';
-/** Kind of the card that adds an owner device; decided from another device (§2.8.12). */
+/** Kind of the card that adds an owner device; decided from another device. */
 export const DEVICE_ADD = 'device.add';
 /** Cards the requesting device can't approve itself. */
 const OTHER_DEVICE = new Set([RULE_ADD, DEVICE_ADD]);
@@ -167,7 +167,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
           .get();
         if (same) {
           if (same.actionHash !== actionHash)
-            throw new Error('tool call re-proposed with different content (§2.4.3)');
+            throw new Error('tool call re-proposed with different content');
           return { status: 'pending_approval', approval: same, reused: true };
         }
       }
@@ -187,7 +187,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
         (a) => a.status === 'denied' && (a.decidedAt ?? 0) > input.ownerMessageAt,
       );
       if (declined) return { status: 'already_declined', approvalId: declined.id };
-      // §2.8.6: an interrupted run must not get the same thing approved twice.
+      // An interrupted run must not get the same thing approved twice.
       const done = twins.find(
         (a) =>
           (DONE_LIKE as readonly string[]).includes(a.status) &&
@@ -197,7 +197,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
 
       // An edit replaces its card only if that card is still waiting: approved meanwhile (the edit
       // took a moment to look the target up) means the edit loses and nothing new is created, so
-      // two cards can never both run (Codex S06 #1).
+      // two cards can never both run.
       if (input.supersedesId) {
         const old = tx
           .update(approvals)
@@ -210,7 +210,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
         announce(tx as unknown as Db, old);
       }
       const auto = input.gate.verdict === 'run';
-      // An auto-run rests on the owner's earlier decision: the rule's own basis (§2.8.7, S09).
+      // An auto-run rests on the owner's earlier decision: the rule's own basis.
       const basis =
         auto && input.gate.ruleId ? ruleBasis(tx as unknown as Db, input.gate.ruleId) : null;
       const row = tx
@@ -270,7 +270,7 @@ function pushNewCard(db: Db, config: Config, card: Approval): void {
   });
 }
 
-/** Reminder at 48 h and expiry at 72 h for any card that waits on the owner (§2.4.9). */
+/** Reminder at 48 h and expiry at 72 h for any card that waits on the owner. */
 function scheduleApprovalTimers(db: Db, row: Approval): void {
   scheduleTimer(db, { kind: 'approval.remind', ref: row.id, dueAt: row.remindAt ?? row.expiresAt });
   scheduleTimer(db, { kind: 'approval.expire', ref: row.id, dueAt: row.expiresAt });
@@ -303,7 +303,7 @@ export function ruleBasis(db: Db, ruleId: number): string | null {
 
 /**
  * A rule the owner adds from the Rules screen that allows something without asking: like an
- * "Always allow", it is a card only a different paired device can confirm (§2.8.12).
+ * "Always allow", it is a card only a different paired device can confirm.
  */
 export function proposeRuleCard(
   db: Db,
@@ -354,7 +354,7 @@ export type DecideResult =
 
 /**
  * Applies a decision with compare-and-set on `pending`. "Always" approves this action once and
- * opens a rule card that only a different paired device can confirm (§2.8.12).
+ * opens a rule card that only a different paired device can confirm.
  */
 export function decide(
   db: Db,
@@ -485,7 +485,7 @@ export function decide(
 }
 
 /**
- * Edit before approve (§2.4.6): a new approval with the edited fields supersedes the old one. The
+ * Edit before approve: a new approval with the edited fields supersedes the old one. The
  * target is looked up again on the server (the edited card shows what Gmail says, never the old
  * binding), and the new card keeps the old one's job (a money-back case follows its claim).
  */
@@ -560,7 +560,7 @@ export function withdrawApproval(db: Db, id: string, why: string): boolean {
   return true;
 }
 
-/** 72-hour expiry (§2.4.9): nothing was sent; no run is started (§2.8.15). */
+/** 72-hour expiry: nothing was sent; no run is started. */
 export function expireApproval(db: Db, id: string): boolean {
   const row = db
     .update(approvals)

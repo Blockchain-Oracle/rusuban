@@ -24,7 +24,7 @@ import {
 import { RequirePaired } from '@/lib/session';
 
 /**
- * Case detail (surfaces §5, C6): the ChronoTask slide-over on web, a form sheet on native. The
+ * Case detail: a slide-over on web, a form sheet on native. The
  * drafted claim is the live approval card itself (approve, edit or deny right here); the timeline
  * runs found → drafted → sent → chased → replied → resolved.
  */
@@ -331,7 +331,7 @@ function Detail({
             <Text className="text-[13px] text-muted" numberOfLines={1}>
               {email.from} · {email.subject}
             </Text>
-            {/* Merchant text: always plain text (PLAN §2.8.12). */}
+            {/* Merchant text: always plain text. */}
             <Text selectable className="text-[14px] leading-6 text-ink" numberOfLines={30}>
               {email.text
                 .replace(/[ \t]+\n/g, '\n')

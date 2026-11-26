@@ -19,7 +19,7 @@ const schema = z.object({
         .filter(Boolean),
     ),
   RUSUBAN_VERSION: z.string().default('dev'),
-  /** Which AI service runs the brain, chosen at setup (PLAN D23). Empty until one is connected. */
+  /** Which AI service runs the brain, chosen at setup. Empty until one is connected. */
   BRAIN_PROVIDER: z
     .enum(['ollama', 'gemini', 'anthropic', 'openai', ''])
     .default('')
@@ -43,7 +43,7 @@ const schema = z.object({
   OWNER_TIMEZONE: z.string().default('UTC'),
   /**
    * QStash signing keys: verify-only secrets, the one kind of secret kept on the Sprite
-   * (PLAN §2.1). Written to secrets.env by the installer's qstash step.
+   *. Written to secrets.env by the installer's qstash step.
    */
   QSTASH_CURRENT_SIGNING_KEY: z
     .string()
@@ -53,7 +53,7 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
-  /** The workshop's public URL and the request-signing secret it shares with the agent (S08). */
+  /** The workshop's public URL and the request-signing secret it shares with the agent. */
   WORKSHOP_URL: z
     .string()
     .url()

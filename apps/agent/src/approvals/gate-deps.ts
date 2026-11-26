@@ -9,7 +9,7 @@ import type { GateDeps } from './gate.ts';
 export function gateDeps(db: Db, gw: GatewayClient, config: Config): GateDeps {
   return {
     db,
-    // "Known" means the owner has written to this address before (§2.8.7).
+    // "Known" means the owner has written to this address before.
     knownRecipient: async (address) => {
       try {
         const data = await composioExecute<{ messages?: unknown[] }>(gw, config, {

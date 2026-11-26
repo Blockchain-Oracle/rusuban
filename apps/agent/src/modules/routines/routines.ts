@@ -26,7 +26,7 @@ import { claimLimitNotice, overLimit } from '../usage/usage.ts';
 import { everyText, nextRun, scheduleText } from './schedule.ts';
 
 /**
- * Routines (PLAN C13): one list of everything that runs on its own. The brief and the checks are
+ * Routines: one list of everything that runs on its own. The brief and the checks are
  * built in (switch, interval or time, Run now, history, Edit with Undo); the owner's own routines
  * ("every Friday at 5pm, tell me what money came back") run their words as a chat that only
  * reports (`tell`) or may propose actions (`act`, every action still asks); watchers and
@@ -354,7 +354,7 @@ export function deleteRoutine(db: Db, id: string): boolean {
 
 // ── Run now and history ────────────────────────────────────────────────────────
 
-/** Runs the owner started by hand: they go ahead even past the monthly limit (C14). */
+/** Runs the owner started by hand: they go ahead even past the monthly limit. */
 const manual = new Set<string>();
 
 /** Parses a routine key into its timer (kind, ref), or null for a key that runs nothing. */
@@ -427,7 +427,7 @@ export function installRoutinePolicy(config: Config): void {
     skip(timer, { db }) {
       const key = timerKey(timer);
       // A routine run started by hand is let through here and used up by its handler, which
-      // also runs it once when the routine is switched off (Codex S09 #11).
+      // also runs it once when the routine is switched off.
       const byHand = timer.kind === 'routine.run' ? manual.has(key) : manual.delete(key);
       const sys = SYSTEM_BY_KIND.get(timer.kind);
       if (sys && !byHand) {

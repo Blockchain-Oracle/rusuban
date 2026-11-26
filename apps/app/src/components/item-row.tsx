@@ -9,7 +9,7 @@ import { timeAgo } from '@/lib/format';
 import { canReply, type Item, SOURCE_LOGO, useItemAction } from '@/lib/items';
 
 /**
- * One needs-you row (surfaces §2): logo, sender, why, and the actions that fit the item.
+ * One needs-you row: logo, sender, why, and the actions that fit the item.
  * Mail from a person gets Reply; notices get Ask. Repeats of one notice arrive as a group and
  * every action applies to the whole group.
  */

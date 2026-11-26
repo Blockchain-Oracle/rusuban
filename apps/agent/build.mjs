@@ -1,6 +1,6 @@
 // Bundles our code (and workspace packages) into dist/server.mjs; third-party packages stay
 // external and are installed on the Sprite with `npm ci --omit=dev`, so native modules such as
-// better-sqlite3 get their Linux builds (PLAN §3 Bundle row, §8).
+// better-sqlite3 get their Linux builds.
 
 import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -36,7 +36,7 @@ await writeFile(
   new URL('./dist/package.json', import.meta.url),
   `${JSON.stringify(runtime, null, 2)}\n`,
 );
-// Migrations ship beside the bundle; the agent runs them at boot (PLAN §2.2).
+// Migrations ship beside the bundle; the agent runs them at boot.
 await rm(new URL('./dist/drizzle', import.meta.url), { recursive: true, force: true });
 await cp(new URL('./drizzle', import.meta.url), new URL('./dist/drizzle', import.meta.url), {
   recursive: true,
@@ -44,7 +44,7 @@ await cp(new URL('./drizzle', import.meta.url), new URL('./dist/drizzle', import
 console.log(
   `[build] dist/server.mjs + drizzle/ + runtime package.json (${external.length} external deps)`,
 );
-// A lockfile beside it, so the Sprite installs exactly these versions with `npm ci` (Codex S10).
+// A lockfile beside it, so the Sprite installs exactly these versions with `npm ci`.
 execFileSync(
   'npm',
   ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'],

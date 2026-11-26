@@ -15,7 +15,7 @@ const EFFECT_CLS: Record<RuleView['effect'], string> = {
   handoff: 'bg-tab-card text-muted',
 };
 
-/** Rules (surfaces §6, C12, R2): the locked floor, your rules, and what would happen. */
+/** Rules: the locked floor, your rules, and what would happen. */
 export default function RulesScreen() {
   const q = useRules();
   const d = q.data;

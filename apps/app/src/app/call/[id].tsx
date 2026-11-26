@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn';
 import { RequirePaired } from '@/lib/session';
 
 /**
- * Call detail (surfaces §5, C7): the call card while it waits for the owner's OK, a live status
+ * Call detail: the call card while it waits for the owner's OK, a live status
  * with elapsed time while it rings and talks, then the summary, what was agreed, and the
  * transcript. Everything the other side said is shown as plain text.
  */

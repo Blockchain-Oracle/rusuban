@@ -1,7 +1,7 @@
 import { useColorScheme } from 'react-native';
 
 /**
- * A mini-app on the web (PLAN §2.8.13): `sandbox="allow-scripts"` without allow-same-origin gives
+ * A mini-app on the web: `sandbox="allow-scripts"` without allow-same-origin gives
  * it an opaque origin (no cookies, no storage, no access to this app). The document is the
  * agent's wrapper: a script-free page whose policy allows no network and no frames, with the
  * mini-app framed inside it, so the mini-app can't navigate itself to send data out.

@@ -21,7 +21,7 @@ const decideBody = z.object({
 const editBody = z.object({ args: z.record(z.string(), z.unknown()) });
 const RECENT = 50;
 
-/** Owner decisions on approval cards (PLAN §2.4, C4). Every write is compare-and-set. */
+/** Owner decisions on approval cards. Every write is compare-and-set. */
 export function approvalRoutes({ db, config, worker, log }: Deps) {
   const app = new Hono<AppEnv>();
   const kick = (reason: string) => worker.kick(reason);
@@ -81,7 +81,7 @@ export function approvalRoutes({ db, config, worker, log }: Deps) {
         config,
         c.req.param('id'),
         parsed.data.args,
-        // Kinds bound to stored rows (visitor replies, code PRs) look them up again (S10 #11).
+        // Kinds bound to stored rows (visitor replies, code PRs) look them up again.
         gw ? { gw, config, db } : null,
       );
       if (result.status === 'not_pending') return c.json({ error: 'not_pending' }, 409);

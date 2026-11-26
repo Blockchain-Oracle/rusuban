@@ -1,4 +1,4 @@
--- Full-text search over memories (PLAN §2.2: FTS5 table + three sync triggers, a custom migration).
+-- Full-text search over memories: an FTS5 table and three sync triggers, a custom migration.
 CREATE VIRTUAL TABLE `memories_fts` USING fts5(fact, source UNINDEXED, content='memories', content_rowid='id');
 --> statement-breakpoint
 CREATE TRIGGER `memories_ai` AFTER INSERT ON `memories` BEGIN

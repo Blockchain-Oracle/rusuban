@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Config } from '../config.ts';
 
 /**
- * The agent's side of the workshop (PLAN S08, §2.8.5): signed requests to its public URL. Every
+ * The agent's side of the workshop: signed requests to its public URL. Every
  * answer is someone else's output (the coding agent read a repo that may hold instructions), so
  * results are checked here: paths, sizes, hashes and the file list must hold up, or the result
  * is refused.

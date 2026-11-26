@@ -3,7 +3,7 @@ import { PINECONE } from '@rusuban/shared';
 import { fail, info, ok, sleep, warn } from './ui.ts';
 
 /**
- * Account setup that the gateway refuses (PLAN S10): it runs here on the owner's Mac with the
+ * Account setup that the gateway refuses: it runs here on the owner's Mac with the
  * owner's own keys, which live only in this process's memory.
  */
 
@@ -240,7 +240,7 @@ async function pinecone(
   return { status: res.status, text: await res.text() };
 }
 
-/** Creates the two small test indexes the probe compares (PLAN S04 memory). 409 = already there. */
+/** Creates the two small test indexes the probe compares for memory. 409 = already there. */
 export async function ensurePineconeIndexes(
   key: string,
 ): Promise<{ document?: string; legacy?: string }> {

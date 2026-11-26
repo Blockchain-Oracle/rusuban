@@ -44,7 +44,7 @@ const GROUPS: { id: Routine['group']; title: string; empty?: string }[] = [
 const INTERVALS = [5, 15, 30, 60, 120, 240];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Routines (surfaces §6, C13): one list of everything that runs on its own. */
+/** Routines: one list of everything that runs on its own. */
 export default function RoutinesScreen() {
   const q = useRoutines();
   const [open, setOpen] = useState<string | null>(null);

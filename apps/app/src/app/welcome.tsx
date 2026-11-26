@@ -17,7 +17,7 @@ const WORKS_WITH = [
   ['elevenlabs', 'ElevenLabs'],
 ] as const;
 
-/** Welcome (surfaces §1): connect your own agent, or watch Abu's live (viewer mode, C17). */
+/** Welcome: connect your own agent, or watch Abu's live (viewer mode, C17). */
 export default function Welcome() {
   return (
     <DottedCanvas>

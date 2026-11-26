@@ -12,7 +12,7 @@ const LOOK: Record<AgentState, { dot: string; label: string }> = {
   offline: { dot: 'bg-danger', label: 'Offline' },
 };
 
-/** Agent state pill (PLAN §4: Fly Sprites made visible — Asleep / Waking / Working). */
+/** Agent state pill: the Sprite made visible (Asleep / Waking / Working). */
 export function AgentPill({ state, detail }: { state: AgentState; detail?: string }) {
   const look = LOOK[state];
   return (

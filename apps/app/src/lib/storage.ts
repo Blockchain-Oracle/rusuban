@@ -1,6 +1,6 @@
 /**
  * Web storage for the pairing (agent URL + device token). Same-origin only; the web app runs under
- * a strict CSP and renders outside text as plain text (PLAN §2.8.12).
+ * a strict CSP and renders outside text as plain text.
  */
 export const secure = {
   async get(key: string): Promise<string | null> {

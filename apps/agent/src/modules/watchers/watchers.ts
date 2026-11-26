@@ -22,7 +22,7 @@ import { upsertItem } from '../items/store.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
 
 /**
- * Watchers (PLAN C8, S07): a page checked on a cadence (15-minute floor) for a price under a
+ * Watchers: a page checked on a cadence (15-minute floor) for a price under a
  * target, a return to stock, any change, or "matches what I want". An unchanged page is skipped by
  * its hash; the model only reads the page, code checks the price against it and decides the hit,
  * and Jev judges the open-ended "matches" kind. A hit is a Needs-you item and a push.
@@ -144,7 +144,7 @@ export interface NewWatcher {
   cadenceMinutes?: number;
 }
 
-/** Creating a watcher only reads the web, so it runs under "internal record-keeping" (D10). */
+/** Creating a watcher only reads the web, so it runs under "internal record-keeping". */
 export function createWatcher(db: Db, input: NewWatcher, startedBy: 'you' | 'nobody' = 'you') {
   const u = safeUrl(input.url);
   if (!u) throw new Error('Only public http(s) pages can be watched.');
@@ -201,7 +201,7 @@ export async function checkWatcher(
   const price = validateAmount(r.price, page.markdown, r.currency ?? w.currency);
   let matched: boolean | null = null;
   // Without Jev a "matches" watcher can't judge; fail (and retry later) instead of saving a
-  // baseline that would hide this page from the next look (Codex S07 #14).
+  // baseline that would hide this page from the next look.
   if (w.kind === 'match' && !gw.has('typesafe'))
     throw new Error('Jev (TypeSafe) is not connected, so "matches" can\'t be judged yet');
   if (w.kind === 'match') {
@@ -304,7 +304,7 @@ async function recordHit(
 
 /**
  * Checks run beside the worker, at most two at once, so a slow page never holds up approvals
- * and sends in the same drain (Codex S07 #13). Each holds a lease while it reads.
+ * and sends in the same drain. Each holds a lease while it reads.
  */
 const CONCURRENT_CHECKS = 2;
 const queued: string[] = [];

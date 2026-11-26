@@ -5,8 +5,8 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 
 /**
- * A detail sheet (PLAN §6): a native form sheet on iOS and Android, a panel sliding over from the
- * right on the web (ChronoTask platform). The title row carries the close button because Android
+ * A detail sheet: a native form sheet on iOS and Android, a panel sliding over from the
+ * right on the web. The title row carries the close button because Android
  * sheets have no header.
  */
 export function Sheet({

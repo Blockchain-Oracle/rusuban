@@ -4,7 +4,7 @@ import { structuredPatch } from 'diff';
 import { baseFile } from '../../integrations/github.ts';
 
 /**
- * The diff the owner reviews, computed here (Codex S08 #4): each changed file's base comes from
+ * The diff the owner reviews, computed here: each changed file's base comes from
  * GitHub at the task's exact base commit, and the other side is the very bytes the pull request
  * will publish. The workshop's own diff text is never shown, so a result can't display one change
  * and publish another. A file whose claimed status contradicts the base is refused.

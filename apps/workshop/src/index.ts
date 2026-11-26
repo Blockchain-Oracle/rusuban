@@ -25,7 +25,7 @@ import { account, cancelLogin, loginView, logout, startLogin } from './login.ts'
 import { run } from './proc.ts';
 
 /**
- * The workshop service (PLAN S08, §2.1, §2.8.5) on the rusuban-workshop Sprite. It runs coding
+ * The workshop service on the rusuban-workshop Sprite. It runs coding
  * agents on repo copies and builds mini-apps; it has no GitHub, mail or payment connector, so
  * nothing it runs can push, send or spend. Its URL is public and every route but /health needs a
  * request signed by the agent.

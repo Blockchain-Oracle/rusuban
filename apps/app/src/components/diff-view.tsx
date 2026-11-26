@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { type DiffFile, parseDiff } from '@/lib/code';
 
 /**
- * The diff the owner approves (PLAN C9; GitHub "Files changed", 21st File Diff): one panel per
+ * The diff the owner approves (like GitHub's "Files changed"): one panel per
  * file with its +/− counts, collapsible, unified lines with numbers, green additions and red
  * deletions. Long files start folded so a big change stays fast on a phone.
  */

@@ -1,5 +1,5 @@
 /**
- * The agent's gate (PLAN §2.8.1, Codex S09 #2–#4). Right after a cold start the database may have
+ * The agent's gate. Right after a cold start the database may have
  * just been restored from a checkpoint, and while a Rewind is being written nothing may change
  * what goes into its manifest. In both states the worker waits (no timers, sends, runs or pushes),
  * the outbox sends nothing, and the API refuses changes; reads keep working.

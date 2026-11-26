@@ -6,7 +6,7 @@ import { Platform } from 'react-native';
 import { type Agent, api } from './api';
 
 /**
- * Expo push on iOS/Android (PLAN §2.5). The token goes to the agent; a tap on a notification
+ * Expo push on iOS/Android. The token goes to the agent; a tap on a notification
  * opens the exact screen from `data.url` (an approval, a job).
  */
 

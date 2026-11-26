@@ -13,7 +13,7 @@ import { type Agent, ApiError, api, normaliseAgentUrl } from './api';
 import { secure } from './storage';
 
 /**
- * Who this device is to the agent (PLAN §2.7, C16): an agent URL and a device token from a
+ * Who this device is to the agent: an agent URL and a device token from a
  * 6-digit pairing code. Viewer mode has an agent URL and no token (it only reads /public).
  */
 

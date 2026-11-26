@@ -52,7 +52,7 @@ export function createApp(deps: Deps) {
   app.use('/api/*', appCors);
   app.use('/pair', appCors);
 
-  // Any app request also drains due work (PLAN §2.5); it never delays the response.
+  // Any app request also drains due work; it never delays the response.
   app.use('/api/*', async (_c, next) => {
     await next();
     void worker.kick('request').catch((err) => deps.log(`[worker] ${String(err)}`));
@@ -70,7 +70,7 @@ export function createApp(deps: Deps) {
   );
 
   /**
-   * A shared mini-app (PLAN §2.8.13): read-only, the frozen snapshot the share card approved,
+   * A shared mini-app: read-only, the frozen snapshot the share card approved,
    * served with a sandbox CSP so the page has an opaque origin and no network.
    */
   app.get('/s/:token', (c) => {

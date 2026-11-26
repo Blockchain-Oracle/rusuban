@@ -4,7 +4,7 @@ import type { Approval } from './approvals';
 import { queryClient } from './query';
 import { useAgent } from './session';
 
-/** Phone calls (PLAN C7) as the agent stores them. Transcript lines are shown as plain text. */
+/** Phone calls as the agent stores them. Transcript lines are shown as plain text. */
 export type CallStatus =
   | 'awaiting_ok'
   | 'not_placed'

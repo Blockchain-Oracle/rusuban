@@ -1,7 +1,7 @@
 import type { GatewayClient } from '@rusuban/sprites';
 
 /**
- * Web search and page reading through Sprites connectors (PLAN S07, §2.8.16): Exa searches and
+ * Web search and page reading through Sprites connectors: Exa searches and
  * Firecrawl reads; when either connector isn't on, Browserbase's own Search and Fetch stand in.
  * Paths are the ones each connector forwards (probe 2026-11-25: Exa `/search`, Firecrawl
  * `/v2/scrape`). Everything returned is someone else's text: callers wrap it as untrusted.
@@ -135,7 +135,7 @@ const PRIVATE_V4 = [
 /**
  * The name must also resolve only to public addresses (a public name pointing at 10.0.0.1 is
  * refused). The fetch itself happens at Firecrawl or Browserbase; this keeps the agent from ever
- * asking for an internal page (Codex S07 #6).
+ * asking for an internal page.
  */
 export async function publicPage(raw: string): Promise<URL | null> {
   const u = safeUrl(raw);

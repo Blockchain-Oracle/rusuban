@@ -12,7 +12,7 @@ import { scheduleTimer } from './timers.ts';
 import { onTimer } from './worker.ts';
 
 /**
- * Push to paired devices (PLAN §2.5): Expo push for iOS/Android, VAPID web push for the
+ * Push to paired devices: Expo push for iOS/Android, VAPID web push for the
  * installed web app. `data.url` deep-links to the exact screen. VAPID keys are generated on the
  * Sprite itself the first time, so the owner has nothing to set up.
  */
@@ -68,7 +68,7 @@ export async function sendPush(
   msg: PushMessage,
   opts: PushOptions,
 ): Promise<SendSummary & { held?: boolean }> {
-  // Nothing reaches devices before the boot Rewind check has applied revocations (Codex S09 #3).
+  // Nothing reaches devices before the boot Rewind check has applied revocations.
   if (sendsHeld()) {
     holdPush(db, msg);
     scheduleTimer(db, { kind: 'push.release', dueAt: clock.now() });

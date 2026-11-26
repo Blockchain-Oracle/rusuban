@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { secure } from './storage';
 
 /**
- * Appearance per device (surfaces §6 Settings): follow the system, or always light or dark. Kept
+ * Appearance per device (Settings): follow the system, or always light or dark. Kept
  * on the device itself, like the Home card layout; the root layout applies it.
  */
 

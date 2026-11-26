@@ -29,7 +29,7 @@ import { recordUnits } from '../usage/usage.ts';
 import { type Call, getCall, insertCall, LIVE, liveCalls, updateCall } from './store.ts';
 
 /**
- * Phone calls (PLAN C7, S06). A call starts as a card on the always-ask floor; once approved the
+ * Phone calls. A call starts as a card on the always-ask floor; once approved the
  * executor dials and a watcher, holding a Sprite lease so the agent stays awake, polls the
  * conversation until ElevenLabs has the transcript, summary and outcome. A restart re-arms the
  * watcher for any call still live; a call that never reports back is closed after the cap.
@@ -144,7 +144,7 @@ export function applyConversation(db: Db, c: Call, conv: Conversation): Call | u
     .map((t) => ({ role: t.role ?? 'user', message: String(t.message), at: t.time_in_call_secs }));
   const outcome = conv.analysis?.data_collection_results ?? {};
   // Claimed once: only a call still live becomes done, so a second poll or a replay after a
-  // restart writes nothing twice (Codex S06 #9). The case and activity follow in the same
+  // restart writes nothing twice. The case and activity follow in the same
   // transaction.
   const row = db.transaction(
     (tx) => {
@@ -172,7 +172,7 @@ export function applyConversation(db: Db, c: Call, conv: Conversation): Call | u
     },
     { behavior: 'immediate' },
   );
-  // Call minutes for Usage, on the call itself (C14).
+  // Call minutes for Usage, on the call itself.
   if (row && conv.metadata?.call_duration_secs)
     recordUnits(db, {
       service: 'elevenlabs',
@@ -225,7 +225,7 @@ export function watchCall(db: Db, config: Config, callId: string, log: (m: strin
         const c = getCall(db, callId);
         if (!c || !LIVE.includes(c.status) || !c.elevenConversationId) return;
         // An absolute deadline from when it was dialled: no state, not even "processing", keeps
-        // the Sprite awake longer (Codex S06 #5).
+        // the Sprite awake longer.
         if (clock.now() - (c.startedAt ?? c.createdAt) > GIVE_UP_MS) {
           updateCall(db, c.id, {
             status: 'uncertain',
@@ -311,7 +311,7 @@ export function wireCalls(db: Db, config: Config, log: (m: string) => void): voi
     if (before.kind !== 'call.place' || !before.jobId) return;
     const c = getCall(db, before.jobId);
     if (c?.approvalId !== before.id) return;
-    // The call shows what the edited card will send (Codex S06 #8).
+    // The call shows what the edited card will send.
     const a = after.action as { to?: string; business?: string; goal?: string; mayAgree?: string };
     updateCall(db, c.id, {
       approvalId: after.id,
@@ -335,7 +335,7 @@ const FINAL: Record<string, Settled> = {
 };
 
 /**
- * Boot repair (Codex S06 #6): a call still "awaiting OK" whose card already ended (a crash
+ * Boot repair: a call still "awaiting OK" whose card already ended (a crash
  * between the card and the call) gets that ending now; edits are followed to the newest card.
  */
 export function reconcileCalls(db: Db, config: Config, log: (m: string) => void): number {

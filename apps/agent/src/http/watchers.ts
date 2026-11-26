@@ -36,7 +36,7 @@ export function parseTarget(raw: string | undefined, fallbackCurrency?: string):
   return value !== null && currency ? { minor: toMinor(value, currency), currency } : null;
 }
 
-/** Watchers (PLAN C8, surfaces §5). */
+/** Watchers. */
 export function watcherRoutes({ db, worker }: Deps) {
   const app = new Hono<AppEnv>();
 
@@ -72,7 +72,7 @@ export function watcherRoutes({ db, worker }: Deps) {
     ['stop', 'done'],
   ] as const) {
     app.post(`/watchers/:id/${path}`, (c) => {
-      // Resuming counts against the same cap as creating (Codex S07 #12).
+      // Resuming counts against the same cap as creating.
       if (
         status === 'active' &&
         getWatcher(db, c.req.param('id'))?.status !== 'active' &&

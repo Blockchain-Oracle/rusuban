@@ -39,7 +39,7 @@ const KIND: Record<
   activity: { label: 'Activity', icon: Activity },
 };
 
-/** Search (surfaces §6): ⌘K on the web, the search button on phones; everything in one box. */
+/** Search: ⌘K on the web, the search button on phones; everything in one box. */
 export default function SearchScreen() {
   return (
     <RequirePaired>

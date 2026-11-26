@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 /**
- * A diagonal two-stop gradient behind a card (the ChronoTask orange money card), on every
+ * A diagonal two-stop gradient behind a card (the orange money card), on every
  * platform. Each instance gets its own id: on web a screen can be mounted twice (one copy hidden),
  * and a shared id would resolve to the hidden copy and paint nothing.
  */

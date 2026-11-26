@@ -1,6 +1,6 @@
 import type { Config } from '../config.ts';
 
-/** The brain's standing instructions (PLAN §2.3). Short on purpose; behaviour lives in tools. */
+/** The brain's standing instructions. Short on purpose; behaviour lives in tools. */
 export function instructions(opts: {
   config: Config;
   ownerName: string;

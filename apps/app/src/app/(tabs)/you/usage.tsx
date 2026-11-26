@@ -37,7 +37,7 @@ const UNIT: Record<string, (n: number) => string> = {
   minute: (n) => `${n.toFixed(1)} min`,
 };
 
-/** Usage (surfaces §6, C14): this month by service, the estimated model spend and its limit. */
+/** Usage: this month by service, the estimated model spend and its limit. */
 export default function UsageScreen() {
   const u = useUsage();
   const setLimit = useSetLimit();

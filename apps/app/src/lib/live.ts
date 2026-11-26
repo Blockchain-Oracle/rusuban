@@ -5,9 +5,9 @@ import { queryClient } from './query';
 import { useSession } from './session';
 
 /**
- * The global live feed (PLAN §2.5): one SSE connection while the app is in the foreground,
+ * The global live feed: one SSE connection while the app is in the foreground,
  * replaying from the last seq it saw, patching the query cache per event type. It closes when the
- * app is backgrounded (§2.8.10), so the Sprite can sleep.
+ * app is backgrounded, so the Sprite can sleep.
  */
 
 interface SseEvent {
@@ -52,7 +52,7 @@ function apply(event: string, payload: unknown) {
       break;
     }
     case 'item': {
-      // An open detail panel follows changes made on another device (Codex S04 #17).
+      // An open detail panel follows changes made on another device.
       const it = payload as { id?: string };
       if (it.id) queryClient.setQueryData(['item', it.id], payload);
       void queryClient.invalidateQueries({ queryKey: ['home'] });

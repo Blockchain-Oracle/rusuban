@@ -7,7 +7,7 @@ import type { Db } from '../../db/client.ts';
 import { usage } from '../../db/schema.ts';
 
 /**
- * Usage (PLAN C14): every gateway request counted per service, model tokens with an estimated
+ * Usage: every gateway request counted per service, model tokens with an estimated
  * cost, call and browser minutes, wakes. A monthly limit on the estimated spend pauses background
  * work (checks, watchers, routines) until the next month or a higher limit; what the owner starts
  * keeps working.

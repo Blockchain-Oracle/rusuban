@@ -1,6 +1,6 @@
 import type { Agent } from './api';
 
-/** Activity as CSV (surfaces §6): on the web, a real file download. */
+/** Activity as CSV: on the web, a real file download. */
 export async function exportCsv(agent: Agent, query: string): Promise<void> {
   const res = await fetch(`${agent.url}/api/activity/export?${query}`, {
     headers: agent.token ? { authorization: `Bearer ${agent.token}` } : {},

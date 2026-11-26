@@ -12,11 +12,11 @@ import type { Db } from '../../db/client.ts';
 import { approvals, conversations, type RuleEffect, rules } from '../../db/schema.ts';
 
 /**
- * Rules (PLAN C12, R2): the locked floor, the owner's own rules and this-conversation allowances,
+ * Rules: the locked floor, the owner's own rules and this-conversation allowances,
  * and the "What would happen" tester, which runs the real gate on a pretend action.
  */
 
-/** The always-ask floor (R2, §2.8.7), as the Rules screen shows it. Locked: no rule lifts it. */
+/** The always-ask floor, as the Rules screen shows it. Locked: no rule lifts it. */
 export const FLOOR = [
   {
     id: 'money',
@@ -173,7 +173,7 @@ export function revokeRule(db: Db, id: number): boolean {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * What would happen (C12): the real gate, run on a pretend action with this target, these words
+ * What would happen: the real gate, run on a pretend action with this target, these words
  * and this taint. Nothing is created; the recipient and owner-words checks are the live ones.
  */
 export async function whatWouldHappen(

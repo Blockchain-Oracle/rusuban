@@ -42,7 +42,7 @@
   }
 }
 
-/* The ChronoTask dotted canvas (web only; native draws it with an SVG pattern). */
+/* The dotted canvas (web only; native draws it with an SVG pattern). */
 .dotted-canvas {
   background-color: rgb(var(--canvas));
   background-image: radial-gradient(rgb(var(--muted) / 0.28) 1px, transparent 1px);

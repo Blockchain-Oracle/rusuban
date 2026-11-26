@@ -22,7 +22,7 @@ import { deviceView } from './pair.ts';
 import { watcherRoutes } from './watchers.ts';
 import { youRoutes } from './you.ts';
 
-/** Bearer device token on every /api route (PLAN §2.7). */
+/** Bearer device token on every /api route. */
 const auth =
   ({ db }: Deps): MiddlewareHandler<AppEnv> =>
   async (c, next) => {
@@ -62,7 +62,7 @@ export function apiRoutes(deps: Deps) {
 
   app.use('*', ownerOnly);
 
-  // While the boot Rewind check runs or a Rewind is being written, nothing may change (§2.8.1).
+  // While the boot Rewind check runs or a Rewind is being written, nothing may change.
   app.use('*', async (c, next) => {
     if (c.req.method !== 'GET' && gateState() !== 'ready')
       return c.json({ error: 'agent_busy', state: gateState() }, 503);

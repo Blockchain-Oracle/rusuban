@@ -11,7 +11,7 @@ import { recordCall } from '../modules/usage/usage.ts';
 import { clock } from './clock.ts';
 
 /**
- * The connector gateway, discovered at boot and refreshed hourly (PLAN §2.3: ids are never
+ * The connector gateway, discovered at boot and refreshed hourly (ids are never
  * hard-coded). Outside a Sprite there is no gateway, and callers get null.
  */
 
@@ -25,7 +25,7 @@ export async function gateway(db: Db, log: (m: string) => void): Promise<Gateway
     const list = await listGateway();
     const at = clock.now();
     cached = {
-      // Every request counts toward its service's usage (C14) and "last used" (C15).
+      // Every request counts toward its service's usage and "last used".
       client: createGatewayClient(list, fetch, ({ provider, path }) => {
         try {
           recordCall(db, provider, path);

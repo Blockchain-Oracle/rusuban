@@ -33,7 +33,7 @@ import {
 } from './cases.ts';
 
 /**
- * The money scanner (PLAN S05): Gmail search for money-shaped mail, 90 days back on the first
+ * The money scanner: Gmail search for money-shaped mail, 90 days back on the first
  * run and from the last cursor after that, one page per run so the backlog never floods Jev.
  * Jev decides whether money is at stake and which kind; the fast model only points at the
  * merchant, amount and deadline, and code checks the amount against the email (amount.ts).

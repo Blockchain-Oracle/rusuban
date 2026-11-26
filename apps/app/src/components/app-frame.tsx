@@ -2,12 +2,12 @@ import { View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 /**
- * A mini-app on iOS and Android (PLAN §2.8.13). The document is the agent's wrapper: a
+ * A mini-app on iOS and Android. The document is the agent's wrapper: a
  * script-free page whose policy allows no frames, with the mini-app framed inside it, so the
- * mini-app can't navigate itself anywhere (Codex S08 #2). The WebView also refuses every
+ * mini-app can't navigate itself anywhere. The WebView also refuses every
  * navigation of its own except the wrapper and the framed page: `originWhitelist` lets every URL
  * reach the check below, because URLs it doesn't list are handed to the system browser before the
- * check runs (Codex S08 #3).
+ * check runs.
  */
 const ALLOWED = new Set(['about:blank', 'about:srcdoc']);
 

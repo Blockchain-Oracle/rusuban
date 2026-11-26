@@ -10,7 +10,7 @@ import { money } from '@/lib/money';
 import { RequirePaired } from '@/lib/session';
 import { useWatcher, useWatcherAction, WATCH_KIND, type Watcher } from '@/lib/web';
 
-/** A watcher (surfaces §5, C8): what it watches, its last reading, and every hit. */
+/** A watcher: what it watches, its last reading, and every hit. */
 export default function WatcherScreen() {
   return (
     <RequirePaired>

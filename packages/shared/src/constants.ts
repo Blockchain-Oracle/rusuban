@@ -1,6 +1,5 @@
 /**
- * Every window, interval and limit in one place (PLAN §5: no magic numbers).
- * Values trace to PLAN.md sections noted beside them.
+ * Every window, interval and limit in one place: no magic numbers.
  */
 
 export const MS = {
@@ -10,7 +9,7 @@ export const MS = {
   day: 86_400_000,
 } as const;
 
-/** Sprite names and labels; connector access policies match on these labels (PLAN §2.1). */
+/** Sprite names and labels; connector access policies match on these labels. */
 export const SPRITE = {
   agentName: 'rusuban-agent',
   workshopName: 'rusuban-workshop',
@@ -27,7 +26,7 @@ export const SPRITES_API = {
   managementHost: 'sprite',
 } as const;
 
-/** Tasks-API leases keep the Sprite awake while work runs (PLAN §2.1, §2.8.4). */
+/** Tasks-API leases keep the Sprite awake while work runs. */
 export const LEASE = {
   expire: '5m',
   heartbeatMs: MS.minute,
@@ -35,7 +34,7 @@ export const LEASE = {
   renewAfterMs: 50 * MS.minute,
 } as const;
 
-/** Gateway calls (PLAN §2.6, §2.8.3). Executors never retry. */
+/** Gateway calls. Executors never retry. */
 export const GATEWAY = {
   timeoutMs: 60 * MS.second,
   readRetries: 1,
@@ -43,16 +42,16 @@ export const GATEWAY = {
   retryBackoffMs: 2 * MS.second,
 } as const;
 
-/** Approvals (PLAN §2.4). */
+/** Approvals. */
 export const APPROVAL = {
   remindAfterMs: 48 * MS.hour,
   expireAfterMs: 72 * MS.hour,
   undoWindowMs: { email: 20 * MS.second, default: 0 },
-  /** An outbox row stuck in `sending` longer than this becomes `uncertain` (PLAN §2.8.4). */
+  /** An outbox row stuck in `sending` longer than this becomes `uncertain`. */
   sendingStaleMs: 2 * MS.minute,
 } as const;
 
-/** Pairing and device tokens (PLAN §2.7, §2.8.14). */
+/** Pairing and device tokens. */
 export const PAIRING = {
   codeDigits: 6,
   codeTtlMs: 10 * MS.minute,
@@ -63,13 +62,13 @@ export const PAIRING = {
   deviceTokenBytes: 32,
 } as const;
 
-/** One QStash schedule; everything else rides it (PLAN §2.5). */
+/** One QStash schedule; everything else rides it. */
 export const TICK = {
   cron: '*/5 * * * *',
   retries: 0,
 } as const;
 
-/** Poller cadences in minutes (PLAN S04). */
+/** Poller cadences in minutes. */
 export const POLL_MINUTES = {
   gmail: 15,
   calendar: 30,
@@ -82,7 +81,7 @@ export const POLL_MINUTES = {
 export const WATCHER_MIN_CADENCE_MINUTES = 15;
 export const ITEM_HIDE_DAYS = 30;
 
-/** Money back (PLAN S05). */
+/** Money back. */
 export const MONEY = {
   /** First scan reaches this far back; later scans start where the last one stopped. */
   firstScanDays: 90,
@@ -95,9 +94,9 @@ export const MONEY = {
   candidatesPerScan: 60,
 } as const;
 
-/** AI SDK 7 timers (PLAN §2.3). */
+/** AI SDK 7 timers. */
 /**
- * Models per brain provider (PLAN D23: the brain runs on the one AI service the owner connected).
+ * Models per brain provider (the brain runs on the one AI service the owner connected).
  * `brain` reasons and calls tools; `fast` drafts, summarises and classifies. Overridable in
  * Settings → Models. OpenAI ids are from the owner's live model list (2026-11-25).
  */
@@ -122,7 +121,7 @@ export const MODEL = {
   smallCallMs: 30 * MS.second,
 } as const;
 
-/** Realtime (PLAN §2.5, §2.8.10). */
+/** Realtime. */
 export const STREAM = {
   keepAliveMs: 15 * MS.second,
   eventsRetentionMs: 7 * MS.day,
@@ -133,7 +132,7 @@ export const HTTP = {
   bodyLimitBytes: 1024 * 1024,
 } as const;
 
-/** TypeSafe Jev (PLAN S04). */
+/** TypeSafe Jev. */
 export const JEV = {
   model: 'jev-latest',
   noulYes: 0.7,
@@ -141,7 +140,7 @@ export const JEV = {
   concurrency: 4,
 } as const;
 
-/** Pinecone 2026-07 API (PLAN S04). */
+/** Pinecone 2026-07 API. */
 export const PINECONE = {
   apiVersion: '2026-07',
   upsertBatch: 96,
@@ -151,24 +150,24 @@ export const PINECONE = {
   textField: 'chunk_text',
 } as const;
 
-/** ElevenLabs calls (PLAN S06). */
+/** ElevenLabs calls. */
 export const CALL = {
   maxDurationSeconds: 300,
   ringingTimeoutSeconds: 45,
   statusPollMs: 3 * MS.second,
 } as const;
 
-/** Browserbase sessions (PLAN S07). Free plan: 15 min per session, no keepAlive. */
+/** Browserbase sessions. Free plan: 15 min per session, no keepAlive. */
 export const BROWSER = {
   sessionTimeoutSeconds: 900,
 } as const;
 
-/** Push (PLAN §2.5). */
+/** Push. */
 export const PUSH = {
   receiptCheckAfterMs: 15 * MS.minute,
 } as const;
 
-/** The workshop Sprite: code tasks and mini-app builds (PLAN S08, §2.8.5). */
+/** The workshop Sprite: code tasks and mini-app builds. */
 export const WORKSHOP = {
   /** A whole job, from the repo arriving to the diff leaving. */
   jobTimeoutMs: 25 * MS.minute,
@@ -191,7 +190,7 @@ export const WORKSHOP = {
   keepJobs: 20,
 } as const;
 
-/** Code tasks and mini-apps on the agent side (PLAN S08). */
+/** Code tasks and mini-apps on the agent side. */
 export const CODE = {
   /** Repos the owner can pick from (most recently pushed first). */
   repoListLimit: 100,
@@ -206,7 +205,7 @@ export const CODE = {
 } as const;
 
 /**
- * Usage (PLAN C14). Model spend is an estimate from the provider's published standard prices
+ * Usage. Model spend is an estimate from the provider's published standard prices
  * (USD per million tokens, checked 2026-11-26 on openai.com/api/pricing); models without a price
  * here are counted in tokens only. Every other service is counted in its own units.
  */
@@ -219,7 +218,7 @@ export const USAGE = {
   pausedRetryMs: MS.hour,
 } as const;
 
-/** Routines (PLAN C13). */
+/** Routines. */
 export const ROUTINES = {
   /** Owner-set check intervals stay inside these bounds. */
   minEveryMinutes: 5,
@@ -235,7 +234,7 @@ export const ROUTINES = {
   heldPushesKept: 30,
 } as const;
 
-/** Rewind (PLAN C19, §2.8.1). */
+/** Rewind. */
 export const REWIND = {
   /** Box folder holding rewind manifests. */
   folder: 'Rewind',
@@ -247,7 +246,7 @@ export const REWIND = {
   bootCheckTimeoutMs: 30_000,
 } as const;
 
-/** The visitor lane (PLAN C17, §2.8.8): mail from strangers to Rusuban's own address. */
+/** The visitor lane: mail from strangers to Rusuban's own address. */
 export const VISITORS = {
   /** Mails a day one visitor may send before their mail is only filed (no triage, no draft). */
   perSenderPerDay: 3,

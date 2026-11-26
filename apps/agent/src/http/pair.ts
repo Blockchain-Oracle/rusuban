@@ -25,7 +25,7 @@ export const deviceView = (d: Device) => ({
 });
 
 /**
- * `POST /pair` exchanges a 6-digit code for a device token (PLAN §2.7). Outside `/api/*` because
+ * `POST /pair` exchanges a 6-digit code for a device token. Outside `/api/*` because
  * the caller has no token yet; limited per IP and globally on top of the 5-wrong-tries kill.
  */
 export function pairRoutes({ db }: Deps) {
@@ -44,7 +44,7 @@ export function pairRoutes({ db }: Deps) {
   });
 
   app.post('/', perIp, global, async (c) => {
-    // A just-restored database may hold codes that were used or cancelled since (§2.8.1).
+    // A just-restored database may hold codes that were used or cancelled since.
     if (gateState() !== 'ready') return c.json({ error: 'agent_busy' }, 503);
     const parsed = pairBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);

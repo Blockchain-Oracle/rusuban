@@ -9,7 +9,7 @@ import type { Db } from '../../db/client.ts';
 import { memories } from '../../db/schema.ts';
 
 /**
- * Memory v1 (PLAN C11, D25): facts per source in Pinecone's integrated index (one namespace per
+ * Memory v1: facts per source in Pinecone's integrated index (one namespace per
  * source, Pinecone embeds), mirrored in SQLite with FTS5 for keyword recall and for when Pinecone
  * is unreachable. Forgetting a source deletes its namespace and its rows.
  */
@@ -17,7 +17,7 @@ import { memories } from '../../db/schema.ts';
 const HEADERS = { 'X-Pinecone-Api-Version': PINECONE.apiVersion };
 const base = `/indexes/${PINECONE.memoryIndex}`;
 
-/** Every device's Memory screen refreshes when facts change (Codex S09 #15). */
+/** Every device's Memory screen refreshes when facts change. */
 function announce(db: Db, source: string): void {
   appendEvent(db, GLOBAL_STREAM, 'memory', { source });
 }
@@ -34,7 +34,7 @@ export async function remember(
   gw: GatewayClient | null,
   input: { source: string; fact: string; provenance?: Record<string, unknown> },
 ): Promise<Remembered> {
-  // A source disconnected while this was being worked out keeps nothing (Codex S09 #7).
+  // A source disconnected while this was being worked out keeps nothing.
   if (offNow(input.source)) return { id: -1, source: input.source, fact: '' };
   const fact = input.fact.trim().slice(0, 600);
   const dup = db
@@ -138,7 +138,7 @@ export async function recall(
     for (const r of rows) if (!out.has(r.id)) out.set(r.id, { ...r });
   }
   // The text comes from SQLite, never from Pinecone: an edit that didn't reach Pinecone must not
-  // bring the old wording back, and anything forgotten or switched off drops out (Codex S09 #10).
+  // bring the old wording back, and anything forgotten or switched off drops out.
   const ids = [...out.keys()];
   const rows = ids.length
     ? db
@@ -162,7 +162,7 @@ export function knownSources(db: Db): string[] {
     .map((r) => r.source);
 }
 
-/** Removes Pinecone records: some ids in a namespace, or the whole namespace (D25). */
+/** Removes Pinecone records: some ids in a namespace, or the whole namespace. */
 async function deleteVectors(
   gw: GatewayClient | null,
   namespace: string,
@@ -185,7 +185,7 @@ async function deleteVectors(
 }
 
 /**
- * Forget a whole source (C11, R6): its Pinecone namespace cleared and its rows deleted here (the
+ * Forget a whole source: its Pinecone namespace cleared and its rows deleted here (the
  * FTS index drops them through its triggers). Irreversible, and the card says so.
  */
 export async function forgetSource(

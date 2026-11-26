@@ -23,7 +23,7 @@ import { timeAgo } from '@/lib/format';
 import { RequirePaired } from '@/lib/session';
 
 /**
- * A code task (PLAN C9, journey 4): live steps while the coding agent works, then the diff and
+ * A code task: live steps while the coding agent works, then the diff and
  * the checks it ran, and the one card that opens the pull request. After it opens: the link, and
  * Close PR to take it back.
  */

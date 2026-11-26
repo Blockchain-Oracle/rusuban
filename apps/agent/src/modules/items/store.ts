@@ -6,7 +6,7 @@ import { offNow } from '../../core/sources.ts';
 import type { Db } from '../../db/client.ts';
 import { type ItemSource, items } from '../../db/schema.ts';
 
-/** Needs-you items (PLAN C2): one row per source thing, deduped on (source, external id). */
+/** Needs-you items: one row per source thing, deduped on (source, external id). */
 
 export type Item = typeof items.$inferSelect;
 export type NewItem = Omit<typeof items.$inferInsert, 'id'>;
@@ -18,7 +18,7 @@ export const itemId = (source: ItemSource, externalId: string) => `${source}:${e
  * which updates its fields and merges its detail.
  */
 export function upsertItem(db: Db, item: NewItem, refresh = false): boolean {
-  // A source disconnected while its check was running keeps nothing (Codex S09 #7).
+  // A source disconnected while its check was running keeps nothing.
   if (offNow(item.source)) return false;
   const id = itemId(item.source, item.externalId);
   const q = db.insert(items).values({ ...item, id });
@@ -36,7 +36,7 @@ export function upsertItem(db: Db, item: NewItem, refresh = false): boolean {
             detail: sql`json_patch(${items.detail}, ${JSON.stringify(item.detail ?? {})})`,
             url: item.url,
             // The provider's lifecycle wins: cancelled → done; an event that had vanished and is
-            // back reopens; the owner's own hide, snooze or done stay (Codex S04 #7).
+            // back reopens; the owner's own hide, snooze or done stay.
             status: sql`case when ${incomingStatus} = 'done' then 'done'
               when ${items.status} = 'done' and json_extract(${items.detail}, '$.gone') = 1 then 'open'
               else ${items.status} end`,
@@ -168,7 +168,7 @@ export function bumpTriageAttempt(db: Db, id: string): number {
   return row?.n ?? TRIAGE_MAX_ATTEMPTS;
 }
 
-// ── Source health: what the brief reports as "couldn't check" (PLAN C1) ──────
+// ── Source health: what the brief reports as "couldn't check" ──────
 
 export interface PollStatus {
   at: number;

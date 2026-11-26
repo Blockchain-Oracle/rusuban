@@ -11,7 +11,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 
 /**
- * SQLite schema, S01 core (PLAN §2.2). Times are epoch milliseconds; JSON columns are text.
+ * SQLite schema, S01 core. Times are epoch milliseconds; JSON columns are text.
  * Approvals, rules, jobs, items and module tables arrive as their own migrations in the stage
  * that builds them (S02+), so each table is designed next to the code that uses it.
  */
@@ -98,7 +98,7 @@ export const settings = sqliteTable('settings', {
   updatedAt: integer('updated_at').notNull().default(nowMs),
 });
 
-/** Append-only log feeding SSE and replay (PLAN §2.5). Pruned after STREAM.eventsRetentionMs. */
+/** Append-only log feeding SSE and replay. Pruned after STREAM.eventsRetentionMs. */
 export const events = sqliteTable(
   'events',
   {
@@ -279,7 +279,7 @@ export const messages = sqliteTable(
   (t) => [index('messages_conversation_idx').on(t.conversationId, t.createdAt)],
 );
 
-/** Gateway list per provider, refreshed at boot and hourly (PLAN §2.3). */
+/** Gateway list per provider, refreshed at boot and hourly. */
 export const connectionsCache = sqliteTable('connections_cache', {
   provider: text('provider').primaryKey(),
   connectionId: text('connection_id'),
@@ -288,7 +288,7 @@ export const connectionsCache = sqliteTable('connections_cache', {
   checkedAt: integer('checked_at').notNull(),
 });
 
-/** Append-only JSONL files in Box `Rusuban/Ledger/` (PLAN S01, §2.8.1). */
+/** Append-only JSONL files in Box `Rusuban/Ledger/`. */
 export const ledgerBatches = sqliteTable('ledger_batches', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   createdAt: createdAt(),
@@ -306,7 +306,7 @@ export const hookReplays = sqliteTable('hook_replays', {
   expiresAt: integer('expires_at').notNull(),
 });
 
-// ── S02: approvals and rules (PLAN §2.4, §2.8) ───────────────────────────────
+// ── S02: approvals and rules ───────────────────────────────
 
 export type ApprovalStatus =
   | 'pending'
@@ -337,7 +337,7 @@ export const approvals = sqliteTable(
     kind: text('kind').notNull(),
     /** The arguments as proposed. */
     action: text('action', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
-    /** Exactly what will be sent, rendered once and re-hashed before sending (§2.8.9). */
+    /** Exactly what will be sent, rendered once and re-hashed before sending. */
     payload: text('payload', { mode: 'json' }).$type<Record<string, unknown>>().notNull(),
     actionHash: text('action_hash').notNull(),
     equivalenceHash: text('equivalence_hash').notNull(),
@@ -391,7 +391,7 @@ export const rules = sqliteTable(
   (t) => [index('rules_kind_idx').on(t.kind, t.revokedAt)],
 );
 
-// ── S04: needs-you items, briefs, memory (PLAN §2.2, S04) ────────────────────
+// ── S04: needs-you items, briefs, memory ────────────────────
 
 export type ItemSource = 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack' | 'watcher';
 export type ItemBucket = 'pending' | 'needs_you' | 'can_wait' | 'ignore';
@@ -452,7 +452,7 @@ export const briefs = sqliteTable('briefs', {
 export const memories = sqliteTable(
   'memories',
   {
-    // INTEGER PRIMARY KEY so the FTS5 index can use it as rowid (PLAN §2.2).
+    // INTEGER PRIMARY KEY so the FTS5 index can use it as rowid.
     id: integer('id').primaryKey({ autoIncrement: true }),
     source: text('source').notNull(),
     fact: text('fact').notNull(),
@@ -462,14 +462,14 @@ export const memories = sqliteTable(
       .default({}),
     pineconeId: text('pinecone_id'),
     createdAt: createdAt(),
-    /** Switched off (S09): kept and shown, never recalled. */
+    /** Switched off: kept and shown, never recalled. */
     offAt: integer('off_at'),
     deletedAt: integer('deleted_at'),
   },
   (t) => [index('memories_source_idx').on(t.source, t.deletedAt)],
 );
 
-// ── S05: money back (PLAN C6, S05) ────────────────────────────────────────────
+// ── S05: money back ────────────────────────────────────────────
 
 export type CaseKind =
   | 'refund_owed'
@@ -542,7 +542,7 @@ export const moneyChecks = sqliteTable('money_checks', {
   at: integer('at').notNull().default(nowMs),
 });
 
-// ── S06: phone calls (PLAN C7, S06) ───────────────────────────────────────────
+// ── S06: phone calls ───────────────────────────────────────────
 
 /**
  * A call's life: awaiting_ok (card waiting) → dialing → in_progress → processing → done; or
@@ -592,7 +592,7 @@ export const calls = sqliteTable(
   ],
 );
 
-// ── S07: watchers and web errands (PLAN C8, S07) ──────────────────────────────
+// ── S07: watchers and web errands ──────────────────────────────
 
 export type WatcherKind = 'price_below' | 'in_stock' | 'change' | 'match';
 
@@ -822,7 +822,7 @@ export const appVersions = sqliteTable(
 
 /**
  * Read-only share links: a frozen snapshot of the approved data, served with the page under a
- * sandbox CSP (PLAN §2.8.13). Revoking stops the link at once.
+ * sandbox CSP. Revoking stops the link at once.
  */
 export const shareLinks = sqliteTable(
   'share_links',
@@ -842,7 +842,7 @@ export const shareLinks = sqliteTable(
   (t) => [index('share_links_app_idx').on(t.appId)],
 );
 
-// ── S09: routines, their run history, the rewind manifest (PLAN C13, C19) ────
+// ── S09: routines, their run history, the rewind manifest ────
 
 /**
  * When a routine runs: every day at a local time, on chosen weekdays at a local time, or every N
@@ -864,7 +864,7 @@ export interface RoutineDefinition {
   until: number | null;
 }
 
-/** Routines the owner wrote (C13). The brief, checks and watchers are listed beside them. */
+/** Routines the owner wrote. The brief, checks and watchers are listed beside them. */
 export const routines = sqliteTable('routines', {
   id: text('id').primaryKey(),
   definition: text('definition', { mode: 'json' }).$type<RoutineDefinition>().notNull(),

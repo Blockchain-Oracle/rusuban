@@ -16,7 +16,7 @@ import { forgetSource } from '../memory/memory.ts';
 import { serviceCalls } from '../usage/usage.ts';
 
 /**
- * Connections (PLAN C15): every account and service Rusuban uses, with its state through the
+ * Connections: every account and service Rusuban uses, with its state through the
  * Sprites connector gateway, when it was last used, "Check again" (one cheap read per service,
  * the same calls the S00 probe verified), and for sources "Disconnect and forget": checks stop,
  * the agent's tools for it refuse, its memory namespace and its items are deleted. Removing the
@@ -329,7 +329,7 @@ export function listConnections(db: Db) {
 }
 
 /**
- * Disconnect and forget (C15, R6): stops reading the source, deletes what Rusuban kept from it
+ * Disconnect and forget: stops reading the source, deletes what Rusuban kept from it
  * (memory namespace, its items, poll cursors). Irreversible for the forgotten data.
  */
 export async function disconnectSource(

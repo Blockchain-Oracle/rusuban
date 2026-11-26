@@ -17,7 +17,7 @@ interface Conversation {
   updatedAt: number;
 }
 
-/** Conversation list (surfaces §3). */
+/** Conversation list. */
 export default function ChatList() {
   const agent = useAgent();
   const q = useQuery({

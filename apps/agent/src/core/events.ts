@@ -5,7 +5,7 @@ import { events } from '../db/schema.ts';
 import { clock } from './clock.ts';
 
 /**
- * Append-only event log (PLAN §2.5). Every row is written to SQLite first, then announced
+ * Append-only event log. Every row is written to SQLite first, then announced
  * in-process; readers replay from SQLite after a `seq` and then follow the announcements, so a
  * reconnecting client never misses or repeats an event.
  */

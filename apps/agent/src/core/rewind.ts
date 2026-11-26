@@ -26,7 +26,7 @@ import { getSetting, setSetting } from './settings.ts';
 import { setSourceOff, sourcesOff } from './sources.ts';
 
 /**
- * Rewind (PLAN C19, §2.8.1). A checkpoint restore puts the whole disk back, database included, so
+ * Rewind. A checkpoint restore puts the whole disk back, database included, so
  * before restoring the agent writes a manifest to Box (off the Sprite): what must survive. On the
  * next boot, before anything runs or sends, it reads the newest manifest back and applies it:
  *  - revoked devices stay revoked; disconnected sources stay disconnected;
@@ -36,7 +36,7 @@ import { setSourceOff, sourcesOff } from './sources.ts';
  *  - every card that was waiting or approved expires, so each is asked again, never run;
  *  - facts forgotten since stay forgotten; share links revoked since stay revoked.
  *
- * Box is only storage, never authority (Codex S09 #1): a manifest counts only if it is signed
+ * Box is only storage, never authority: a manifest counts only if it is signed
  * with this agent's own key (kept in its database, created before any checkpoint a Rewind may
  * use), names this agent, is recent, was never applied here, and is newer than everything in this
  * database (which is true only after a restore).
@@ -124,7 +124,7 @@ export interface Checkpoint {
   id: string;
   createdAt: string;
   comment: string | null;
-  /** False for checkpoints older than this agent's Rewind support (Codex S09 #5). */
+  /** False for checkpoints older than this agent's Rewind support. */
   rewindable: boolean;
 }
 
@@ -214,7 +214,7 @@ function buildManifest(db: Db, checkpointId: string): Omit<RewindManifest, 'sig'
 }
 
 /**
- * Starts a Rewind (Codex S09 #4): the gate closes first (the API takes no changes, the worker
+ * Starts a Rewind: the gate closes first (the API takes no changes, the worker
  * finishes its pass and stops), then the manifest is built from a still database, uploaded and
  * confirmed by Box, and only then is the Sprite asked to restore. Any failure reopens the gate.
  */
@@ -382,7 +382,7 @@ export function applyManifest(db: Db, m: RewindManifest): Record<string, number>
           .run();
         c.rulesRestored++;
       }
-      // Sends that left keep the status they had (Codex S09 #14): never sent twice.
+      // Sends that left keep the status they had: never sent twice.
       c.sent = 0;
       for (const [key, was] of Object.entries(m.sent)) {
         c.sent += tx
@@ -465,7 +465,7 @@ export function applyManifest(db: Db, m: RewindManifest): Record<string, number>
 }
 
 /**
- * At boot, before anything runs (Codex S09 #2, #3): the gate stays closed while the newest
+ * At boot, before anything runs: the gate stays closed while the newest
  * manifest is read and, if it belongs to a restore of this database, applied. When Box can't be
  * read the check is retried every minute; after BOOT_GIVE_UP_MS the gate opens and every send
  * queued before this boot is cancelled and its card asked again, since it can't be told apart

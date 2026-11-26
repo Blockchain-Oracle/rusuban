@@ -40,7 +40,7 @@ const LIVE_URL = Constants.expoConfig?.extra?.liveAgentUrl as string;
 const POLL_MS = 20_000;
 
 /**
- * Viewer mode (C17, surfaces §7): Abu's real agent, read-only and redacted by the agent's
+ * Viewer mode: Abu's real agent, read-only and redacted by the agent's
  * allowlist, in the Home layout. Polled every 20 s only while visible, never a held-open stream,
  * so a judge's open tab doesn't keep the Sprite awake.
  */
@@ -234,7 +234,7 @@ function Jobs({ s }: { s?: PublicState }) {
   );
 }
 
-/** Judges can see the approval loop with their own mail (C17, D18). */
+/** Judges can see the approval loop with their own mail. */
 function EmailTheAgent({ inbox, whose }: { inbox: string | null; whose: string }) {
   const [copied, setCopied] = useState(false);
   if (!inbox) return null;

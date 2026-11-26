@@ -17,7 +17,7 @@ import { splitSender } from './sources.ts';
 import { type Item, upcomingEvents } from './store.ts';
 
 /**
- * Calendar prep (PLAN S04, C1): before a meeting with other people, the agent gathers the Drive
+ * Calendar prep: before a meeting with other people, the agent gathers the Drive
  * docs that look related (by title words and by who owns or edits them) and the last email
  * thread with the attendees, and writes one plain line on what to know. It is stored on the
  * event's item under `detail.prep`, keyed by the event's title, time and attendees, so a moved

@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { type Memory, SOURCE_LOGO, SOURCE_NAME, useMemory, useMemoryAction } from '@/lib/you';
 
-/** Memory (surfaces §6, C11, R6): what Rusuban keeps, by source, and how to make it forget. */
+/** Memory: what Rusuban keeps, by source, and how to make it forget. */
 export default function MemoryScreen() {
   const params = useLocalSearchParams<{ source?: string }>();
   const [source, setSource] = useState<string | null>(params.source ?? null);

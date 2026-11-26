@@ -17,7 +17,7 @@ const PROVIDER_NAME: Record<string, string> = {
 };
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Settings (surfaces §6): you, your clock, how it looks here, notifications, models. */
+/** Settings: you, your clock, how it looks here, notifications, models. */
 export default function SettingsScreen() {
   const agent = useAgent();
   const q = useSettings();

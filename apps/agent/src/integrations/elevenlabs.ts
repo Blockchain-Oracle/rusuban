@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { GatewayClient } from '@rusuban/sprites';
 
 /**
- * ElevenLabs Agents through the Sprites connector (PLAN S06, D11, D21). Calls go out on the
+ * ElevenLabs Agents through the Sprites connector. Calls go out on the
  * owner's Twilio number imported in ElevenLabs. The caller agent's words that matter are fixed in
  * this file: the opening line says it is an AI assistant calling for the owner, and every call
  * only fills `{{…}}` variables — prompt, first message, language and voice overrides are switched
@@ -76,7 +76,7 @@ export function agentConfig() {
     },
     platform_settings: {
       data_collection: DATA_COLLECTION,
-      // No per-call override of the words that make the call honest (D21).
+      // No per-call override of the words that make the call honest.
       overrides: {
         conversation_config_override: {
           agent: { prompt: { prompt: false }, first_message: false, language: false },
@@ -113,7 +113,7 @@ interface AgentRecord {
 /**
  * Reads the agent as ElevenLabs holds it and checks the words that keep calls honest: the opening
  * line, the prompt with its rules, the length cap, and every override switched off. A dashboard
- * edit that weakens any of them fails this check (Codex S06 #4).
+ * edit that weakens any of them fails this check.
  */
 export async function agentIsIntact(gw: GatewayClient, id: string): Promise<boolean> {
   const a = await gw.json<AgentRecord>(
@@ -186,7 +186,7 @@ export async function outboundNumber(gw: GatewayClient): Promise<PhoneNumber | n
   return numbers.find((n) => n.supports_outbound !== false) ?? null;
 }
 
-/** Card text becomes prompt variables: one line, no braces or markers, capped (Codex S06 #3). */
+/** Card text becomes prompt variables: one line, no braces or markers, capped. */
 export function cleanVariable(s: string, max: number): string {
   const blocked = (ch: string) => {
     const code = ch.charCodeAt(0);

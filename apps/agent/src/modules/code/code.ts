@@ -32,7 +32,7 @@ import { reviewDiff } from './review-diff.ts';
 import { agentStep, applyEvent } from './steps.ts';
 
 /**
- * Code tasks (PLAN S08, C9): "fix X in repo Y" from the phone. The agent fetches the repo at an
+ * Code tasks: "fix X in repo Y" from the phone. The agent fetches the repo at an
  * exact commit through the GitHub connector, hands the tarball to the workshop, relays the
  * coding agent's steps live, keeps every changed file, and raises one card: open a pull request
  * with exactly that diff. Only repos the owner picked can be touched.
@@ -213,7 +213,7 @@ async function fetchAndStart(
   updateTask(db, t.id, { status: 'fetching', startedAt: t.startedAt ?? clock.now() });
   note(db, t.id, 'status', `Fetching ${t.repo}`);
   // The base is fixed once chosen: after a restart the same commit is sent again, never a newer
-  // head, so the files that come back always belong to the base the PR is built on (Codex S08 #7).
+  // head, so the files that come back always belong to the base the PR is built on.
   let baseBranch = t.baseBranch;
   let baseSha = t.baseSha;
   if (!baseSha) {
@@ -230,7 +230,7 @@ async function fetchAndStart(
     `Sending ${baseBranch} at ${baseSha.slice(0, 7)} to the workshop (${Math.round(tar.length / 1024)} KB)`,
   );
   const upload = await uploadRepo(config, tar);
-  // Stop pressed while the repo was on its way: nothing is started (Codex S08 #12).
+  // Stop pressed while the repo was on its way: nothing is started.
   if (getTask(db, t.id)?.status === 'cancelled') return 'cancelled';
   try {
     await startJob(config, {
@@ -281,7 +281,7 @@ export async function followUntilEnd(
     } catch {
       // dropped, or the workshop is waking: try again
     }
-    // A finished job has its result: no need to keep listening (Codex S08 #15).
+    // A finished job has its result: no need to keep listening.
     if (await jobResult(config, id).catch(() => null)) return true;
     await new Promise((r) => setTimeout(r, RECONNECT_MS));
   }
@@ -411,7 +411,7 @@ async function finishTask(
     return;
   }
   // The diff shown is computed here from GitHub's base and the stored files, never taken from
-  // the workshop (Codex S08 #4).
+  // the workshop.
   let review: Awaited<ReturnType<typeof reviewDiff>>;
   try {
     review = await reviewDiff(

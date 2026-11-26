@@ -2,7 +2,7 @@ import { type Browser, type CDPSession, chromium, type Page } from 'playwright-c
 import { VIEWPORT } from '../../integrations/browserbase.ts';
 
 /**
- * One live browser for an errand (PLAN S07, D26): Playwright over CDP for the agent's own
+ * One live browser for an errand: Playwright over CDP for the agent's own
  * actions (an AI aria snapshot with `[ref=eN]` handles, acted on with `getByRef`), and a CDP
  * screencast whose JPEG frames feed the app's live view. The owner's taps and keys come back as
  * CDP input events in the page's own coordinates.
@@ -80,7 +80,7 @@ export class LiveBrowser {
     const live = new LiveBrowser(errandId, browser, page);
     live.allowed = allowed;
     // Every navigation, in every tab and frame, is checked before it is sent: links, form
-    // submissions, redirects and scripted navigation alike (Codex S07 #3). Sub-resources (images,
+    // submissions, redirects and scripted navigation alike. Sub-resources (images,
     // scripts) load from anywhere, as pages need them; documents only from the plan's sites.
     await context.route('**/*', (route) => {
       const req = route.request();
@@ -110,7 +110,7 @@ export class LiveBrowser {
   /**
    * What the element behind a ref really is, read from the DOM rather than from page text: a
    * page can print "[ref=e5]" or label a buy button "Continue", but it cannot fake the element's
-   * tag, input type, autocomplete hint, form or the values a submit would send (Codex S07 #2, #4).
+   * tag, input type, autocomplete hint, form or the values a submit would send.
    */
   async describe(ref: string): Promise<ElementFacts | null> {
     const loc = this.page.getByRef(ref);
@@ -294,7 +294,7 @@ export class LiveBrowser {
     }
   }
 
-  /** Bounded: a hung CDP connection never holds up releasing the session (Codex S07 #9). */
+  /** Bounded: a hung CDP connection never holds up releasing the session. */
   async close(): Promise<void> {
     const bounded = (p: Promise<unknown>) =>
       Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, 5_000))]);

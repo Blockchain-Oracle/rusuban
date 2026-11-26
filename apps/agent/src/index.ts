@@ -32,7 +32,7 @@ loadSourcesOff(db);
 const command = process.argv[2];
 if (command) process.exit(await runCli(db, config, process.argv.slice(2)));
 
-// Boot (PLAN §2.1): recover from whatever the last process left, make sure the housekeeping
+// Boot: recover from whatever the last process left, make sure the housekeeping
 // timers exist, then serve. Every cold start is a wake, recorded for the live view.
 const { conversations: cut, ...recovered } = recoverAtBoot(db);
 recoverConversations(db, cut);
@@ -57,7 +57,7 @@ recordActivity(db, {
   },
 });
 
-// Nothing is sent until the Rewind check has read the newest manifest from Box (§2.8.1).
+// Nothing is sent until the Rewind check has read the newest manifest from Box.
 const rewound = reconcileAtBoot(db, log);
 installRoutinePolicy(config);
 const worker = createWorker({ db, config, log });

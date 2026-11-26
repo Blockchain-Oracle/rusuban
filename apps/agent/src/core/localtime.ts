@@ -4,7 +4,7 @@ import { clock } from './clock.ts';
 import { getSetting } from './settings.ts';
 
 /**
- * The owner's wall clock (PLAN §2.5): routines, the brief and quiet hours are local times in the
+ * The owner's wall clock: routines, the brief and quiet hours are local times in the
  * owner's timezone (Settings), falling back to the installer's OWNER_TIMEZONE.
  */
 
@@ -55,8 +55,8 @@ export function localParts(at: number, tz: string): { day: string; offsetMs: num
 /**
  * The instant a wall-clock time (expressed as if it were UTC) happens in `tz`. The zone's offset
  * is taken at the target itself, not at "now", so a brief across a DST change still lands at the
- * owner's 08:00 (Codex S04 #13). A time the clocks skip (02:30 on a spring-forward night) moves
- * forward by the gap; a time that happens twice (fall-back) is its first occurrence (Codex S09 #12).
+ * owner's 08:00. A time the clocks skip (02:30 on a spring-forward night) moves
+ * forward by the gap; a time that happens twice (fall-back) is its first occurrence.
  */
 export function wallToInstant(wallMs: number, tz: string): number {
   const before = localParts(wallMs - 12 * MS.hour, tz).offsetMs;

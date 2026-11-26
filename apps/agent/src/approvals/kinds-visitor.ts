@@ -5,7 +5,7 @@ import type { ActionKind } from './kinds.ts';
 import { NotRunError } from './not-run.ts';
 
 /**
- * A reply to a visitor from Rusuban's own AgentMail address (PLAN C17, D18, §2.8.8). Always asks:
+ * A reply to a visitor from Rusuban's own AgentMail address. Always asks:
  * the visitor is someone the owner has never written to. The card shows the sender as AgentMail
  * reports it (never the model's words) and the send is bound to that message.
  */
@@ -70,7 +70,7 @@ export const agentmailReplyKind: ActionKind<{ messageId: string; body: string }>
     if (!m || !to) return null;
     return {
       binding: { inboxId: inbox.inboxId, messageId: a.messageId, to },
-      // The whole reply is on the card: the owner approves exactly what goes out (Codex S10 #1).
+      // The whole reply is on the card: the owner approves exactly what goes out.
       fields: [
         { label: 'From', value: inbox.email },
         { label: 'To', value: to },

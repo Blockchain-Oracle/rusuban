@@ -170,7 +170,7 @@ export function ConnectorsTile({ className }: { className?: string }) {
   );
 }
 
-/** The web app's Home, small: sidebar, greeting, the three ChronoTask card moods. */
+/** The web app's Home, small: sidebar, greeting, the three card moods. */
 export function AppWindow({ className }: { className?: string }) {
   return (
     <div

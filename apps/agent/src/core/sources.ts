@@ -2,7 +2,7 @@ import type { Db } from '../db/client.ts';
 import { getSetting, setSetting } from './settings.ts';
 
 /**
- * Sources the owner disconnected in Rusuban (C15): their checks stop and the agent's tools for
+ * Sources the owner disconnected in Rusuban: their checks stop and the agent's tools for
  * them refuse, while the Sprites connector itself is removed by the owner (it needs their Sprites
  * token, which never lives on the Sprite).
  */

@@ -29,7 +29,7 @@ const snoozeBody = z.object({
     .max(24 * 14),
 });
 
-/** Needs-you items, the brief and today's calendar for Home (PLAN S04, surfaces §2). */
+/** Needs-you items, the brief and today's calendar for Home. */
 export function itemRoutes({ db, config }: Deps) {
   const app = new Hono<AppEnv>();
 

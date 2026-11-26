@@ -20,7 +20,7 @@ import {
 } from '@/lib/web';
 
 /**
- * A web errand (surfaces §5, C8): the plan card until it's approved, then the browser live —
+ * A web errand: the plan card until it's approved, then the browser live —
  * watch it work, take over to tap and type yourself (and pay, when shopping), hand it back, or
  * stop it. Step notes and page text are plain text.
  */
@@ -177,7 +177,7 @@ function Detail({
   );
 }
 
-/** The browser, live (D26). Driving: tap on the page to click, type below, scroll, go back. */
+/** The browser, live. Driving: tap on the page to click, type below, scroll, go back. */
 function LiveView({ id, driving }: { id: string; driving: boolean }) {
   const { frame, fresh } = useLiveFrames(id, true);
   const canDrive = driving && fresh;

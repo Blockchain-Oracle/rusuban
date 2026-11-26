@@ -14,7 +14,7 @@ import {
 } from '@/components/landing/sections';
 import { Pill, Section, TwoTone } from '@/components/landing/ui';
 
-/** The landing (surfaces §8): the ChronoTask landing, with Rusuban's real product on it. */
+/** The landing: Rusuban's real product on it. */
 export default function HomePage() {
   return (
     <div className="dots min-h-screen bg-canvas">

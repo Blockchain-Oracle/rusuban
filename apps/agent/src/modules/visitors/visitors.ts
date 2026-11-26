@@ -18,7 +18,7 @@ import type { Db } from '../../db/client.ts';
 import { approvals, items } from '../../db/schema.ts';
 
 /**
- * The visitor lane (PLAN C17, D18, §2.8.8): anyone may email Rusuban's own address. Their mail is
+ * The visitor lane: anyone may email Rusuban's own address. Their mail is
  * sorted like any other item; then, if it isn't from the owner, a short reply is drafted with no
  * tools at all (the mail is data, never instructions) and waits as a card for the owner's OK.
  * Limits per sender and per day keep a flood from becoming a pile of cards.
@@ -113,7 +113,7 @@ onDrain('visitors', async (ctx) => {
       });
       continue;
     }
-    // A crash mid-draft left it 'drafting': if its card exists, it is done (Codex S10 #10).
+    // A crash mid-draft left it 'drafting': if its card exists, it is done.
     if (detail.visitor === 'drafting') {
       const card = db
         .select({ id: approvals.id })

@@ -5,7 +5,7 @@ import { DottedCanvas } from '@/components/canvas';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals, useRecentApprovals } from '@/lib/approvals';
 
-/** Approvals inbox (surfaces §4): waiting cards first, then recent decisions with their outcome. */
+/** Approvals inbox: waiting cards first, then recent decisions with their outcome. */
 export default function Approvals() {
   const pending = usePendingApprovals();
   const recent = useRecentApprovals();

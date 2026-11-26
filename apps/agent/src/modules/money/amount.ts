@@ -1,5 +1,5 @@
 /**
- * Amounts (PLAN S05: "the model extracts amounts and code validates them"). The model may only
+ * Amounts: the model extracts them and code validates them. The model may only
  * point at an amount; code accepts it when those digits appear in the email itself, works out the
  * currency from a symbol or an ISO code, and stores minor units. Anything else is "amount unknown".
  */

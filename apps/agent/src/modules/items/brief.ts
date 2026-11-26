@@ -23,7 +23,7 @@ function moneyLine(open: Record<string, number>): string {
 }
 
 /**
- * The morning brief (PLAN C1): Needs you · Can wait · Today · "Couldn't check X", at the owner's
+ * The morning brief: Needs you · Can wait · Today · "Couldn't check X", at the owner's
  * time in the owner's timezone, with a push. Honest: a source that failed to poll is named.
  */
 
@@ -94,7 +94,7 @@ export function ensureBriefTimer(db: Db, fallbackTz: string): void {
 }
 
 // Re-ensured on every drain, so a brief timer that gave up after repeated failures comes back on
-// the next wake instead of only at the next cold start (Codex S04 #15).
+// the next wake instead of only at the next cold start.
 onDrain('brief.ensure', async ({ db, config }) => {
   ensureBriefTimer(db, config.OWNER_TIMEZONE);
   return 0;

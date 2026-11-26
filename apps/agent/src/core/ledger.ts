@@ -9,7 +9,7 @@ import { gateway } from './gateway.ts';
 import { onTimer } from './worker.ts';
 
 /**
- * The off-Sprite ledger in Box (PLAN S01, §2.8.1): what the agent did, mirrored as append-only
+ * The off-Sprite ledger in Box: what the agent did, mirrored as append-only
  * JSONL files in `Rusuban/Ledger/`, one file per batch, so a Rewind of the Sprite can never make
  * the agent forget what it already sent. Only new files, because the free Box plan keeps one
  * version and the connector forwards no deletes. Paths follow the connector's usage snippet:

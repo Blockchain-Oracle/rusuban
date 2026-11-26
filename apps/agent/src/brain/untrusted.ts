@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * Untrusted content wrapper (PLAN §2.3, §2.8.12). Everything a read tool returns (email, calendar,
+ * Untrusted content wrapper. Everything a read tool returns (email, calendar,
  * web) is data, never instructions. The delimiter is random per run and any occurrence of it
  * inside the content is broken up, so text cannot close its own wrapper.
  */

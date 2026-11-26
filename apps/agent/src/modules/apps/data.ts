@@ -4,7 +4,7 @@ import type { Db } from '../../db/client.ts';
 import { activity, calls, cases, codeTasks, items, watchers } from '../../db/schema.ts';
 
 /**
- * What a mini-app may see (PLAN C10, §2.8.13). Each dataset is a fixed, read-only projection of
+ * What a mini-app may see. Each dataset is a fixed, read-only projection of
  * Rusuban's own records: no phone numbers, no message bodies, no ids that act on anything. The
  * builder gets only the shape and a made-up sample; the real rows reach the page in the app (and
  * in a share link, as the snapshot the owner approved).

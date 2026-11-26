@@ -13,7 +13,7 @@ import { usage } from '../db/schema.ts';
 import { modelCostMicros } from '../modules/usage/usage.ts';
 
 /**
- * The brain's models, built on the connector gateway (PLAN §2.3, D23). The gateway adds the real
+ * The brain's models, built on the connector gateway. The gateway adds the real
  * key, so the SDKs get a placeholder; base URLs come from the live gateway list, never hard-coded.
  */
 
@@ -83,7 +83,7 @@ export async function loadBrain(
   const ids = { ...MODEL.byProvider[provider], ...overrides };
   const baseURL = `${gw.baseUrl(provider)}${MODEL.apiPath[provider]}`;
   const m = modelsFor(provider, baseURL, ids);
-  // Every call is metered here, chat and background drafts alike (Codex S09 #8).
+  // Every call is metered here, chat and background drafts alike.
   return {
     provider,
     brainId: ids.brain,

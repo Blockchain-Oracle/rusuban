@@ -38,7 +38,7 @@ const timeOf = (iso: string) =>
     ? 'All day'
     : new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** Home (surfaces §2): what needs you, what's waiting for your OK, today, and what the agent did. */
+/** Home: what needs you, what's waiting for your OK, today, and what the agent did. */
 export default function Home() {
   const agent = useAgent();
   const pending = usePendingApprovals();

@@ -6,7 +6,7 @@ import { minutes, toMs, withPoll } from './sources.ts';
 import { upsertItem } from './store.ts';
 
 /**
- * Box poller (PLAN S04, every 60 min). The Sprites Box connector forwards file and folder reads
+ * Box poller (every 60 min). The Sprites Box connector forwards file and folder reads
  * only (no event stream, no collaborations API), so "what others did" is read from folders: the
  * root shows what people shared with the owner, and each shared folder, newest first, shows what
  * they changed since the last check. The agent's own uploads (ledger, case evidence) are made as

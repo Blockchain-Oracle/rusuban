@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 /**
- * A QR code drawn with react-native-svg (surfaces §6, Add device): one path for every dark module,
+ * A QR code drawn with react-native-svg (Add a device): one path for every dark module,
  * a white quiet zone so phone cameras read it in dark mode too.
  */
 export function QrCode({ value, size = 180 }: { value: string; size?: number }) {

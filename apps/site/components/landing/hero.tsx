@@ -13,7 +13,7 @@ import {
 import { Mark, Pill } from './ui';
 
 /**
- * The hero (surfaces §8, Phenomenon's task hero): the headline settles out of a blur, then the
+ * The hero: the headline settles out of a blur, then the
  * product's real cards fly in around the app window from different sides, overshoot a little and
  * drift. With reduced motion everything is simply there.
  */

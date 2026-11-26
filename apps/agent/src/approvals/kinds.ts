@@ -18,8 +18,8 @@ import { agentmailReplyKind } from './kinds-visitor.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
 
 /**
- * Every outward action Rusuban can propose (PLAN §2.4, C4). A kind defines its arguments, whether
- * it sits on the always-ask floor (R2), the exact payload it sends, what the approval card shows,
+ * Every outward action Rusuban can propose. A kind defines its arguments, whether
+ * it sits on the always-ask floor, the exact payload it sends, what the approval card shows,
  * which fields make two requests "the same", its undo window, and how it is carried out and
  * taken back. The executor runs these; the model never can.
  */
@@ -57,14 +57,14 @@ export interface ActionKind<A extends Record<string, unknown> = Record<string, u
   floor?: (a: A) => string | null;
   /** What rules match against: recipients, event id, channel. */
   target: (a: A) => string;
-  /** Email addresses this action sends to (new ones keep it on the floor, §2.8.7). */
+  /** Email addresses this action sends to (new ones keep it on the floor). */
   recipients?: (a: A) => string[];
   /** The payload exactly as it will be sent. */
   render: (a: A, config: Config) => Record<string, unknown>;
   fields: (a: A) => CardField[];
   /** Fields left out when deciding whether two requests are "the same" one. */
   volatile: readonly string[];
-  /** Carries free text a prompt injection could have written (§2.8.7). */
+  /** Carries free text a prompt injection could have written. */
   freeText: boolean;
   undoWindowMs: number;
   /** Shown up front when nothing can take it back once it ran. */
@@ -565,7 +565,7 @@ const placeCallKind: ActionKind<CallArgs> = {
     // ElevenLabs answered and said no: nothing rang.
     if (res.success === false)
       throw new NotRunError(callError(res.message ?? 'The call did not start.'));
-    // "Placed" without an id to follow: it may be ringing; never call it done (Codex S06 #7).
+    // "Placed" without an id to follow: it may be ringing; never call it done.
     if (res.success !== true || !res.conversation_id)
       throw new Error('The call service gave no id to follow this call; it may have started.');
     return {
@@ -575,7 +575,7 @@ const placeCallKind: ActionKind<CallArgs> = {
   },
 };
 
-// ── Web errands (Browserbase, S07, §2.8.2) ──────────────────────────────────
+// ── Web errands (Browserbase) ────────────────────────────────────────────
 
 const host = z
   .string()
@@ -684,7 +684,7 @@ const browserActKind: ActionKind<ActArgs> = {
   },
 };
 
-/** Twilio's geo-permission refusals, in words the owner can act on (PLAN S06). */
+/** Twilio's geo-permission refusals, in words the owner can act on. */
 export function callError(message: string): string {
   if (/\b(21215|32205|13227)\b|geo.?permission/i.test(message))
     return "This country isn't enabled in your Twilio geo permissions (Twilio Console → Voice → Settings → Geo permissions).";

@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { useAgentAction, useAgentInfo } from '@/lib/you';
 
-/** The agent (surfaces §6, C19): its Sprite, checkpoints and Rewind. */
+/** The agent: its Sprite, checkpoints and Rewind. */
 export default function AgentScreen() {
   const q = useAgentInfo();
   const act = useAgentAction();

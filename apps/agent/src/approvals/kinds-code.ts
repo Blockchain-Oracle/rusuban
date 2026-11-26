@@ -10,7 +10,7 @@ import type { ActionKind, ExecContext } from './kinds.ts';
 import { NotRunError } from './not-run.ts';
 
 /**
- * S08 actions (PLAN C9, C10, §2.8.7, §2.8.9): opening a pull request, publishing a mini-app and
+ * S08 actions: opening a pull request, publishing a mini-app and
  * sharing one. All three always ask. The pull request card is bound to a hash of every changed
  * file, so what opens is exactly the diff the owner reviewed.
  */
@@ -216,7 +216,7 @@ export const appPublishKind: ActionKind<PublishArgs> = {
       .from(appVersions)
       .where(and(eq(appVersions.appId, app.id), eq(appVersions.version, Number(p.version))))
       .get();
-    // Another publish took this number first: nothing is changed (Codex S08 #14).
+    // Another publish took this number first: nothing is changed.
     if (taken) throw new NotRunError(`a different v${p.version} was published; ask again`);
     db.transaction((tx) => {
       tx.insert(appVersions)
@@ -257,7 +257,7 @@ export const appPublishKind: ActionKind<PublishArgs> = {
       .get();
     if (!app || app.publishedVersion !== Number(undo.version)) return { unpublished: false };
     // The undone version leaves the history; the newest one left goes live again, or the app
-    // goes off the list when none is left (Codex S08 #14).
+    // goes off the list when none is left.
     db.delete(appVersions)
       .where(and(eq(appVersions.appId, app.id), eq(appVersions.version, Number(undo.version))))
       .run();

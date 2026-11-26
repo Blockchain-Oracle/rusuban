@@ -51,7 +51,7 @@ import { setMonthlyLimit, usageThisMonth } from '../modules/usage/usage.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 /**
- * The You area (PLAN S09, surfaces §6): settings, memory, rules, routines, activity, usage,
+ * The You area: settings, memory, rules, routines, activity, usage,
  * connections, devices, the agent and Rewind, and search. Owner devices only (api.ts).
  */
 
@@ -288,7 +288,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     if (!body.success) return c.json({ error: 'bad_request' }, 400);
     const { kind, target, effect, note } = body.data;
     if (effect === 'allow') {
-      // Floor kinds always ask: no rule lifts them (R2).
+      // Floor kinds always ask: no rule lifts them.
       if (ACTION_KINDS.get(kind)?.floor) return c.json({ error: 'locked' }, 409);
       const card = proposeRuleCard(db, {
         kind,
@@ -414,7 +414,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       .safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'bad_request' }, 400);
     setQuietHours(db, body.data);
-    // Held pushes follow the new hours: out now if quiet just ended, else at the new end (S09 #13).
+    // Held pushes follow the new hours: out now if quiet just ended, else at the new end.
     scheduleTimer(db, { kind: 'push.release', dueAt: quietUntil(db) ?? clock.now() });
     kick('quiet');
     recordActivity(db, {

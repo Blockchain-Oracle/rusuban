@@ -20,7 +20,7 @@ import {
 import { RequirePaired } from '@/lib/session';
 
 /**
- * Item detail (surfaces §2, C2): the ChronoTask slide-over on web, a form sheet on native.
+ * Item detail: a slide-over on web, a form sheet on native.
  * Source and time, the title, property rows (from, received, Jev's verdict, urgency, why), the
  * message as plain text, then the actions — including "This can wait" to correct the triage.
  */
@@ -222,7 +222,7 @@ function Detail({ item }: { item: Item }) {
             {item.source === 'calendar' ? 'Description' : 'Message'}
           </Text>
           <View className="rounded-tile bg-surface p-4">
-            {/* Third-party text: always plain text, never markup or links (PLAN §2.8.12). */}
+            {/* Third-party text: always plain text, never markup or links. */}
             <Text selectable className="text-[14px] leading-6 text-ink">
               {text.trim()}
             </Text>

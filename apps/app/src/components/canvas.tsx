@@ -3,7 +3,7 @@ import { Platform, View, type ViewProps } from 'react-native';
 import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 import { cn } from '@/lib/cn';
 
-/** The ChronoTask dotted canvas: CSS on web, an SVG pattern on iOS/Android. */
+/** The dotted canvas: CSS on web, an SVG pattern on iOS/Android. */
 export function DottedCanvas({
   className,
   children,

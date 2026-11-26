@@ -69,7 +69,7 @@ function workshopError(err: unknown): { error: string; status: 502 | 503 } {
   return { error: 'The workshop did not answer. It may be waking; try again.', status: 502 };
 }
 
-/** Code tasks, the coding agent's sign-in, the repo picker and mini-apps (PLAN S08). */
+/** Code tasks, the coding agent's sign-in, the repo picker and mini-apps. */
 export function codeRoutes({ db, config, log }: Deps) {
   const app = new Hono<AppEnv>();
   const gw = () => gateway(db, log);
@@ -194,7 +194,7 @@ export function codeRoutes({ db, config, log }: Deps) {
   app.post('/code/tasks/:id/card', async (c) => {
     const client = await gw();
     if (!client) return c.json({ error: 'gateway_unavailable' }, 503);
-    // The owner's own tap: a "no" given before it doesn't block this card (Codex S08 #17).
+    // The owner's own tap: a "no" given before it doesn't block this card.
     const id = await raiseCard(db, config, client, c.req.param('id'), clock.now());
     return id ? c.json({ approvalId: id }) : c.json({ error: 'not_ready' }, 409);
   });

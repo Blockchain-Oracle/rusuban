@@ -33,7 +33,7 @@ import {
 } from './ui.ts';
 
 /**
- * Owner installer v0 (PLAN S00). Run from the repo root on your Mac:
+ * Owner installer v0. Run from the repo root on your Mac:
  *   pnpm setup:owner            (all steps)
  *   pnpm setup:owner --step=probe
  * Every step is safe to re-run. Keys are read with hidden input and go straight to the Sprites
@@ -107,7 +107,7 @@ interface State {
   webOrigins?: string[];
   /** The 5-minute wake-up schedule (ids only; the token is never saved). */
   qstash?: { scheduleId: string; url: string };
-  /** The Sprites this install set up; uninstall removes only these (Codex S10 #5). */
+  /** The Sprites this install set up; uninstall removes only these. */
   sprites?: string[];
   /** A second install that uses the main install's connectors (it carries its label too). */
   sharesMain?: boolean;
@@ -217,7 +217,7 @@ async function ensureSprites(state: State): Promise<void> {
   const mine = new Set(state.sprites ?? []);
   for (const [name, label] of wanted) {
     if (names.includes(name)) {
-      // A second install never takes over a Sprite it didn't make (Codex S10 #5).
+      // A second install never takes over a Sprite it didn't make.
       if (!DEFAULT_INSTALL && !mine.has(name)) {
         fail(`${name} already exists and was not set up by this install; pick another --name`);
         process.exit(1);
@@ -327,8 +327,8 @@ const forLabel = (conns: Connection[], provider: string, label: string) =>
   conns.find((c) => isProvider(c, provider) && coversLabel(c, label));
 /**
  * Installs never share label-limited connectors: Sprites requires every listed label, so adding
- * a second install's label would cut the first one off (Codex S10 #7). Each install brings its
- * own keys (D16); only the brain is shared, through its rusuban- name prefix.
+ * a second install's label would cut the first one off. Each install brings its
+ * own keys; only the brain is shared, through its rusuban- name prefix.
  */
 function noteSeparate(conns: Connection[], provider: string, title: string): void {
   if (!DEFAULT_INSTALL && conns.some((c) => isProvider(c, provider) && labelsOf(c).length > 0))
@@ -340,7 +340,7 @@ const unassigned = (conns: Connection[], provider: string) =>
   conns.find(
     (c) =>
       c.provider === provider &&
-      // Only a connector no Sprite can use yet: never one another install relies on (S10 #3).
+      // Only a connector no Sprite can use yet: never one another install relies on.
       labelsOf(c).length === 0 &&
       !c.access_policy?.name_prefix &&
       !c.access_policy?.allow_all,
@@ -873,7 +873,7 @@ async function pushFiles(
 /** Verify-only secrets for the agent (QStash signing keys), loaded after agent.env. */
 const SECRETS_ENV = `${REMOTE_ROOT}/secrets.env`;
 /**
- * The workshop's address and the request-signing secret it shares with the agent (PLAN §2.8.5).
+ * The workshop's address and the request-signing secret it shares with the agent.
  * The same path on both Sprites: the agent's copy holds the URL and secret, the workshop's its
  * service settings and the secret.
  */
@@ -884,7 +884,7 @@ const QSTASH_URLS = [
   'https://qstash-us-east-1.upstash.io',
   'https://qstash-eu-central-1.upstash.io',
 ];
-/** One schedule per install: a second install must not overwrite the first one's (S10 #4). */
+/** One schedule per install: a second install must not overwrite the first one's. */
 const TICK_SCHEDULE_ID = DEFAULT_INSTALL ? 'rusuban-tick' : `${NAMES.agent}-tick`;
 
 async function restartAgentService(): Promise<void> {
@@ -906,7 +906,7 @@ async function restartAgentService(): Promise<void> {
 }
 
 /**
- * The 5-minute wake-up (PLAN §2.5): one QStash schedule, retries 0. The token stays in this
+ * The 5-minute wake-up: one QStash schedule, retries 0. The token stays in this
  * process; only the signing keys (which can check signatures, not send) go to the Sprite.
  */
 async function qstashTick(state: State, alone: boolean): Promise<void> {
@@ -1178,7 +1178,7 @@ async function pushPrivate(target: string, path: string, text: string): Promise<
 }
 
 /**
- * Where the workshop may reach (PLAN §2.8.5): the connector gateway, the npm registry for
+ * Where the workshop may reach: the connector gateway, the npm registry for
  * dependency installs (scripts off), and OpenAI's sign-in and ChatGPT hosts for Codex on a
  * subscription. Nothing else resolves, so code a job runs has nowhere to send anything.
  */
@@ -1192,7 +1192,7 @@ const WORKSHOP_EGRESS = [
 ];
 
 /**
- * The workshop (PLAN S08): its service, a fresh signing secret on both Sprites, a public URL
+ * The workshop: its service, a fresh signing secret on both Sprites, a public URL
  * (every route but /health checks the agent's signature), and the egress allowlist.
  */
 async function deployWorkshop(state: State, root: string): Promise<void> {
@@ -1273,7 +1273,7 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
   ok('signing secret written to both Sprites (never shown, never saved on this Mac)');
 
   // The egress limit goes on before the service exists, and setup stops if it can't be set
-  // and read back: the workshop never runs a job with an open network (Codex S08 #6).
+  // and read back: the workshop never runs a job with an open network.
   const policy = await spritesApi('POST', `/v1/sprites/${target}/policy/network`, {
     rules: WORKSHOP_EGRESS.map((domain) => ({ domain, action: 'allow' })),
   });
@@ -1398,10 +1398,8 @@ async function runProbe(state: State, root: string): Promise<void> {
     fail(`probe did not finish: ${res.stderr.trim().slice(-600)}`);
     return;
   }
-  // From a release the folder is replaced on the next run, so the results go next to the state.
-  const out = existsSync(join(root, 'pnpm-workspace.yaml'))
-    ? join(root, 'context/plan/probe-results.md')
-    : join(homedir(), '.rusuban', 'probe-results.md');
+  // Next to the state, so they survive a new release (whose folder is replaced on the next run).
+  const out = join(homedir(), '.rusuban', 'probe-results.md');
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, res.stdout);
   const summary = res.stdout.match(/\d+ pass · \d+ warn · \d+ fail · \d+ skip/)?.[0] ?? '';
@@ -1467,7 +1465,7 @@ async function pairFirstDevice(state: State): Promise<void> {
  */
 async function uninstall(state: State): Promise<void> {
   console.log(`\n${bold(`Remove ${NAMES.agent}`)}`);
-  // Only Sprites this Mac's state says this install set up are ever removed (Codex S10 #5).
+  // Only Sprites this Mac's state says this install set up are ever removed.
   const targets = state.sprites ?? [];
   if (!targets.length) {
     fail(`No record that this Mac set up ${NAMES.agent} (${STATE_FILE}); nothing removed.`);
@@ -1500,7 +1498,7 @@ async function uninstall(state: State): Promise<void> {
       if (r.status < 300) ok(`deleted the ${c.provider} connector`);
       else fail(`${c.provider}: HTTP ${r.status}`);
     } else if (await setPolicy(c.id, { ...c.access_policy, sprite_labels: ['rusuban-retired'] })) {
-      // Kept keys reach nothing: a later Sprite with this name inherits no access (S10 #12).
+      // Kept keys reach nothing: a later Sprite with this name inherits no access.
       ok(`${c.provider} kept, but no Sprite can use it now`);
     }
   }
@@ -1513,7 +1511,7 @@ async function uninstall(state: State): Promise<void> {
   ok('state removed');
 }
 
-/** Deletes the wake-up schedule only while it still points at this install's agent (S10 #4). */
+/** Deletes the wake-up schedule only while it still points at this install's agent. */
 async function deleteTick(token: string, id: string, agentUrl: string | undefined): Promise<void> {
   for (const url of QSTASH_URLS) {
     const path = `${url}/v2/schedules/${encodeURIComponent(id)}`;

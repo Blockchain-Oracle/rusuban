@@ -34,7 +34,7 @@ import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
- * The brain's tools, by construction (PLAN §2.3): read tools run directly and return wrapped
+ * The brain's tools, by construction: read tools run directly and return wrapped
  * untrusted data; propose tools never cause an effect, they only create an approval card.
  * There is no tool that decides or executes an approval.
  */
@@ -48,7 +48,7 @@ export interface RunScope {
   ownerText: string | null;
   ownerMessageAt: number;
   delimiter: string;
-  /** Set once untrusted content entered this conversation (§2.8.7). */
+  /** Set once untrusted content entered this conversation. */
   state: { untrustedSeen: boolean };
   kick?: (reason: string) => Promise<unknown>;
   log: (m: string) => void;
@@ -522,7 +522,7 @@ function internalTools(s: RunScope) {
             note: 'Routines made in chat run at most once an hour. Finer schedules: You → Routines.',
           };
         // Once outside text is in the run, the owner's own words must ask for this whole routine:
-        // what it does, when, and whether it may propose actions, not just its name (Codex S09 #6).
+        // what it does, when, and whether it may propose actions, not just its name.
         if (s.state.untrustedSeen) {
           const whole = `set up a routine called "${title}" that runs ${scheduleText(schedule)}${untilDate ? ` until ${untilDate}` : ''}, ${does === 'act' ? 'and may propose actions' : 'and only reports'}, to: ${prompt}`;
           const asked = await ownerAsked(s.gw, s.ownerText, whole);
@@ -589,11 +589,11 @@ function internalTools(s: RunScope) {
 }
 
 /**
- * Code and mini-app tools (PLAN S08). Starting work runs nothing outside Rusuban's own workshop,
+ * Code and mini-app tools. Starting work runs nothing outside Rusuban's own workshop,
  * and every result reaches the world only through a card; still, once untrusted text is in the
  * run, the owner's own message must ask for it (Jev), so an email can't spend their plan.
  */
-/** One id per (run, tool call): a replayed call lands on what the first one made (§2.8.6). */
+/** One id per (run, tool call): a replayed call lands on what the first one made. */
 function stableId(runId: string, toolCallId: string): string {
   return createHash('sha256').update(`${runId}:${toolCallId}`).digest('hex').slice(0, 32);
 }
@@ -700,7 +700,7 @@ function codeTools(s: RunScope) {
   };
 }
 
-/** `read`: a routine that only reports gets the read tools alone (C13). */
+/** `read`: a routine that only reports gets the read tools alone. */
 export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
   if (mode === 'read') return { ...readTools(scope) };
   return {

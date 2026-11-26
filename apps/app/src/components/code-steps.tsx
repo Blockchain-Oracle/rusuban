@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn';
 import type { CodeStep } from '@/lib/code';
 
 /**
- * The coding agent's live steps (PLAN C5, C9; 21st "Agent Activity" pattern): what it says,
+ * The coding agent's live steps: what it says,
  * each command it runs flipping from running to done with its output a tap away, the files it
  * edits, and its plan as a checklist. Newest last, like a terminal.
  */

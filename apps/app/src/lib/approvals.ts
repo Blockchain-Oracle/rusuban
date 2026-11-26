@@ -5,7 +5,7 @@ import { api } from './api';
 import { queryClient } from './query';
 import { useAgent } from './session';
 
-/** An approval card as the agent stores it (PLAN §2.4). Fields are exactly what will be sent. */
+/** An approval card as the agent stores it. Fields are exactly what will be sent. */
 export interface Approval {
   id: string;
   kind: string;
@@ -140,7 +140,7 @@ export function useEditApproval() {
   });
 }
 
-/** Text arguments the owner can rewrite before approving (R4), with their card labels. */
+/** Text arguments the owner can rewrite before approving, with their card labels. */
 export const EDITABLE: { key: string; label: string; long?: boolean }[] = [
   { key: 'subject', label: 'Subject' },
   { key: 'title', label: 'Title' },

@@ -1,5 +1,5 @@
 /**
- * The addresses the site links to (PLAN §8). The site is static: the live section polls the
+ * The addresses the site links to. The site is static: the live section polls the
  * owner's agent from the visitor's browser.
  */
 

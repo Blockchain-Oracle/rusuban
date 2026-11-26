@@ -24,11 +24,11 @@ import { ensureFolder, rusubanFolders, uploadFile } from '../../integrations/box
 import { formatMoney, type Money } from './amount.ts';
 
 /**
- * Money-back cases (PLAN C6, S05). A case is born from one merchant email, keeps its evidence in
+ * Money-back cases. A case is born from one merchant email, keeps its evidence in
  * the owner's Box (`Rusuban/Cases/<date> <merchant>`), and moves found → drafted → sent → replied
  * → resolved. Drafts are approval cards (nothing reaches the merchant without the owner's OK);
  * chases follow at day 3 and day 7. Saving evidence to the owner's own Box is internal
- * record-keeping (PLAN D10) and always lands in Activity.
+ * record-keeping and always lands in Activity.
  */
 
 export type Case = typeof cases.$inferSelect;

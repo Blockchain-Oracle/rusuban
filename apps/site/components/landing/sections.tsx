@@ -3,7 +3,7 @@ import { CopyCommand } from './copy-command';
 import { ApprovalCard, CallCard, MoneyCard, NeedsYouCard } from './fragments';
 import { cx, Logo, Mark, Pill, Section, TwoTone } from './ui';
 
-/** The landing's sections (surfaces §8), in the ChronoTask landing language. */
+/** The landing's sections. */
 
 export function Nav() {
   return (
@@ -243,7 +243,7 @@ export function Approvals() {
   );
 }
 
-/** Six modules in a 12-column bento (21st "Bento Grid Features" 26645, our cards). */
+/** Six modules in a 12-column bento. */
 export function Bento() {
   return (
     <Section id="modules" className="py-24">

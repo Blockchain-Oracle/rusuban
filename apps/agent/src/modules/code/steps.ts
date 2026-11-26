@@ -2,7 +2,7 @@ import type { CodeStep } from '../../db/schema.ts';
 import type { JobEvent } from '../../integrations/workshop.ts';
 
 /**
- * Workshop events → the step lines the app shows (PLAN C5, C9). A command is one line that
+ * Workshop events → the step lines the app shows. A command is one line that
  * flips from running to done; a plan replaces the previous plan; everything is plain text.
  */
 

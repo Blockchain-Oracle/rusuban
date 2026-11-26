@@ -133,7 +133,7 @@ test('errands: the plan card names the goal, sites, limits and budget, and nothi
   assert.equal(e?.plan.budgetMinor, 6_000);
 });
 
-test('errands (Codex S07): the DOM decides what needs a card, and the total is the cart total', async () => {
+test('errands: the DOM decides what needs a card, and the total is the cart total', async () => {
   const { cartTotal, isSecret, needsCard } = await import('../src/modules/errands/errands.ts');
   const plan = {
     goal: 'g',
