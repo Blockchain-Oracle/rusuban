@@ -15,6 +15,7 @@ import {
   type KeyCheck,
   openUrl,
 } from './partners.ts';
+import { originOf, siteInfo } from './site.ts';
 import { hasSpriteCli, sprite, spriteInteractive, spritesApi } from './sprite.ts';
 import {
   ask,
@@ -800,7 +801,7 @@ function specOf(provider: string): KeySpec {
   return spec;
 }
 
-async function composioAccounts(state: State): Promise<void> {
+async function composioAccounts(state: State, root: string): Promise<void> {
   if (!setupNeeds('composio', state)) {
     ok('Gmail, Calendar and Drive already linked');
     return;
@@ -817,7 +818,7 @@ async function composioAccounts(state: State): Promise<void> {
   }
   const accounts: Record<string, string> = { ...(state.composioAccounts ?? {}) };
   for (const toolkit of COMPOSIO_TOOLKITS) {
-    const id = await connectComposioToolkit(secrets.composio, toolkit);
+    const id = await connectComposioToolkit(secrets.composio, toolkit, siteInfo(root).site);
     if (id) accounts[toolkit] = id;
   }
   state.composioAccounts = accounts;
@@ -985,6 +986,22 @@ async function qstashTick(state: State, alone: boolean): Promise<void> {
   if (alone) await restartAgentService();
 }
 
+/**
+ * The web app origins the agent allows: local Expo web, any saved ones, and the hosted app. They
+ * are kept in the state, so a later deploy without the release's site.json keeps them.
+ */
+function webOrigins(state: State, root: string): string[] {
+  const app = siteInfo(root).app;
+  const origins = [
+    ...new Set([
+      ...(state.webOrigins ?? ['http://localhost:8081']),
+      ...(app ? [originOf(app)] : []),
+    ]),
+  ];
+  state.webOrigins = origins;
+  return origins;
+}
+
 async function deployAgent(state: State, root: string): Promise<void> {
   const dist = join(root, 'apps/agent/dist');
   if (!existsSync(join(dist, 'server.mjs'))) {
@@ -1052,8 +1069,8 @@ async function deployAgent(state: State, root: string): Promise<void> {
     `PUBLIC_URL=${state.agentUrl}`,
     `RUSUBAN_VERSION=${version}`,
     `BRAIN_PROVIDER=${state.brainProvider ?? ''}`,
-    // Origins allowed by CORS: local Expo web now, the deployed web app and site once S03/S11 set them.
-    `WEB_ORIGINS=${(state.webOrigins ?? ['http://localhost:8081']).join(',')}`,
+    // Origins allowed by CORS: local Expo web, plus the hosted web app this release names.
+    `WEB_ORIGINS=${webOrigins(state, root).join(',')}`,
     // Composio ids are not secrets; the Sprite can't list accounts itself (tool routes only).
     `COMPOSIO_USER_ID=${COMPOSIO_USER_ID}`,
     `COMPOSIO_ACCOUNTS=${Object.entries(state.composioAccounts ?? {})
@@ -1574,7 +1591,7 @@ async function main(): Promise<void> {
     step(++n, total, 'Google accounts through Composio');
     if (state.sharesMain) ok('same as your main agent: nothing to do');
     else {
-      await composioAccounts(state);
+      await composioAccounts(state, root);
     }
     await saveState(state);
   }

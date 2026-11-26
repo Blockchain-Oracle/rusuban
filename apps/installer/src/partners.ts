@@ -162,6 +162,8 @@ async function findOrCreateAuthConfig(key: string, toolkit: string): Promise<str
 export async function connectComposioToolkit(
   key: string,
   toolkit: ComposioToolkit,
+  /** The site that served install.sh: Google sign-in returns to its /connected page. */
+  site: string | null = null,
 ): Promise<string | undefined> {
   const active = await composio<ListResponse<{ id: string }>>(
     key,
@@ -183,6 +185,7 @@ export async function connectComposioToolkit(
     {
       auth_config_id: authConfigId,
       user_id: COMPOSIO_USER_ID,
+      ...(site ? { callback_url: `${site}/connected` } : {}),
     },
   );
   const { redirect_url: url, connected_account_id: accountId } = link.data ?? {};

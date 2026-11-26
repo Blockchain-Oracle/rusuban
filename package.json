@@ -14,7 +14,8 @@
     "build:sprite": "pnpm --filter @rusuban/agent --filter @rusuban/workshop --filter @rusuban/scripts --filter @rusuban/installer build",
     "setup:owner": "pnpm build:sprite && node apps/installer/dist/install.mjs",
     "deploy:agent": "pnpm build:sprite && node apps/installer/dist/install.mjs --step=deploy",
-    "release": "pnpm build:sprite && node apps/installer/release.mjs"
+    "release": "pnpm build:sprite && node apps/installer/release.mjs",
+    "deploy:web": "bash scripts/deploy-web.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
