@@ -1,0 +1,42 @@
+---
+title: Connectors
+description: Every outside service, the connector that holds its key, and what turns on when you add it.
+icon: Plug
+---
+
+<Shot src="/shots/wide/connections.webp" alt="Connections, through Sprites connectors: Check all; Your accounts Gmail, Google Calendar, Google Drive, Slack, Box, AgentMail all Connected; Brain and memory OpenAI Connected, Anthropic Not set up, Ollama Cloud Not set up, TypeSafe Jev Connected, Pinecone Connected" caption="The Connections screen: each account, what it's for, and whether it answered the last check." eager />
+
+Keys never live on your agent's Sprite. Each service is reached through a **Sprites connector** in your Fly.io account, which adds the key to the request on the way out. The agent reads the list of connectors it may use from the gateway at boot and every hour.
+
+## Every connector
+
+| Service | Connected by | Turns on |
+|---|---|---|
+| <Brand slug="openai" name="OpenAI" /> | API key | the brain (one AI service is enough), Codex in the workshop |
+| <Brand slug="anthropic" name="Anthropic" /> | API key | the brain, Claude Code in the workshop |
+| <Brand slug="gemini" name="Google Gemini" /> | API key | the brain |
+| <Brand slug="ollama" name="Ollama Cloud" /> | API key | the brain |
+| <Brand slug="typesafe" name="TypeSafe Jev" /> | API key | sorting, money checks, watcher matches, the trust check. [Jev](/docs/jev) |
+| <Brand slug="pinecone" name="Pinecone" /> | API key | memory by meaning. [Pinecone](/docs/pinecone) |
+| <Brand slug="composio" name="Composio" /> | API key (a Custom API connector) + a Google sign-in per account | Gmail, Calendar and Drive |
+| <Brand slug="box" name="Box" /> | browser sign-in | case evidence, the ledger, Rewind, Box items in the brief. [Box](/docs/box) |
+| <Brand slug="github" name="GitHub" /> | browser sign-in | code tasks and pull requests |
+| <Brand slug="slack" name="Slack" /> | browser sign-in | mentions and messages to you in the brief |
+| AgentMail | API key | Rusuban's own email address and the visitor lane |
+| <Brand slug="elevenlabs" name="ElevenLabs" /> | API key (+ your Twilio number imported in ElevenLabs) | phone calls |
+| <Brand slug="browserbase" name="Browserbase" /> | API key | web errands with a live view; fallback search and page reads |
+| <Brand slug="firecrawl" name="Firecrawl" /> | API key | reading pages for watchers and errands |
+| <Brand slug="exa" name="Exa" /> | API key | web search |
+
+Upstash QStash isn't a connector: it calls the agent, not the other way round. Its token is used once, on your Mac, to create the schedule, and never saved.
+
+## Who may use a connector
+
+Each connector's access policy says which Sprites may use it: those labelled `rusuban-agent` for your accounts and tools, while the AI service's connector is open to Sprites whose names start with `rusuban-`, so the workshop can think but can't touch your accounts. A second install in the same org can share the first one's connectors with one yes; it then carries the first install's label too.
+
+## The Connections screen
+
+- **Connected**, **Needs a look**, **Disconnected here** or **Not set up**, from the last check.
+- **Check again** (or **Check all**) calls each service once with the lightest request it has.
+- **Disconnect and forget** stops Rusuban reading that account and deletes what it kept from it: its items and every fact in [memory](/docs/memory) from that source. It asks first; it can't be undone. **Turn back on** starts it again from scratch.
+- **Not set up** tells you to add it with the installer on your Mac, which is the only place keys are typed.

@@ -1,0 +1,49 @@
+---
+title: Phone calls
+description: It calls a business on your own Twilio number through ElevenLabs, says it is an AI assistant calling for you, agrees only to what you allowed, and brings back the transcript.
+icon: Phone
+---
+
+<Shot src="/shots/wide/approvals.webp" alt="A call card: Calls and From (blurred), Opens with: Hi, I'm an AI assistant calling for the owner about Panadol Extra stock and price. This call may be recorded. Goal, May agree to, Because you said, Phone calls always ask, A call can't be undone once it starts ringing, Approve, Edit, Deny" caption="A real call card. The opening line is fixed; the brief only fills in the blanks." eager />
+
+## Every call asks first
+
+A call card shows:
+
+| Field | |
+|---|---|
+| **Calls** | the business and its number |
+| **From** | your number, imported into ElevenLabs from Twilio |
+| **Opens with** | the fixed opening line, with your name and the topic filled in |
+| **Goal** | what to find out or ask for |
+| **May agree to** | the only things it may say yes to |
+
+You can **Edit** the goal and what it may agree to before approving.
+
+## What it always says, and never does
+
+The opening line is part of the caller agent itself, not the brief, so no card can change it:
+
+<Quote who="The fixed opening line">Hi, I'm an AI assistant calling for {'{{owner_name}}'} about {'{{topic}}'}. This call may be recorded.</Quote>
+
+The caller agent's rules: it never claims to be human, agrees only to what **May agree to** allows (anything else: you'll get back to them), never gives card numbers, bank details, passwords, one-time codes or personal details beyond your name, and never accepts new charges, sign-ups or contracts. Overrides of its prompt, first message, language and voice are switched off.
+
+Set your name under **You → Settings**; until then it says "the owner".
+
+## When it calls
+
+Only between **08:00 and 21:00** where the phone rings, worked out from the country code; the card warns, and the agent checks again before dialing. A call rings for up to 45 seconds and lasts at most 5 minutes.
+
+## During and after
+
+The call page and the chip in chat show **Ringing…**, **On the call** and **Writing it up…** with a timer. When it ends you get a push, and the call page shows:
+
+- a **Summary** and the **Outcome** (did it reach the goal, any amount, a reference, the next step),
+- the full **Transcript**, Rusuban and the business line by line,
+- a link to the money case, if it came from one.
+
+If ElevenLabs doesn't report back within 15 minutes, the call is marked uncertain rather than guessed.
+
+## Setting it up
+
+Calls need an ElevenLabs key and your Twilio number imported in ElevenLabs (**Phone Numbers → Import from Twilio**). Twilio only rings countries you have switched on under **Voice → Settings → Geo permissions**; if one isn't, the card says so in plain words.

@@ -1,0 +1,19 @@
+sequenceDiagram
+  autonumber
+  actor You
+  participant Brain as Brain (model)
+  participant Gate as Gate and rules
+  participant Card as Approval card
+  participant Out as Outbox
+  participant Gmail
+  You->>Brain: "Email Dana that I'll be 10 minutes late"
+  Brain->>Gate: propose_send_email (to, subject, message)
+  Gate->>Card: floor? rule? your own words?<br/>verdict: ask
+  Card-->>You: To · Subject · Message, with Edit, Approve, Deny
+  You->>Card: Approve
+  Card->>Out: queued, sends after a 20 s undo window
+  Note over You,Out: Undo inside 20 s cancels it: nothing leaves
+  Out->>Out: re-hash the exact payload, re-check the target
+  Out->>Gmail: send once, never retried
+  Gmail-->>Out: done (or "May have run" if the line dropped)
+  Out-->>You: "Done: Send an email." in the chat and Activity

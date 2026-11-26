@@ -1,0 +1,41 @@
+---
+title: Money back
+description: It reads 90 days of your Gmail for money you are owed or about to lose, keeps the evidence in Box, drafts the claim from your Gmail, chases, and can call them.
+icon: Coins
+---
+
+<Shot src="/shots/wide/case-detail.webp" height={897} alt="A money-back case for Google Play: Refund owed ₦253.33, Status Found, Found Wed 25 Nov, Evidence: Open the case folder in Box, buttons Call them, Mark resolved, Not a case, and a timeline: Google Play owes a refund for Premium (X), Saved the email to Box, Their email doesn't take replies; ask Rusuban to find a way to reach them, Another email: Google: Unable to complete refund" caption="A real case: a Google Play refund of ₦253.33, with the email saved to Box. The email itself is blurred here." eager />
+
+## What it looks for
+
+| Kind | Example |
+|---|---|
+| Refund owed | a refund promised or failed |
+| Price going up | a subscription about to cost more |
+| Trial turning paid | a free trial about to bill |
+| Charged twice | a duplicate charge |
+| Delay claim | a late flight or delivery that earns compensation |
+| Warranty | a repair or replacement still covered |
+
+The first scan reads the last **90 days** of Gmail; after that it scans **every 6 hours**.
+
+## How a case is made
+
+1. **Jev decides it's real**: is money at stake, which kind is it, is it already settled. It needs to be at least 70% sure money is at stake and less than 70% sure it's settled.
+2. **The amount is checked by code.** The model reads the amount from the email; code checks that the same amount and currency actually appear in it. An amount it can't confirm is left out.
+3. **Evidence goes to Box.** A folder `Rusuban/Cases/<date> <merchant> <id>` is made in your Box with the email saved as text, and the case links to it.
+4. **One case per matter.** Later emails about the same thing within 30 days join the case instead of opening a new one.
+
+## Getting the money back
+
+- **Draft a claim**: the agent writes the claim and puts it on an email card, sent **from your own Gmail** after you approve (merchants recognise your address).
+- **Chasing**: if they haven't answered, it drafts a follow-up on **day 3**, and again four days later. After that it suggests a call.
+- **Their reply** moves the case to **They replied**.
+- **Call them**: give their number and the agent prepares a [call card](/docs/calls) that asks for exactly this.
+- **Mark resolved** asks how much came back and adds it to **Recovered**. **Not a case** dismisses it.
+
+Stages: Found → Claim drafted → Waiting on them → They replied → Resolved (or Dismissed).
+
+<Shot src="/shots/wide/jobs.webp" alt="Jobs with Owed to you ₦7,353.33 + $1, Recovered $0, and open cases: Google Play refund owed ₦253.33, Google Commerce Limited price going up ₦7,100, Fly.io trial turning paid $1" caption="Three real open cases, each with its kind, amount and stage." />
+
+The orange **Money found** card on Home shows the total owed, per currency, and how much came back so far.

@@ -1,0 +1,25 @@
+{
+  "title": "What it does",
+  "description": "Every job it does for you, and how it asks first",
+  "icon": "Bot",
+  "root": true,
+  "pages": [
+    "---Asking first---",
+    "approvals",
+    "rules",
+    "---The jobs---",
+    "brief",
+    "money-back",
+    "calls",
+    "errands",
+    "code-tasks",
+    "mini-apps",
+    "---Around the jobs---",
+    "memory",
+    "routines",
+    "activity-and-usage",
+    "devices",
+    "rewind",
+    "live-view"
+  ]
+}

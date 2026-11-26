@@ -1,0 +1,59 @@
+---
+title: How it works
+description: A small computer that sleeps until something needs it, checks your accounts on a schedule, and turns everything outward into a card you approve.
+icon: Workflow
+---
+
+## Its own computer, asleep until needed
+
+Rusuban runs on a **Sprite**, Fly.io's small always-there computer that sleeps when idle and wakes in a second or two when a request arrives. It keeps its database (SQLite) on its own disk, so nothing is lost while it sleeps. In the week these docs were written the developer's agent woke 304 times and slept in between.
+
+Three things wake it:
+
+| What | When |
+|---|---|
+| Upstash QStash | a signed tick every 5 minutes, so scheduled checks run even when no one has the app open |
+| The app | any request from a paired phone or browser (and it drains due work right after answering) |
+| The live view | the public feed on this site, polled every 20 seconds only while someone is looking |
+
+While it works it holds a short **task lease** on its Sprite, so it is never paused halfway through a send.
+
+<Diagram name="wake" alt="A sequence: QStash posts a signed tick; the Sprite answers 202 at once, takes a task lease, runs the due checks through Sprites connectors, asks Jev whether each new item needs you, pushes to your phone, and sleeps again" caption="One wake, from the 5-minute tick to the push on your phone." />
+
+## Checking your accounts
+
+Each source has its own check, which you can switch off or speed up on the [Routines](/docs/routines) screen:
+
+| Check | Default | First look-back |
+|---|---|---|
+| Gmail | every 15 min | 2 days |
+| Slack (mentions and messages to you) | every 15 min | 2 days |
+| Calendar | every 30 min | |
+| Drive (files shared with you) | every hour | 2 days |
+| Box (your folder and shared folders) | every hour | 2 days |
+| Rusuban's own inbox (AgentMail) | every 5 min | |
+| Money owed (Gmail) | every 6 hours | 90 days |
+
+New items go to **TypeSafe Jev**, which answers a few plain questions about each one: does this need the owner, which bucket fits, how urgent is it. Code compares dates and amounts; Jev never does arithmetic. The result is your [Needs you list and the morning brief](/docs/brief).
+
+## Doing things, but only with your OK
+
+When you ask for something in chat, or a routine finds something to do, the model calls tools:
+
+- **Read tools** run straight away: search Gmail, read a thread, check your calendar, search Drive, search and read the web, look up money cases and memory. Whatever they return is wrapped as untrusted data, with a random marker per run, so text in an email can't pose as your instructions.
+- **Propose tools** never act. Each one makes an approval card and ends the model's turn.
+- **Internal tools** only write Rusuban's own records: a watcher, a routine, a remembered fact, a code task in the sandbox.
+
+The executor that actually sends is not a tool the model can call. It runs the exact payload you approved, once, after checking that nothing changed.
+
+<Diagram name="approval" alt="A sequence: you ask the brain to email Dana; the brain proposes; the gate decides to ask; the card shows To, Subject and Message; you approve; the outbox waits 20 seconds for undo, re-hashes the payload, re-checks the target and sends once through Gmail; the result returns to the chat" caption="From your words to a sent email. Details in Approvals and safety." />
+
+## Keys never live on the Sprite
+
+Every outside service is reached through a **Sprites connector**. The agent calls `https://<gateway>/<provider>/…` with a placeholder key, and the gateway adds the real key on the way out. Connectors are limited by Sprite label, so only your Rusuban Sprites can use them.
+
+Two kinds of secret do sit on the Sprites, both only able to *check* things: QStash's signing keys (to verify the tick) and the shared secret the agent and workshop use to sign jobs.
+
+## Two Sprites, one with no way out
+
+Code tasks and mini-apps run on a second Sprite, the **workshop**. It has model access only: no GitHub, no mail, nothing that can send, push or pay. The agent fetches the repo for it and opens the pull request itself, after you approve the diff. [Code tasks](/docs/code-tasks).

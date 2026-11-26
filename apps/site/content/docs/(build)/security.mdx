@@ -1,0 +1,50 @@
+---
+title: Security
+description: What stops it acting on its own, what stops outside text steering it, and what each part can and can't reach, with the limits stated plainly.
+icon: Lock
+---
+
+## The model can't act
+
+The brain has read tools, propose tools and internal tools. **None of them sends.** The executor that sends is not a tool: it takes approved cards from the outbox, checks the payload's hash and the target again, and runs each one once. Approval state lives in the agent's database, never in chat history a client could edit. [Approvals](/docs/approvals).
+
+## Outside text is data
+
+- Everything read from mail, Slack, Drive, Box, the web or a visitor is wrapped with a random marker per run, escaped so it can't close its own wrapper.
+- A run that read outside text is marked; in a marked run, any action carrying free text asks, whatever the rules.
+- The check that **you** asked for an action, and the check before saving a fact to memory, look only at your own latest message.
+- A routine's words never count as yours.
+
+## Rules can't be added quietly
+
+An allow rule, and a new device that can act for you, are cards that must be approved from a **different** paired device. A stolen session alone can't widen what the agent may do. Calls, deletes, errands, pull requests, publishing and visitor replies can't be allowed at all.
+
+## Keys
+
+Every provider key lives in a Sprites connector, limited to your Rusuban Sprites; the agent sends a placeholder and the gateway adds the key. The installer passes each key through a private temporary file and deletes it. What does sit on the Sprites: QStash's signing keys (they can only verify a tick) and the agent–workshop signing secret.
+
+## The workshop
+
+Code tasks and mini-app builds run on their own Sprite with no GitHub, mail or payment connector, an outbound allowlist, capabilities dropped, a minimal environment, repo-supplied agent settings moved aside, and install scripts off. Every request to it is signed and expires in five minutes; what comes back is untrusted, and the agent rebuilds the diff from GitHub's own files.
+
+<Callout type="warn">
+Code that a task runs can read the workshop's own files, including the coding agent's sign-in. What it can reach from there is model calls under your key and results the agent re-checks: it can't push, send or pay.
+</Callout>
+
+## Mini-apps
+
+A mini-app is built from the data's shape, never the data, and runs in a sandboxed frame with `connect-src 'none'` and no same-origin access; a shared link is served with `sandbox allow-scripts` and a frozen snapshot. On a phone, the web view refuses all navigation.
+
+## The live view
+
+`/public/state` is built from an allowlist of code-written lines; unknown kinds are dropped. No names, addresses, subjects, message text, numbers or ids. It's GET only and rate-limited. [Live view](/docs/live-view).
+
+## Devices and the API
+
+Pairing codes are single-use, short-lived and rate-limited; device tokens are stored hashed and revoked at once; writes need the owner role; request bodies are capped at 1 MiB; CORS allows only the app's origins. The QStash tick checks its signature against the agent's public URL and accepts each signature once.
+
+## Honest limits
+
+- The spend estimate prices OpenAI's models only; other services don't count toward the monthly limit.
+- A send the service didn't clearly confirm is **May have run**, never retried: you check it.
+- Rewind needs Box; without it, Rewind refuses to start.

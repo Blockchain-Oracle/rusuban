@@ -1,0 +1,48 @@
+---
+title: Web, iPhone and Android
+description: One app on three platforms, paired with a six-digit code, with pushes that open the exact card.
+icon: Smartphone
+---
+
+| Platform | How to get it | Notes |
+|---|---|---|
+| Web | [Open the app](/#app) in any browser | Works as an installed web app; on an iPhone, Add to Home Screen first to get pushes |
+| Android | [Download the APK](/#app) | Sideload it; notifications through Expo push |
+| iPhone | TestFlight | The public TestFlight link is added here once Apple's beta review passes |
+
+<Phones>
+  <Phone src="/shots/phone/home.webp" alt="Home on a phone: 12 things need you, a Waiting for your OK banner, and Needs you rows with Ask, Open, Tomorrow, Hide 30 d and Done; bottom tabs Home, Chat, Approvals with a badge of 4, Jobs, You" caption="Home" />
+  <Phone src="/shots/phone/approvals.webp" alt="Approvals on a phone: a call card with the opening line, goal and what it may agree to; numbers blurred" caption="Approvals" />
+  <Phone src="/shots/phone/jobs.webp" alt="Jobs on a phone: Owed to you ₦7,353.33, Recovered $0, three money cases and two code tasks" caption="Jobs" />
+  <Phone src="/shots/phone/you.webp" alt="You on a phone: the agent card with its version, and tiles for Activity, Usage and Routines" caption="You" />
+</Phones>
+
+The web app in a phone's browser, at 390 × 844. The iPhone and Android apps show the same screens with native tabs and sheets.
+
+## Pairing
+
+A device talks to your agent with a **device token** it gets once, from a six-digit pairing code:
+
+1. The installer's last step prints the agent's address and a code, or another paired device makes one under **You → Devices → Add a device**.
+2. In the app: **Connect my agent**, paste the **Agent address**, type the **Pairing code**, name the device, **Connect**.
+3. Or open the `rusuban://connect?url=…&code=…` link, or scan the QR on the other device with your phone's camera: the address and code fill in.
+
+A code works once and only for 10 minutes; five wrong tries end every live code. The token is kept in the phone's secure storage (Keychain or Keystore) or the browser's storage, and is stored on the agent only as a hash.
+
+**Watch only** devices can see the agent's live view but can't approve anything. A device that **can act for you** must be confirmed on a device you already paired, so a stolen session can't add itself. [Devices](/docs/devices).
+
+## Notifications
+
+The app asks only after you tap **Turn on**. The agent sends:
+
+- a card that needs your OK (the push opens that card),
+- the morning brief, a finished or stuck job, money found, a watcher hit, a call result,
+- a reminder after 48 hours if a card is still waiting.
+
+Pushes say what needs you, not what your mail says. During [quiet hours](/docs/routines#quiet-hours) they wait and arrive together at the end, except the brief and your own routines.
+
+iPhone and Android use Expo's push service; the web uses standard web push (VAPID keys made on your Sprite).
+
+## Offline and asleep
+
+Home, Approvals and your chats are kept on the device for 24 hours, so the app paints yesterday's numbers instantly while the Sprite wakes. One live stream keeps the screens current while the app is open, and closes when you leave it, so the Sprite can go back to sleep.

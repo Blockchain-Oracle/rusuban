@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  actor You
+  participant A as Agent Sprite
+  participant GH as GitHub (connector)
+  participant W as Workshop Sprite
+  You->>A: "Add a /health route to rusuban-playground"
+  A->>GH: tarball of main at an exact commit
+  A->>W: signed job: repo bytes + task
+  W->>W: Codex edits and runs the tests in a sandbox
+  W-->>A: changed files + test output (untrusted)
+  A->>GH: rebuild the diff from GitHub's own files
+  A-->>You: card: Repo · Branch · Changes · Checks · diff
+  You->>A: Approve
+  A->>GH: blobs, tree, commit, branch, draft pull request
+  Note over A,GH: Undo closes the PR and deletes its branch

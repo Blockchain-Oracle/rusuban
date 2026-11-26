@@ -1,0 +1,48 @@
+---
+title: Errands and watchers
+description: Web errands in a real browser you can watch and take over, where any button that commits becomes a card; and watchers that tell you when a page drops in price, comes back in stock or changes.
+icon: Globe
+---
+
+## Web errands
+
+<Shot src="/shots/wide/errand-detail.webp" height={897} alt="A web errand: On automationexercise.com demo shop, add one Blue Top to the cart and stop at checkout for approval/payment; automationexercise.com, budget ₹600; Cart ready: ₹500. Take over to pay, then tap I paid; Steps: Opened a browser, Went to the products page, Adding one Blue Top to the cart, Opening cart to confirm the Blue Top, Cart has one Blue Top, You stopped the errand" caption="A real shopping errand on a demo shop: one item in the cart for ₹500, under a ₹600 budget, stopped before paying." eager />
+
+Ask in chat ("put one Blue Top in the cart on automationexercise.com, budget ₹600") and the agent proposes an **errand plan** first:
+
+| On the plan card | |
+|---|---|
+| **Goal** and **Starts at** | what to do, and the first page |
+| **Sites** | the only domains it may visit |
+| **May** | browse, search, fill forms, add to cart |
+| **Asks first** | buttons that buy, pay, send, post, delete, confirm, subscribe or book |
+| **Budget** | for shopping |
+
+After you approve, a real browser (Browserbase) opens and the agent works step by step from what the page shows. You watch it live on the errand page.
+
+- **Buttons that commit become cards.** Before pressing one, it stops and asks with the button, the page, the form fields it would send (passwords and card numbers masked) and why. It re-reads the page right before pressing.
+- **It never types secrets.** Password, card and code fields are yours to fill.
+- **Shopping stops at checkout.** Code reads the cart total and compares it with the budget. Then you tap **Take over**, pay in the live view yourself, and tap **I paid**.
+- **Take over any time.** Tap the page to click, type into it, press Enter, scroll or go back; **Hand back** returns control. What you type goes straight to the page and isn't kept.
+- **Limits.** A session lasts 15 minutes, an errand takes up to 30 steps (40 if it needs a few more), and **Stop** ends it at once.
+
+Errands start from chat. The page and steps stay in **Jobs → Web errands**.
+
+## Watchers
+
+<Shot src="/shots/wide/watcher-detail.webp" height={897} alt="A watcher for A Light in the Attic on books.toscrape.com: Watching for Price drops under £60, Checks every 1 h, Now £51.77 in stock, buttons Check now, Pause, Stop watching, and one hit: Now £51.77" caption="A real watcher on a public test shop: it found the book under £60." />
+
+A watcher checks one public page on a schedule and pushes you when it matches:
+
+| Kind | Example |
+|---|---|
+| Price drops under | "tell me when this jacket is under $120" |
+| Back in stock | a sold-out size |
+| Any change | a listing page, a slot, a notice |
+| Matches what I want | Jev decides if the page now matches what you described (70% or more) |
+
+Make one from **Jobs → Watchers → New watcher** (page link, kind, target, a note, and how often: 15 min, 1 hour, 6 hours or daily) or ask in chat. Checks run at most every 15 minutes, every hour by default; a page that hasn't changed since the last look is skipped. Up to 25 watchers can run at once. **Check now**, **Pause** and **Stop watching** are on its page, with every hit listed.
+
+## Reading the web
+
+In chat the agent can also search the web (Exa) and read a page (Firecrawl), with Browserbase as the fallback for both. It only reads public `http(s)` pages; addresses that resolve to private networks are refused.

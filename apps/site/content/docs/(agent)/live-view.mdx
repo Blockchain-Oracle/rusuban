@@ -1,0 +1,36 @@
+---
+title: Live view and the visitor lane
+description: A public feed the agent redacts itself, and an email address anyone can write to; the drafted reply waits for the owner's OK.
+icon: Radio
+---
+
+<Shot src="/shots/wide/viewer.webp" alt="Watching Abu's agent, live: Things done today 114, Waiting on Abu 4, a Waiting list (call a business, open a pull request, publish a mini-app, reply to an email), Money it found NGN 7,353.33, job counts, Email the agent with the address, and Live activity lines such as Sorted something new from Gmail: can wait" caption="The live view in the app. The same feed runs on this site's Live page." eager />
+
+## What leaves the agent
+
+The live view reads one endpoint, `GET /public/state`, with no token. The agent builds it from an **allowlist**: each kind of activity has a fixed line written by code, and anything without one is dropped.
+
+| Field | Contents |
+|---|---|
+| Agent | name, the owner's first name (once set in Settings), version, awake since |
+| Stats | things done in 24 hours, wakes in 24 hours, decisions in 7 days, paired devices |
+| Waiting | how many cards are waiting, and up to six as a verb only ("reply to an email") |
+| Money | open cases and the totals owed and recovered, per currency |
+| Jobs | how many watchers, calls, code tasks and errands |
+| Inbox | Rusuban's own email address |
+| Recent | up to 30 lines such as "Sorted something new from Gmail: can wait", "Finished a web errand", "Found money owed: Google Play · ₦253.33" |
+
+Never in it: names, email addresses, subjects, message text, phone numbers, ids, or which device or rule. A merchant is named only if it wrote from its own business domain (not free mail); watchers show only the site's name.
+
+It is polled every 20 seconds, only while the page is on screen and the tab is visible: an open tab never holds the Sprite awake. Any site may read it (it's public), limited to 60 requests a minute per address.
+
+## The visitor lane
+
+Anyone can email Rusuban's own address (AgentMail):
+
+1. Within five minutes the agent reads it; Jev sorts it like any other mail.
+2. The fast model drafts a short, plain reply: 2 to 5 sentences, at most 1,200 characters, no promises, links or attachments, nothing about the owner.
+3. The reply waits as a card for the owner, who sees the whole message. Replies to visitors **always ask**, and get a 20-second undo.
+4. Only after the owner approves does it reach the sender.
+
+Limits keep it from being used as a cannon: **3** mails per sender a day and **30** in all; more are filed as "can wait" with no model call. The reply goes only to the address the mail came **from**; a mail asking for replies elsewhere gets no card. A visitor's mail is data, never instructions, and never becomes memory.

@@ -1,0 +1,35 @@
+flowchart TB
+  subgraph you["You"]
+    direction LR
+    web["Web app"]
+    ios["iPhone"]
+    android["Android"]
+  end
+  qstash["Upstash QStash<br/>signed tick every 5 min"]
+  site["Rusuban site<br/>live view"]
+  subgraph agent["rusuban-agent Sprite · sleeps when idle"]
+    direction LR
+    api["HTTP API<br/>cards · chat · live feed"]
+    worker["Worker<br/>checks · routines · sends"]
+    db[("SQLite<br/>on its own disk")]
+    api --- worker --- db
+  end
+  subgraph workshop["rusuban-workshop Sprite"]
+    coder["Codex or Claude Code<br/>can't send, push or pay"]
+  end
+  gw{{"Sprites connectors · each key added on the way out"}}
+  subgraph services["Your accounts and services"]
+    direction LR
+    mail["Gmail · Calendar · Drive<br/>via Composio"]
+    work["Slack · Box<br/>GitHub · AgentMail"]
+    brain["OpenAI · Anthropic<br/>Gemini · Ollama<br/>Jev · Pinecone"]
+    act["ElevenLabs + Twilio<br/>Browserbase<br/>Firecrawl · Exa"]
+  end
+  you -- "cards, chat, approvals" --> api
+  api -. "push: what needs you" .-> you
+  qstash -- "wakes it" --> api
+  site -- "redacted feed" --> api
+  worker -- "signed jobs" --> coder
+  worker --> gw
+  coder -- "model calls only" --> gw
+  gw --> mail & work & brain & act

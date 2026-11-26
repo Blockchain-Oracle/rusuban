@@ -1,0 +1,7 @@
+{
+  "title": "Guide",
+  "description": "What Rusuban is, and every screen",
+  "icon": "BookOpen",
+  "root": true,
+  "pages": ["index", "quickstart", "how-it-works", "the-app", "mobile-apps", "faq", "changelog"]
+}

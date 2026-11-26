@@ -1,0 +1,40 @@
+---
+title: Rules
+description: A locked list that always asks, your own rules on top, and a tester that shows what would happen before you rely on it.
+icon: Scale
+---
+
+<Shot src="/shots/wide/rules.webp" alt="Rules: Always asks (locked) with Money, Phone calls, Deletes, New recipients, Connecting tools, Rule changes, Publishing and sharing, Web errands; Your rules, none yet; Add a rule with kinds, a target field and Allow without asking, Always ask, Never do" caption="Rules: the locked list, your rules, and Add a rule." eager />
+
+## Always asks
+
+No rule can lift these. Each one waits for your OK, every time:
+
+| Locked | What it means in practice |
+|---|---|
+| Money | There is no tool that buys or pays. Shopping stops at checkout and you pay yourself. |
+| Phone calls | Every call shows the number, the opening line and what it may agree to. |
+| Deletes | Deleting a calendar event. |
+| New recipients | An allowed email still asks if a recipient isn't in your sent mail. |
+| Connecting tools | Accounts are connected only by you, in the installer. |
+| Rule changes | A rule that allows something is confirmed on another paired device. |
+| Publishing and sharing | Mini-apps, share links, pull requests: anything others can see. |
+| Web errands | An errand asks before it starts, and before any button that commits. |
+
+## Your rules
+
+**Add a rule**: pick the kind of action (send an email, reply in a thread, save a draft, add, move or decline a calendar event), say for whom or what (an address, or `*` for anyone), and choose:
+
+| Effect | Result |
+|---|---|
+| **Allow without asking** | Makes a card you approve on a **different** paired device, so a stolen session can't add rules. Once confirmed, the action can run without a card, but only when your own latest message asks for it, nothing from outside is in that chat, every recipient is already in your sent mail, and Jev is at least 70% sure your words asked for exactly this. Anything short of that still asks, with the reason on the card. |
+| **Always ask** | Never runs without a card, even if another rule would allow it. |
+| **Never do** | Refused outright. |
+
+When rules overlap, the strictest wins. You can also allow something for **one conversation** from its card (**Approve, and allow in this chat**).
+
+An action that ran under a rule is recorded as an automatic decision with the rule's original approval as its reason, and goes through the same outbox, undo window and checks as any other.
+
+## What would happen
+
+The tester at the bottom takes a kind, a recipient and the text you'd write, plus whether an email or a web page was read in that chat, and answers **Runs without asking**, **Asks you first** or **Never happens**, with the reasons. It uses the same gate the agent uses.

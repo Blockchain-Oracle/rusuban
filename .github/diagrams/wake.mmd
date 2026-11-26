@@ -1,0 +1,17 @@
+sequenceDiagram
+  autonumber
+  participant Q as Upstash QStash
+  participant S as rusuban-agent Sprite
+  participant G as Sprites connectors
+  participant J as TypeSafe Jev
+  participant P as Your phone
+  Note over S: asleep, costs nothing
+  Q->>S: signed POST /hooks/tick (every 5 min)
+  S-->>Q: 202 at once
+  S->>S: take a task lease so it can't pause mid-work
+  S->>G: due checks: Gmail 15 min, Calendar 30, Slack 15, Drive and Box 60, its own inbox 5
+  G-->>S: new items
+  S->>J: needs you? can wait? how urgent?
+  J-->>S: needs you · 92% · this week
+  S->>P: push "Needs you: …" (held during quiet hours)
+  Note over S: lease ends, the Sprite sleeps again

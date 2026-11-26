@@ -1,0 +1,29 @@
+---
+title: Pinecone
+description: Memory in your own Pinecone project, one namespace per source, so forgetting an account deletes exactly what came from it.
+icon: Database
+---
+
+<Logos items={[['pinecone', 'Pinecone']]} />
+
+Rusuban keeps [memory](/docs/memory) in **your own Pinecone project**, reached through its Sprites connector.
+
+| | |
+|---|---|
+| Index | `rusuban-memory-legacy`, an integrated index (Pinecone embeds the text itself with `llama-text-embed-v2`), made by the installer in AWS us-east-1 |
+| API version | `X-Pinecone-Api-Version: 2026-07` on every call |
+| Namespaces | one per source: Gmail, Calendar, Drive, Slack, Box, chat… |
+| Write | records upserted as NDJSON with the fact in `chunk_text` |
+| Search | the five closest facts for your words, merged with a keyword search in the agent's own database |
+| Forget one fact | delete by id |
+| Forget a source | delete everything in that source's namespace |
+
+## Why a namespace per source
+
+So "forget everything from Slack" is exact: it deletes the Slack namespace and the matching rows in the agent's database, and nothing else. **Disconnect and forget** on the Connections screen does the same and also deletes the items the agent kept from that account. A namespace that never held a fact counts as already empty.
+
+## What Pinecone never decides
+
+The text the agent uses always comes from its own database, keyed by the ids Pinecone returns, so a fact you edited or switched off is used exactly as you left it. If Pinecone is unreachable, memory falls back to keyword search and the Memory screen says so.
+
+The installer also creates `rusuban-memory`, a document index with full-text search. The day-1 probe tries both through the gateway; the agent uses the integrated index, which the gateway forwards today.

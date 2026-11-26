@@ -1,0 +1,14 @@
+sequenceDiagram
+  autonumber
+  actor You
+  participant A as Agent
+  participant BX as Box
+  participant S as Sprite checkpoints
+  You->>A: Rewind to v6
+  A->>A: stop new work, wait until the worker is idle
+  A->>BX: signed manifest: revoked devices and rules,<br/>every send that left, every card that ran
+  A->>S: restore v6 (the whole disk)
+  S-->>A: boots as it was at v6
+  A->>BX: read the newest manifest
+  A->>A: re-revoke devices and rules · keep sent sends sent ·<br/>expire every waiting card
+  A-->>You: "Rewound to checkpoint v6: nothing sent twice"

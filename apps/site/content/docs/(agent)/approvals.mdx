@@ -1,0 +1,64 @@
+---
+title: Approvals and safety
+description: The model can only propose. Every outward action is a card with the exact payload, checked again before it goes, with Edit, Undo and an honest "May have run".
+icon: ShieldCheck
+---
+
+<Shot src="/shots/wide/code-detail.webp" height={897} alt="A code task panel with a card: Rusuban wants to open a pull request; Repo Blockchain-Oracle/rusuban-playground, Into main at eec52d7, Branch, Title Add a health endpoint with server uptime, Changes 2 files +13 −0, Checks Passed: npm test, a Description, Because you said, Code changes always ask, and Approve, Edit, Deny" caption="A real card: the pull request a code task wants to open, with the owner's own words under Because you said." eager />
+
+## What a card shows
+
+- **Rusuban wants to …** and the fields that will be sent, exactly: To, Subject and Message for an email; the event and when for a calendar change; the number, the opening line and what it may agree to for a call; repo, branch, files and checks for a pull request.
+- Fields the server looked up itself, not what the model claimed: the thread's real recipient, the event's real title and time, the caller number.
+- **Because you said**: the words of yours that led to it.
+- Why it is asking (for example "Phone calls always ask.") and what can be undone.
+
+## Your choices
+
+| Button | What happens |
+|---|---|
+| **Approve** | It runs once. Emails and replies to visitors wait 20 seconds first, with **Undo** on the card. |
+| **Edit** | Change the Subject, Message, Title, Description, Goal or May agree to. It saves as a new card and the old one is replaced. |
+| **Deny** | Nothing is sent, and the agent won't ask the same thing again until you write again. |
+| **Approve, and allow in this chat** | Approves, and lets the same kind of action to the same target run in this conversation without a card. |
+| **Approve, and always allow** | Approves, and makes a rule card you confirm on **another paired device**. |
+
+The last two appear only for actions that aren't on the [locked list](/docs/rules#always-asks).
+
+<Shot src="/shots/wide/card-email-allow.webp" width={1200} height={1162} alt="A reply card: Rusuban wants to reply in a thread, with To, Thread, Message and Because you said blurred, Edited by you, After you approve you have 20 s to undo, Approve, Edit, Deny, and below them Approve, and allow in this chat, Approve, and always allow, Always allow is confirmed on another device" caption="A reply card the owner edited, with the two allow choices under Approve. Its text is blurred here." />
+
+## Every kind of card
+
+| Card | Undo window | Undo afterwards | Always asks |
+|---|---|---|---|
+| Send an email | 20 s | none (an email can't be unsent) | |
+| Reply in a thread | 20 s | none | |
+| Save a draft in Gmail | | delete the draft | |
+| Add a calendar event | | delete the event | |
+| Move a calendar event | | move it back | |
+| Decline an invite | | accept it again | |
+| Delete a calendar event | | none | ✓ |
+| Call a business for you | | none (a call can't be undone once it rings) | ✓ |
+| Run a web errand | | stop it from the errand page | ✓ |
+| Press a button on a site | | none | ✓ |
+| Open a pull request | | close the PR and delete its branch | ✓ |
+| Publish a mini-app | | unpublish that version | ✓ |
+| Share a mini-app | | turn the link off | ✓ |
+| Reply to a visitor | 20 s | none | ✓ |
+
+## Before it sends
+
+<Diagram name="approval" alt="From your words to a sent email: propose, gate, card, approve, a 20-second undo window, re-hash and re-check, send once, result back in chat" />
+
+1. **Bound to its content.** A card is stored with a hash of exactly what it will send. Right before sending, the payload is hashed again; if anything changed, it is **not run**.
+2. **The target is checked again.** The thread still exists and has no newer message, the recipient is the same, the event hasn't changed since the card was made, the repo's base and files are the same, the call still rings inside 08:00–21:00 where it lands.
+3. **Sent once, never retried.** If the service doesn't answer clearly (a timeout or a server error), the card says **May have run** and the agent tells you in the chat, instead of trying again and sending twice.
+4. **Recorded.** The result goes into the chat ("Done: …", "Okay, I didn't do it. Nothing was sent.") and into [Activity](/docs/activity-and-usage), and every send is copied to your [Box ledger](/docs/box).
+
+## Time limits
+
+A card waiting for you sends a reminder push after **48 hours** and expires after **72 hours**: "… waited 72 hours without an answer, so nothing was sent." Expiring never starts a new model run.
+
+## Why outside text can't approve itself
+
+Everything read from email, Slack, Drive, the web or a visitor is wrapped as data with a random marker per run, and any run that read it is marked. In a marked run, an action that carries free text always asks, whatever your rules say. The check that your own words asked for an action looks only at your messages, never at tool output. [Security](/docs/security).

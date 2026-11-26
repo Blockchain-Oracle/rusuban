@@ -1,0 +1,65 @@
+---
+title: Quickstart
+description: Watch a real agent in a minute, or set up your own in about ten.
+icon: Rocket
+---
+
+## Watch one now (no setup)
+
+<Steps>
+<Step>
+
+### Open the live view
+
+Go to [/live](/live), or open the app and tap **Watch Abu's agent live**. You see the developer's own agent: how much it did today, what is waiting for an OK, money it found, and its activity as it happens. Names, addresses and messages never leave the agent; it builds this feed itself from [an allowlist](/docs/live-view).
+
+</Step>
+<Step>
+
+### Email it
+
+Write to the address on the **Email the agent** card. Within about five minutes the agent reads it, Jev sorts it, and a short reply is drafted. The reply then waits for the owner's OK, and you can watch "Drafted a reply to a visitor; it waits for … OK" appear in the feed.
+
+</Step>
+</Steps>
+
+## Set up your own
+
+You need a Mac with Node.js 22 or newer, a Fly.io account (Sprites), and one AI key: OpenAI, Anthropic, Gemini or Ollama Cloud. Everything else is optional and can be added later.
+
+<Steps>
+<Step>
+
+### Run the installer
+
+<InstallCommand />
+
+It downloads the current release from this site, checks its SHA-256, and walks you through twelve steps in the terminal. Enter skips anything you don't have yet; running it again only redoes what's missing. The full walk-through is in [Self-hosting](/docs/self-hosting).
+
+</Step>
+<Step>
+
+### Paste your keys into hidden prompts
+
+Each key goes straight into a **Sprites connector** in your Fly.io account. It is never written to the Sprite or kept on your Mac. GitHub, Box and Slack connect with a browser sign-in instead of a key, and Gmail, Calendar and Drive connect through Composio's Google sign-in.
+
+</Step>
+<Step>
+
+### Pair the app
+
+The last step prints the agent's address, a six-digit code (it works once, for 10 minutes) and a `rusuban://connect` link. Open Rusuban on the web, an iPhone or an Android phone, tap **Connect my agent**, and paste the address and the code.
+
+</Step>
+<Step>
+
+### Read your first day
+
+Right after pairing, **First day** shows today so far: how many things need you, what can wait, your calendar, any money owed, and three first tasks taken from your real Needs-you list. Tap **Sounds right** to go Home, or **Something's off** to tell the agent in chat.
+
+</Step>
+</Steps>
+
+## Your first card
+
+Ask in chat: *"Email someone@example.com that I'll be 10 minutes late."* The agent writes a card with the exact **To**, **Subject** and **Message**. Tap **Edit** to change a word, **Approve** to send (you then have 20 seconds to **Undo**), or **Deny** and nothing is sent. [How cards work](/docs/approvals).

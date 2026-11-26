@@ -38,13 +38,44 @@
   --color-success: #34c77e;
 }
 
-/* Fumadocs in our blue. */
+/* The docs in the app's own look: the canvas grey, white cards, our blue. Body text uses a
+   darker grey than the app's #A3A3A3 labels so long reading passes contrast. */
 :root {
+  --color-fd-background: #f8f8f8;
+  --color-fd-foreground: #111113;
+  --color-fd-card: #ffffff;
+  --color-fd-card-foreground: #111113;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #111113;
+  --color-fd-muted: #eff3f4;
+  --color-fd-muted-foreground: #64646a;
+  --color-fd-secondary: #eff3f4;
+  --color-fd-secondary-foreground: #111113;
+  --color-fd-accent: #eff3f4;
+  --color-fd-accent-foreground: #111113;
+  --color-fd-border: #e6e6e8;
+  --color-fd-ring: #097bff;
   --color-fd-primary: #097bff;
   --color-fd-primary-foreground: #ffffff;
+  --fd-layout-width: 1400px;
 }
 .dark {
+  --color-fd-background: #0e0e0f;
+  --color-fd-foreground: #f4f4f5;
+  --color-fd-card: #18181a;
+  --color-fd-card-foreground: #f4f4f5;
+  --color-fd-popover: #18181a;
+  --color-fd-popover-foreground: #f4f4f5;
+  --color-fd-muted: #1f2022;
+  --color-fd-muted-foreground: #a1a1a7;
+  --color-fd-secondary: #1f2022;
+  --color-fd-secondary-foreground: #f4f4f5;
+  --color-fd-accent: #1f2022;
+  --color-fd-accent-foreground: #f4f4f5;
+  --color-fd-border: #2a2a2d;
+  --color-fd-ring: #1e79fd;
   --color-fd-primary: #1e79fd;
+  --color-fd-primary-foreground: #ffffff;
 }
 
 html {

@@ -1,0 +1,7 @@
+{
+  "title": "Build",
+  "description": "How it's built, run and called",
+  "icon": "Wrench",
+  "root": true,
+  "pages": ["architecture", "self-hosting", "api", "security"]
+}

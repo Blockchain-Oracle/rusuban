@@ -1,0 +1,7 @@
+{
+  "title": "Fly.io Sprites",
+  "description": "What runs where, every connector and partner",
+  "icon": "Server",
+  "root": true,
+  "pages": ["sprites", "connectors", "---Partners---", "jev", "pinecone", "box", "models"]
+}

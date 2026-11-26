@@ -1,0 +1,29 @@
+---
+title: Activity and usage
+description: Everything it did, who started it and how it went, with a heatmap of when it woke; and what this month cost, by service, with a limit.
+icon: Activity
+---
+
+## Activity
+
+<Shot src="/shots/wide/activity.webp" alt="Activity: When your agent woke, 304 wakes in 7 days, a heatmap by day and hour; search; filters 24 h, 7 days, 30 days; All, Done, Didn't happen, May have run; Every source, Gmail, Slack; Anyone, You, Routines, Nobody watching; and rows such as Sorted A new API key has been created: needs you, tagged Nobody watching" caption="Activity: 304 wakes in 7 days, and each thing it did, with who or what started it." eager />
+
+Every check, sort, card, decision and action is a row: what happened, when, from which source, how it went, and who started it, **You**, a **Routine**, or **Nobody watching** (a scheduled check). Rows that came from your words or a routine quote them.
+
+- **Filters**: time (24 h, 7 days, 30 days), outcome (Done, Didn't happen, May have run), source, and who started it.
+- **When your agent woke**: a heatmap of wakes by day and hour, over 7 or 30 days. It sleeps between them and costs nothing while asleep.
+- **Export CSV**: up to 10,000 rows, safe to open in a spreadsheet.
+
+Activity is also copied to your Box as an [append-only ledger](/docs/box) every 15 minutes.
+
+## Usage
+
+<Shot src="/shots/wide/usage.webp" alt="Usage, what November cost so far: Model spend this month (estimate) $0.17, No monthly limit set; Monthly limit field; By service: OpenAI 176k tokens $0.17, Fly Sprite 304 wakes, Slack 55 requests, upstash 54 messages, AgentMail 43 requests, Gmail (Composio) 36 requests, Box 28 requests, TypeSafe Jev 16 requests, Calendar 10 requests, Pinecone 7 requests, Drive 6 requests" caption="A real month so far: $0.17 of model spend, and every service counted." />
+
+- **Model spend this month (estimate)**: tokens times published prices, counted on every model call, background work included.
+- **By service**: tokens, requests, wakes or browser minutes per service; **By job** shows what each task used.
+- **Monthly limit**: when the estimate reaches it, background work pauses until next month (checks, watchers, routines, the brief) and you get one push. What you start yourself still runs.
+
+<Callout type="info">
+The estimate prices OpenAI's models (gpt-5.5 and gpt-5.4-mini at their published standard rates). Other AI services are counted in tokens and don't count toward the limit.
+</Callout>

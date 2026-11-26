@@ -1,0 +1,28 @@
+---
+title: Devices
+description: Every phone and browser that can reach your agent, a six-digit code to add one, and one tap to cut one off.
+icon: MonitorSmartphone
+---
+
+<Shot src="/shots/wide/devices.webp" alt="Devices, what can reach your agent: Web browser (This one) and a CLI device with Remove; Add a device with Can act for you and Watch only, a name field and Make a code; Unpair this device" caption="Devices: who can reach the agent, and how to add one." eager />
+
+## Adding a device
+
+Under **Add a device**, name it and pick:
+
+| Kind | What it can do | How it's added |
+|---|---|---|
+| **Can act for you** | everything: approve cards, chat, change settings | makes a card you confirm on a **different** paired device; then the code shows on the device that asked |
+| **Watch only** | the agent's live view, nothing else | the code shows at once |
+
+The new device uses the six-digit code (or scans the QR with its camera, or opens the `rusuban://connect` link). A code works once, for 10 minutes; five wrong tries end every live code, and pairing is limited to 5 tries per address and 30 in total every 10 minutes.
+
+If this is your only device, there's no second one to confirm on: the screen gives you a one-line command to make a code from your Mac instead.
+
+## What a device holds
+
+A **device token**: 32 random bytes, kept in the phone's secure storage or the browser's storage, and stored on the agent only as a hash. Every request carries it.
+
+## Removing one
+
+**Remove** cuts a device off at once: its token stops working and its live stream closes. **Unpair this device** does it for the one you're holding. A [Rewind](/docs/rewind) keeps removed devices removed.

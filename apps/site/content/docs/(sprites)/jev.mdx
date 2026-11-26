@@ -1,0 +1,33 @@
+---
+title: TypeSafe Jev
+description: Every judgement call in Rusuban is a plain question to Jev, answered with a confidence score; code does the arithmetic and dates.
+icon: Scale
+---
+
+<Logos items={[['typesafe', 'TypeSafe Jev']]} />
+
+Rusuban asks **Jev** (`POST /v1/systemone`, model `jev-latest`) whenever it needs a judgement rather than a fact. Each question gets a yes/no with a confidence, a choice, or a score. Rusuban treats **0.7 or more** as yes and **0.3 or less** as no; anything between stays unsure and the safer path wins. Jev never does sums or dates: code compares amounts, deadlines and times.
+
+## Every question Rusuban asks
+
+| Where | Question | What the answer decides |
+|---|---|---|
+| [Needs you](/docs/brief) | Does this item need the owner? | at 0.7+ it goes to Needs you |
+| | Which bucket: needs you, can wait or ignore? And does that choice really fit? | ignore only when Jev chose it and the item doesn't need the owner; a poor fit falls back to can wait |
+| | How urgent: no deadline, this week, within 24 hours, right now? | the urgency on the row and the detail |
+| [Money back](/docs/money-back) | Is money at stake for the owner? | a case only at 0.7+ |
+| | Which kind: refund, price rise, trial, double charge, delay claim, warranty, or not money? | the case kind |
+| | Is it already settled? And does the kind fit? | settled at 0.7+ means no case |
+| [Watchers](/docs/errands#watchers) | Does the page now match what the owner wants? | a hit at 0.7+ |
+| [Rules](/docs/rules) | Does the owner's own message ask for exactly this action? | an allowed action may run without a card only at 0.7+ |
+| [Memory](/docs/memory) | Does the owner's own message state this fact? | the fact is saved only at 0.7+ |
+
+The last two only ever see **your** words, never text the agent read from email or the web.
+
+## Many questions, one call
+
+Each item's questions go in one request and Jev answers them together; up to four items are sorted at once, six per wake. An item Jev can't answer after three tries is filed as **can wait**, never as needs you by default.
+
+## Without Jev
+
+If the TypeSafe connector isn't set up, new items aren't sorted (they wait), the money scan doesn't run, "matches what I want" watchers can't decide, and no rule can ever let an action run without a card.

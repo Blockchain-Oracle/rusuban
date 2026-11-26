@@ -1,0 +1,43 @@
+---
+title: Models
+description: Bring one AI key, OpenAI, Anthropic, Gemini or Ollama Cloud; Rusuban runs a brain and a fast model from it, with timers that catch a stalled stream.
+icon: Cpu
+---
+
+<Logos
+  items={[
+    ['openai', 'OpenAI'],
+    ['anthropic', 'Anthropic'],
+    ['gemini', 'Google Gemini'],
+    ['ollama', 'Ollama Cloud'],
+  ]}
+/>
+
+One key is enough. The installer asks which you have; **You → Settings → Models** switches later. If the chosen service isn't connected, Rusuban uses the first one that is, in this order: OpenAI, Anthropic, Ollama, Gemini.
+
+| Service | Brain | Fast | Reached with |
+|---|---|---|---|
+| OpenAI | `gpt-5.5` | `gpt-5.4-mini` | AI SDK OpenAI provider, `/v1` |
+| Anthropic | `claude-sonnet-5-5` | `claude-haiku-5-5` | AI SDK Anthropic provider, `/v1` |
+| Ollama Cloud | `glm-5.3` | `glm-5.3` | AI SDK OpenAI-compatible provider, `/v1` |
+| Gemini | `gemini-2.5-pro` | `gemini-2.5-flash` | AI SDK Google provider, `/v1beta` |
+
+Both model ids can be changed in Settings. Every call goes through that service's Sprites connector with a placeholder key; the gateway adds the real one.
+
+## Which model does what
+
+- **Brain**: chat, routines, the tool loop, web errands.
+- **Fast**: the one-line reasons on Needs-you rows, meeting prep notes, reading amounts in money emails and drafting claims, reading watched pages, drafting replies to visitors.
+- **Jev**, not a language model of yours, makes the judgement calls. [Jev](/docs/jev).
+
+## When a stream stalls
+
+Every run uses the AI SDK's own timers: 45 seconds for the first words, 30 seconds between chunks, 100 seconds per step and 60 seconds per tool. If the brain stalls, the half-finished step is thrown away and the run continues from its last finished step on the **fast** model. If that stalls too, the run fails and says so. A run takes at most 20 steps and ends as soon as the model proposes a card.
+
+## Cost
+
+Every model call is metered: tokens in, cached and out, per run and per job. The **Usage** screen turns OpenAI's tokens into an estimate at their published standard rates (gpt-5.5: $5 in, $0.50 cached, $30 out per million tokens; gpt-5.4-mini: $0.75, $0.075, $4.50). Other services are counted in tokens and don't count toward the [monthly limit](/docs/activity-and-usage#usage).
+
+## In the workshop
+
+Code tasks use a coding agent, not the brain: **Codex** on your ChatGPT plan or an OpenAI key, or **Claude Code** with an Anthropic key. [Code tasks](/docs/code-tasks).

@@ -1,0 +1,48 @@
+---
+title: FAQ
+description: Short answers to what people ask first.
+icon: CircleQuestionMark
+---
+
+<Accordions>
+<Accordion title="Can it send something without asking me?">
+
+Only if you add a rule that allows it, and even then only for actions off the locked list. Calls, deleting events, errands and their risky buttons, pull requests, publishing or sharing a mini-app, and replies to strangers who emailed the agent always ask. An allowed action still asks if anything from outside (an email or a web page) was read in that chat and the action carries free text, if a recipient isn't in your sent mail, or if Jev isn't sure your own words asked for it. [Rules](/docs/rules).
+
+</Accordion>
+<Accordion title="Can it spend my money?">
+
+No. There is no tool that pays. Shopping errands stop at checkout and you take over the live browser to pay yourself, then tap **I paid**. It never types into password, card or code fields.
+
+</Accordion>
+<Accordion title="What if it crashes in the middle of sending?">
+
+A send that started but never reported back is marked **May have run** within two minutes, and it is never retried on its own: you check, then decide. When the agent restarts, any run that was cut off is marked interrupted and answered again.
+
+</Accordion>
+<Accordion title="What does it cost to run?">
+
+The Sprites cost what Fly.io charges for them, and they sleep when idle. Model use is estimated per call on the **Usage** screen, and a **Monthly limit** pauses background work (checks, watchers, routines, the brief) when the estimate reaches it; what you start yourself still runs. The estimate prices OpenAI's models; other services are counted in tokens or requests. Upstash's free tier covers the 5-minute tick (288 a day of 1,000).
+
+</Accordion>
+<Accordion title="Where does my data live?">
+
+In the agent's database on its own Sprite in your Fly.io account, in your own Pinecone project (memory) and your own Box (case evidence and an activity ledger). There is no Rusuban server. The parts a task needs go to the services you connected. [Privacy](/privacy).
+
+</Accordion>
+<Accordion title="Do I need every key?">
+
+No: one AI key is enough to start. Each other service turns its feature on: Composio for Gmail, Calendar and Drive; Jev for sorting; Pinecone for memory; Box for evidence and Rewind; ElevenLabs for calls; Browserbase for errands; GitHub for code tasks.
+
+</Accordion>
+<Accordion title="Can I run more than one?">
+
+Yes. `--name=rusuban-<x>` makes a second install with its own Sprites in the same Fly.io org, and it can share the first install's keys with one yes. [Self-hosting](/docs/self-hosting#a-second-agent).
+
+</Accordion>
+<Accordion title="How do I remove it?">
+
+Run the installer with `--uninstall`. It deletes the Sprites and the local state, removes the 5-minute schedule if you paste the QStash token, and deletes or locks the connectors. Your Pinecone indexes, Composio accounts, Box files, AgentMail inbox and ElevenLabs setup are left alone. [Uninstall](/docs/self-hosting#uninstall).
+
+</Accordion>
+</Accordions>
