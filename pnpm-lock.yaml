@@ -396,6 +396,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      playwright-core:
+        specifier: 1.65.1
+        version: 1.65.1
 
 packages:
 

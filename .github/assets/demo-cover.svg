@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <style>@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;family=Noto+Sans+JP:wght@500&amp;display=block'); text { font-family: Figtree, sans-serif; }</style>
+  <defs><filter id="blur"><feGaussianBlur stdDeviation="5"/></filter></defs>
+  <image href="captures/viewer.png" x="0" y="0" width="1920" height="1080" filter="url(#blur)"/>
+  <rect width="1920" height="1080" fill="#0E0E0F" opacity="0.72"/>
+  <circle cx="960" cy="470" r="118" fill="#097BFF"/>
+  <path d="M925 405 L1030 470 L925 535 Z" fill="#FFFFFF"/>
+  <text x="960" y="700" text-anchor="middle" font-size="76" font-weight="500" fill="#FFFFFF" letter-spacing="-2">Watch Rusuban work</text>
+  <text x="960" y="770" text-anchor="middle" font-size="36" fill="#FFFFFF" opacity="0.75">A real agent on a Fly.io Sprite, waiting on its owner's OK</text>
+</svg>
