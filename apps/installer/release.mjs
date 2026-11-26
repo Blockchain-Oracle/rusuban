@@ -46,6 +46,18 @@ for (const p of parts) {
   }
 }
 
+// The installer must be built from the current source (a stale bundle once shipped old code).
+const { statSync } = await import('node:fs');
+const newestSrc = Math.max(
+  ...readdirSync(join(root, 'apps/installer/src')).map((f) =>
+    statSync(join(root, 'apps/installer/src', f)).mtimeMs,
+  ),
+);
+if (statSync(join(root, 'apps/installer/dist/install.mjs')).mtimeMs < newestSrc) {
+  console.error('apps/installer/dist/install.mjs is older than its source: run `pnpm release`.');
+  process.exit(1);
+}
+
 const now = new Date();
 const pad = (n) => String(n).padStart(2, '0');
 const version = `v${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}`;
