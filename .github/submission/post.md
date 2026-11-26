@@ -6,7 +6,7 @@ Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", ta
 
 > I built Rusuban for #Hacksgiving: a personal agent that lives on its own @flydotio Sprite.
 >
-> It sorts my mail with @typesafeai's Jev, chases refunds, calls businesses, runs errands and opens pull requests. Nothing leaves without my OK.
+> It sorts my mail with @typesafeai's Jev, chases refunds, calls businesses, runs errands and opens PRs. Nothing leaves without my OK.
 >
 > Watch it live and email it: https://rusuban.84.46.247.92.sslip.io/live
 
