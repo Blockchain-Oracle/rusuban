@@ -47,8 +47,15 @@ const REMOTE_ROOT = '/home/sprite/rusuban';
  * file), e.g. a test install. Names keep the rusuban- prefix: the brain connector is shared by it.
  */
 const NAME_ARG = process.argv.find((a) => a.startsWith('--name='))?.slice('--name='.length);
-if (NAME_ARG && !/^rusuban-[a-z0-9-]{2,30}$/.test(NAME_ARG)) {
-  console.error('--name must look like rusuban-test (lowercase, starts with rusuban-)');
+if (
+  NAME_ARG &&
+  (!/^rusuban-[a-z0-9-]{2,30}$/.test(NAME_ARG) ||
+    NAME_ARG.endsWith('-workshop') ||
+    NAME_ARG === SPRITE.workshopName)
+) {
+  console.error(
+    '--name must look like rusuban-test (lowercase, starts with rusuban-, not ending in -workshop)',
+  );
   process.exit(1);
 }
 const DEFAULT_INSTALL = !NAME_ARG || NAME_ARG === SPRITE.agentName;
@@ -99,6 +106,8 @@ interface State {
   webOrigins?: string[];
   /** The 5-minute wake-up schedule (ids only; the token is never saved). */
   qstash?: { scheduleId: string; url: string };
+  /** The Sprites this install set up; uninstall removes only these (Codex S10 #5). */
+  sprites?: string[];
   updatedAt?: string;
 }
 
@@ -202,15 +211,25 @@ async function ensureSprites(state: State): Promise<void> {
   }
   const wanted: [string, string][] = [[NAMES.agent, NAMES.agentLabel]];
   if (!NO_WORKSHOP) wanted.push([NAMES.workshop, NAMES.workshopLabel]);
+  const mine = new Set(state.sprites ?? []);
   for (const [name, label] of wanted) {
     if (names.includes(name)) {
+      // A second install never takes over a Sprite it didn't make (Codex S10 #5).
+      if (!DEFAULT_INSTALL && !mine.has(name)) {
+        fail(`${name} already exists and was not set up by this install; pick another --name`);
+        process.exit(1);
+      }
       ok(`${name} exists`);
+      mine.add(name);
       continue;
     }
     const res = await sprite(['create', '--skip-console', '--label', label, name]);
-    if (res.code === 0) ok(`created ${name} (label ${label})`);
-    else fail(`create ${name}: ${res.stderr.trim() || res.stdout.trim()}`);
+    if (res.code === 0) {
+      ok(`created ${name} (label ${label})`);
+      mine.add(name);
+    } else fail(`create ${name}: ${res.stderr.trim() || res.stdout.trim()}`);
   }
+  state.sprites = [...mine];
   const pub = await sprite(['url', 'update', '--auth', 'public', '-s', NAMES.agent]);
   if (pub.code === 0) ok(`${NAMES.agent} URL is public (app-level auth protects writes)`);
   else fail(`making the URL public: ${pub.stderr.trim()}`);
@@ -260,24 +279,13 @@ const isProvider = (c: Connection, provider: string) =>
 const forLabel = (conns: Connection[], provider: string, label: string) =>
   conns.find((c) => isProvider(c, provider) && coversLabel(c, label));
 /**
- * A second install in the same org (`--name`) may borrow a connector another Rusuban Sprite
- * already has (same key, one more label on its policy), or get its own key: the owner chooses.
+ * Installs never share label-limited connectors: Sprites requires every listed label, so adding
+ * a second install's label would cut the first one off (Codex S10 #7). Each install brings its
+ * own keys (D16); only the brain is shared, through its rusuban- name prefix.
  */
-async function offerShare(conns: Connection[], provider: string, title: string): Promise<boolean> {
-  if (DEFAULT_INSTALL) return false;
-  const other = conns.find((c) => isProvider(c, provider) && labelsOf(c).length > 0);
-  if (!other) return false;
-  if (!(await confirm(`Use your existing ${title} for ${NAMES.agent} too? (No = a different key)`)))
-    return false;
-  const policy = {
-    ...other.access_policy,
-    sprite_labels: [...new Set([...labelsOf(other), NAMES.agentLabel])],
-  };
-  if (await setPolicy(other.id, policy)) {
-    ok(`${title} shared with ${NAMES.agent}`);
-    return true;
-  }
-  return false;
+function noteSeparate(conns: Connection[], provider: string, title: string): void {
+  if (!DEFAULT_INSTALL && conns.some((c) => isProvider(c, provider) && labelsOf(c).length > 0))
+    info(`${title}: your other install keeps its own; add a key for ${NAMES.agent} or press Enter`);
 }
 
 /** A connector for this provider that no Rusuban Sprite is assigned to yet (e.g. a half-finished run). */
@@ -285,8 +293,10 @@ const unassigned = (conns: Connection[], provider: string) =>
   conns.find(
     (c) =>
       c.provider === provider &&
-      !coversLabel(c, NAMES.agentLabel) &&
-      !coversLabel(c, NAMES.workshopLabel),
+      // Only a connector no Sprite can use yet: never one another install relies on (S10 #3).
+      labelsOf(c).length === 0 &&
+      !c.access_policy?.name_prefix &&
+      !c.access_policy?.allow_all,
   );
 
 async function setPolicy(id: string, policy: Record<string, unknown>): Promise<boolean> {
@@ -362,10 +372,25 @@ interface KeySpec {
 const KEY_TRIES = 3;
 
 /** Asks for a key, checking it when the spec can; '' means the owner skipped. */
+/**
+ * A key the owner saved on this Mac themselves (~/.rusuban/secrets/<provider>.key, mode 600) can
+ * be used instead of pasting it at the prompt. Read here, sent only to the connector API.
+ */
+async function savedKey(provider: string): Promise<string> {
+  const file = join(homedir(), '.rusuban', 'secrets', `${provider}.key`);
+  if (!existsSync(file)) return '';
+  const key = (await readFile(file, 'utf8')).trim();
+  if (!key) return '';
+  return (await confirm(`Use the ${provider} key saved in ~/.rusuban/secrets/${provider}.key?`))
+    ? key
+    : '';
+}
+
 async function askKey(spec: KeySpec, question: string): Promise<string> {
   let prompt = question;
+  const saved = await savedKey(spec.provider);
   for (let attempt = 1; attempt <= KEY_TRIES; attempt++) {
-    const key = await askHidden(prompt);
+    const key = attempt === 1 && saved ? saved : await askHidden(prompt);
     if (!key || !spec.check) return key;
     const verdict = await spec.check(key);
     if (verdict.ok) {
@@ -637,10 +662,7 @@ async function apiKeyConnectors(state: State): Promise<void> {
       }
       continue;
     }
-    if (await offerShare(conns, spec.provider, spec.title)) {
-      conns = await listConnections();
-      continue;
-    }
+    noteSeparate(conns, spec.provider, spec.title);
     describe(spec);
     await createFromSpec(spec, conns, { sprite_labels: [NAMES.agentLabel] }, 'the agent');
     conns = await listConnections();
@@ -688,7 +710,7 @@ async function oauthConnectors(): Promise<void> {
         ok(`${spec.provider} connector assigned to the agent`);
       continue;
     }
-    if (await offerShare(before, spec.provider, spec.what)) continue;
+    noteSeparate(before, spec.provider, spec.what);
     if (!(await confirm(`Connect ${spec.what} now?`))) {
       info(`skipped ${spec.provider}`);
       continue;
@@ -815,7 +837,8 @@ const QSTASH_URLS = [
   'https://qstash-us-east-1.upstash.io',
   'https://qstash-eu-central-1.upstash.io',
 ];
-const TICK_SCHEDULE_ID = 'rusuban-tick';
+/** One schedule per install: a second install must not overwrite the first one's (S10 #4). */
+const TICK_SCHEDULE_ID = DEFAULT_INSTALL ? 'rusuban-tick' : `${NAMES.agent}-tick`;
 
 async function restartAgentService(): Promise<void> {
   // `restart` streams logs; `timeout` ends the stream on the Sprite (exit 124) after the restart ran.
@@ -929,7 +952,12 @@ async function deployAgent(state: State, root: string): Promise<void> {
   const remote = `${REMOTE_ROOT}/agent`;
   if (
     !(await pushFiles(
-      [join(dist, 'server.mjs'), join(dist, 'server.mjs.map'), join(dist, 'package.json')],
+      [
+        join(dist, 'server.mjs'),
+        join(dist, 'server.mjs.map'),
+        join(dist, 'package.json'),
+        join(dist, 'package-lock.json'),
+      ],
       remote,
     ))
   )
@@ -958,14 +986,14 @@ async function deployAgent(state: State, root: string): Promise<void> {
     remote,
     '--',
     'npm',
-    'install',
+    'ci',
     '--omit=dev',
     '--no-audit',
     '--no-fund',
   ]);
   if (install.code === 0) ok('runtime dependencies installed on the Sprite (Linux builds)');
   else {
-    fail(`npm install: ${install.stderr.trim().slice(-400)}`);
+    fail(`npm ci: ${install.stderr.trim().slice(-400)}`);
     return;
   }
 
@@ -1116,7 +1144,12 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
   const target = NAMES.workshop;
   if (
     !(await pushFiles(
-      [join(dist, 'server.mjs'), join(dist, 'server.mjs.map'), join(dist, 'package.json')],
+      [
+        join(dist, 'server.mjs'),
+        join(dist, 'server.mjs.map'),
+        join(dist, 'package.json'),
+        join(dist, 'package-lock.json'),
+      ],
       remote,
       target,
     ))
@@ -1130,13 +1163,13 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
     remote,
     '--',
     'npm',
-    'install',
+    'ci',
     '--omit=dev',
     '--no-audit',
     '--no-fund',
   ]);
   if (install.code !== 0) {
-    fail(`npm install on the workshop: ${install.stderr.trim().slice(-400)}`);
+    fail(`npm ci on the workshop: ${install.stderr.trim().slice(-400)}`);
     return;
   }
   ok('workshop bundle pushed and its dependencies installed');
@@ -1368,67 +1401,76 @@ async function pairFirstDevice(state: State): Promise<void> {
  */
 async function uninstall(state: State): Promise<void> {
   console.log(`\n${bold(`Remove ${NAMES.agent}`)}`);
-  warn(
-    `This deletes the Sprite${NO_WORKSHOP ? '' : 's'} ${NAMES.agent}${NO_WORKSHOP ? '' : ` and ${NAMES.workshop}`} with everything on them. It cannot be undone.`,
-  );
+  // Only Sprites this Mac's state says this install set up are ever removed (Codex S10 #5).
+  const targets = state.sprites ?? [];
+  if (!targets.length) {
+    fail(`No record that this Mac set up ${NAMES.agent} (${STATE_FILE}); nothing removed.`);
+    return;
+  }
+  warn(`This deletes ${targets.join(' and ')} with everything on them. It cannot be undone.`);
   if ((await ask(`Type ${NAMES.agent} to go on:`)) !== NAMES.agent) {
     info('nothing removed');
     return;
   }
   if (state.qstash?.scheduleId) {
     const token = await askHidden('QStash token, to delete the wake-up schedule (Enter skips):');
-    if (token) {
-      let gone = false;
-      for (const url of QSTASH_URLS) {
-        const r = await fetch(
-          `${url}/v2/schedules/${encodeURIComponent(state.qstash.scheduleId)}`,
-          {
-            method: 'DELETE',
-            headers: { authorization: `Bearer ${token}` },
-            signal: AbortSignal.timeout(15_000),
-          },
-        ).catch(() => null);
-        if (r?.ok) {
-          gone = true;
-          break;
-        }
-      }
-      if (gone) ok('wake-up schedule deleted');
-      else warn('could not delete the QStash schedule; remove it in the Upstash console');
-    }
+    if (token) await deleteTick(token, state.qstash.scheduleId, state.agentUrl);
   }
+  // Connectors whose every label is this install's. Others also need another label (all labels
+  // are required), so this install never reached them alone and they stay as they are.
   const mine = new Set([NAMES.agentLabel, NAMES.workshopLabel]);
-  const conns = await listConnections();
-  const onlyMine = conns.filter(
+  const onlyMine = (await listConnections()).filter(
     (c) => labelsOf(c).length > 0 && labelsOf(c).every((l) => mine.has(l)),
   );
-  for (const c of conns) {
-    const labels = labelsOf(c);
-    if (!labels.some((l) => mine.has(l)) || onlyMine.includes(c)) continue;
-    const rest = labels.filter((l) => !mine.has(l));
-    if (await setPolicy(c.id, { ...c.access_policy, sprite_labels: rest }))
-      ok(`${c.provider} no longer reaches ${NAMES.agent}`);
-  }
-  if (
-    onlyMine.length &&
+  const remove =
+    onlyMine.length > 0 &&
     (await confirm(
       `Also delete ${onlyMine.length} connector${onlyMine.length === 1 ? '' : 's'} (and their keys) that only ${NAMES.agent} used?`,
       false,
-    ))
-  ) {
-    for (const c of onlyMine) {
+    ));
+  for (const c of onlyMine) {
+    if (remove) {
       const r = await spritesApi('DELETE', `/v1/oauth/connections/${encodeURIComponent(c.id)}`);
       if (r.status < 300) ok(`deleted the ${c.provider} connector`);
       else fail(`${c.provider}: HTTP ${r.status}`);
+    } else if (await setPolicy(c.id, { ...c.access_policy, sprite_labels: ['rusuban-retired'] })) {
+      // Kept keys reach nothing: a later Sprite with this name inherits no access (S10 #12).
+      ok(`${c.provider} kept, but no Sprite can use it now`);
     }
   }
-  for (const name of NO_WORKSHOP ? [NAMES.agent] : [NAMES.agent, NAMES.workshop]) {
+  for (const name of targets) {
     const r = await sprite(['destroy', '--force', name]);
     if (r.code === 0) ok(`deleted ${name}`);
     else info(`${name}: ${(r.stderr || r.stdout).trim().slice(0, 160) || 'not found'}`);
   }
   await rm(STATE_FILE, { force: true });
   ok('state removed');
+}
+
+/** Deletes the wake-up schedule only while it still points at this install's agent (S10 #4). */
+async function deleteTick(token: string, id: string, agentUrl: string | undefined): Promise<void> {
+  for (const url of QSTASH_URLS) {
+    const path = `${url}/v2/schedules/${encodeURIComponent(id)}`;
+    const headers = { authorization: `Bearer ${token}` };
+    const look = await fetch(path, { headers, signal: AbortSignal.timeout(15_000) }).catch(
+      () => null,
+    );
+    if (!look?.ok) continue;
+    const sched = (await look.json().catch(() => ({}))) as { destination?: string };
+    if (!agentUrl || !sched.destination?.startsWith(agentUrl)) {
+      warn('the QStash schedule points somewhere else now; left it alone');
+      return;
+    }
+    const del = await fetch(path, {
+      method: 'DELETE',
+      headers,
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    if (del?.ok) ok('wake-up schedule deleted');
+    else warn('could not delete the QStash schedule; remove it in the Upstash console');
+    return;
+  }
+  warn('the QStash schedule was not found; nothing to delete');
 }
 
 async function main(): Promise<void> {

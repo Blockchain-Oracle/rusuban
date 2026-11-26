@@ -28,10 +28,14 @@ if (!site || !/^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(site)) {
 
 const parts = [
   'apps/agent/dist/server.mjs',
+  'apps/agent/dist/server.mjs.map',
   'apps/agent/dist/package.json',
+  'apps/agent/dist/package-lock.json',
   'apps/agent/dist/drizzle',
   'apps/workshop/dist/server.mjs',
+  'apps/workshop/dist/server.mjs.map',
   'apps/workshop/dist/package.json',
+  'apps/workshop/dist/package-lock.json',
   'scripts/dist/probe.mjs',
   'apps/installer/dist/install.mjs',
 ];

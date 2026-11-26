@@ -1,8 +1,9 @@
-import { JEV, MODEL } from '@rusuban/shared';
+import { JEV, MODEL, MS, VISITORS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { generateText, type LanguageModel, Output } from 'ai';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { ownerAddress } from '../../approvals/targets.ts';
 import { loadBrain } from '../../brain/models.ts';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import { recordActivity } from '../../core/activity.ts';
@@ -134,12 +135,61 @@ export function sweepCodeRules(db: Db): number {
   return moved;
 }
 
+/** A visitor (not the owner) who wrote too often today, or too many visitors today. */
+async function visitorOverLimit(
+  ctx: WorkerContext,
+  gw: GatewayClient,
+  item: Item,
+): Promise<boolean> {
+  const from = (item.senderAddress ?? '').toLowerCase();
+  const owner = await ownerAddress({ gw, config: ctx.config });
+  if (!from || (owner && from === owner)) return false;
+  const dayAgo = clock.now() - MS.day;
+  const count = (sender?: string) =>
+    ctx.db
+      .select({ n: sql<number>`count(*)` })
+      .from(items)
+      .where(
+        and(
+          eq(items.source, 'agentmail'),
+          gt(items.createdAt, dayAgo),
+          sender ? sql`lower(${items.senderAddress}) = ${sender}` : undefined,
+        ),
+      )
+      .get()?.n ?? 0;
+  return count(from) > VISITORS.perSenderPerDay || count() > VISITORS.perDay;
+}
+
 async function triageOne(
   ctx: WorkerContext,
   gw: GatewayClient,
   fast: LanguageModel | null,
   item: Item,
 ) {
+  // Visitors are admitted before anything paid runs on their mail (Codex S10 #8).
+  if (item.source === 'agentmail' && (await visitorOverLimit(ctx, gw, item))) {
+    const row = ctx.db
+      .update(items)
+      .set({
+        bucket: 'can_wait',
+        triage: { rule: 'visitor limit' },
+        triagedAt: clock.now(),
+        detail: { ...(item.detail as Record<string, unknown>), visitor: 'limited' },
+      })
+      .where(eq(items.id, item.id))
+      .returning()
+      .get();
+    if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+    recordActivity(ctx.db, {
+      kind: 'visitor_limited',
+      title: 'Paused replies to a visitor: too many today',
+      startedBy: 'system',
+      outcome: 'info',
+      source: 'agentmail',
+      detail: { itemId: item.id },
+    });
+    return;
+  }
   if (codeSaysCanWait(item)) {
     const row = ctx.db
       .update(items)
@@ -206,7 +256,8 @@ async function triageOne(
       detail: { itemId: item.id, bucket, urgency: answers.urgency?.score ?? null },
     });
   // Memory v1 (PLAN S04): who writes about what, so later chats can recall people.
-  if (bucket === 'needs_you' && item.sender && item.senderAddress) {
+  // Mail to Rusuban's own inbox may be a stranger's: it never becomes memory (Codex S10 #9).
+  if (bucket === 'needs_you' && item.source !== 'agentmail' && item.sender && item.senderAddress) {
     const day = new Date(item.occurredAt).toISOString().slice(0, 10);
     await remember(ctx.db, gw, {
       source: item.source,

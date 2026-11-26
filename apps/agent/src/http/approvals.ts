@@ -73,7 +73,8 @@ export function approvalRoutes({ db, config, worker, log }: Deps) {
         config,
         c.req.param('id'),
         parsed.data.args,
-        gw ? { gw, config } : null,
+        // Kinds bound to stored rows (visitor replies, code PRs) look them up again (S10 #11).
+        gw ? { gw, config, db } : null,
       );
       if (result.status === 'not_pending') return c.json({ error: 'not_pending' }, 409);
       if (result.status === 'target_gone') return c.json({ error: 'target_gone' }, 409);

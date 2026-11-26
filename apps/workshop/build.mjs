@@ -1,5 +1,7 @@
 // Bundles the workshop service into dist/server.mjs; third-party packages stay external and are
 // installed on the workshop Sprite with `npm install --omit=dev` (same shape as the agent, PLAN §8).
+
+import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
@@ -31,3 +33,12 @@ await writeFile(
   `${JSON.stringify(runtime, null, 2)}\n`,
 );
 console.log(`[build] dist/server.mjs + runtime package.json (${external.length} external deps)`);
+// A lockfile beside it, so the Sprite installs exactly these versions with `npm ci` (Codex S10).
+execFileSync(
+  'npm',
+  ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'],
+  {
+    cwd: new URL('./dist/', import.meta.url),
+    stdio: 'ignore',
+  },
+);

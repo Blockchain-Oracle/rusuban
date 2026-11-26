@@ -22,6 +22,30 @@ import { ASK_VERB, type PublicLookups, toPublic } from '../public/redact.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 
 const RECENT_SCAN = 300;
+/** Mail hosts people use: a "merchant" sending from one of these is a person, not a business. */
+const FREE_MAIL = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'yahoo.com',
+  'outlook.com',
+  'hotmail.com',
+  'live.com',
+  'icloud.com',
+  'me.com',
+  'aol.com',
+  'proton.me',
+  'protonmail.com',
+]);
+/** The site's registrable name only (shop.example.co.uk → example.co.uk): no private subdomains. */
+function siteName(host: string): string {
+  const parts = host
+    .toLowerCase()
+    .replace(/^www\./, '')
+    .split('.');
+  const second = parts.at(-2) ?? '';
+  const keep = parts.length > 2 && /^(co|com|org|net|ac|gov|edu)$/.test(second) ? 3 : 2;
+  return parts.slice(-keep).join('.');
+}
 const WAITING_SHOWN = 6;
 const RECENT_SHOWN = 30;
 const PUBLIC_RATE_PER_MINUTE = 60;
@@ -53,17 +77,24 @@ export function publicRoutes({ db, config }: Deps) {
     caseLine: (id) => {
       const c = id ? db.select().from(cases).where(eq(cases.id, id)).get() : undefined;
       if (!c) return null;
+      // Only a business that sent from its own domain is named; a person (free mail, an address
+      // in the name) stays "a merchant" (Codex S10 #2).
+      const business =
+        c.merchantDomain && !FREE_MAIL.has(c.merchantDomain) && !/[@\d]{3,}|@/.test(c.merchant)
+          ? c.merchant.slice(0, 40)
+          : 'a merchant';
       const amount =
         c.amountMinor !== null && c.currency
           ? ` · ${formatMoney({ minor: c.amountMinor, currency: c.currency })}`
           : '';
-      return `${c.merchant}${amount}`;
+      return `${business}${amount}`;
     },
-    watcherDomain: (id) =>
-      id
-        ? (db.select({ d: watchers.domain }).from(watchers).where(eq(watchers.id, id)).get()?.d ??
-          null)
-        : null,
+    watcherDomain: (id) => {
+      const d = id
+        ? db.select({ d: watchers.domain }).from(watchers).where(eq(watchers.id, id)).get()?.d
+        : undefined;
+      return d ? siteName(d) : null;
+    },
   };
 
   app.get('/state', (c) => {
@@ -107,7 +138,13 @@ export function publicRoutes({ db, config }: Deps) {
           db
             .select({ n: count() })
             .from(activity)
-            .where(and(gt(activity.at, dayAgo), ne(activity.kind, 'tick')))
+            .where(
+              and(
+                gt(activity.at, dayAgo),
+                ne(activity.kind, 'tick'),
+                eq(activity.hideFromLiveView, false),
+              ),
+            )
             .get(),
         ),
         wakes24h: n(

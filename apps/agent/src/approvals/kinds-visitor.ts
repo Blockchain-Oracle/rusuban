@@ -19,6 +19,21 @@ interface AgentMailMessage {
   message_id: string;
   from?: string;
   subject?: string;
+  reply_to?: string | string[];
+}
+
+/**
+ * Who a reply really reaches: the Reply-To header wins over From. A visitor's mail whose Reply-To
+ * points somewhere else would send Rusuban's reply to a third party, so it gets no card.
+ */
+export function replyTarget(m: AgentMailMessage): string | null {
+  if (!m.from) return null;
+  const from = addressOf(m.from);
+  const replyTo = (Array.isArray(m.reply_to) ? m.reply_to : m.reply_to ? [m.reply_to] : [])
+    .map(addressOf)
+    .filter(Boolean);
+  if (replyTo.length && (replyTo.length > 1 || replyTo[0] !== from)) return null;
+  return from;
 }
 
 const ADDRESS = /<([^>]+)>/;
@@ -51,21 +66,23 @@ export const agentmailReplyKind: ActionKind<{ messageId: string; body: string }>
         `/v0/inboxes/${encodeURIComponent(inbox.inboxId)}/messages/${encodeURIComponent(a.messageId)}`,
       )
       .catch(() => null);
-    if (!m?.from) return null;
-    const to = addressOf(m.from);
+    const to = m ? replyTarget(m) : null;
+    if (!m || !to) return null;
     return {
       binding: { inboxId: inbox.inboxId, messageId: a.messageId, to },
+      // The whole reply is on the card: the owner approves exactly what goes out (Codex S10 #1).
       fields: [
         { label: 'From', value: inbox.email },
         { label: 'To', value: to },
         { label: 'Subject', value: `Re: ${m.subject ?? '(no subject)'}` },
+        { label: 'Message', value: a.body },
       ],
       recipients: [to],
       target: to,
     };
   },
   async revalidate(p, ctx) {
-    const b = p.binding as { inboxId: string; messageId: string } | undefined;
+    const b = p.binding as { inboxId: string; messageId: string; to: string } | undefined;
     if (!b) return 'The message to reply to is missing.';
     const m = await ctx.gw
       .json<AgentMailMessage>(
@@ -73,7 +90,8 @@ export const agentmailReplyKind: ActionKind<{ messageId: string; body: string }>
         `/v0/inboxes/${encodeURIComponent(b.inboxId)}/messages/${encodeURIComponent(b.messageId)}`,
       )
       .catch(() => null);
-    return m ? null : 'The visitor message is gone.';
+    if (!m) return 'The visitor message is gone.';
+    return replyTarget(m) === b.to ? null : 'The reply would now reach someone else.';
   },
   async execute(p, ctx) {
     const b = p.binding as { inboxId: string; messageId: string } | undefined;

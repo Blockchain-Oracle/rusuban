@@ -112,7 +112,7 @@ const SYSTEM_BY_KIND = new Map(SYSTEM_ROUTINES.map((r) => [r.kind, r]));
 const HISTORY_KINDS =
   /^(poll\.|brief\.daily$|money\.scan$|watcher\.check$|routine\.run$|case\.chase$)/;
 /** Drain steps that use models in the background: paused over the monthly limit too. */
-const BACKGROUND_STEPS = new Set(['triage', 'prep', 'money.evidence']);
+const BACKGROUND_STEPS = new Set(['triage', 'prep', 'money.evidence', 'visitors']);
 /** Work nobody is waiting on: paused when the monthly limit is reached. */
 const BACKGROUND_KINDS = /^(poll\.|brief\.daily$|money\.scan$|watcher\.check$|routine\.run$)/;
 

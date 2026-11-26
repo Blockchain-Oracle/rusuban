@@ -11,6 +11,15 @@
 set -eu
 
 SITE="${RUSUBAN_SITE:-__RUSUBAN_SITE__}"
+# The checksum and the release come from the same host, so the connection must be HTTPS. Plain
+# HTTP is only for testing a release served from this computer (RUSUBAN_ALLOW_HTTP=1).
+case "$SITE" in
+  https://*) proto="=https" ;;
+  http://127.0.0.1:*|http://localhost:*)
+    if [ "${RUSUBAN_ALLOW_HTTP:-}" != "1" ]; then echo "Refusing plain HTTP." >&2; exit 1; fi
+    proto="=http" ;;
+  *) echo "Refusing $SITE: Rusuban installs only over HTTPS." >&2; exit 1 ;;
+esac
 
 need() {
   command -v "$1" >/dev/null 2>&1 || { echo "Rusuban needs $1. $2" >&2; exit 1; }
@@ -26,7 +35,7 @@ fi
 
 dir="$HOME/.rusuban/release"
 mkdir -p "$dir"
-meta=$(curl -fsSL "$SITE/releases/latest.json")
+meta=$(curl --proto "$proto" --tlsv1.2 -fsSL "$SITE/releases/latest.json")
 field() { printf '%s' "$meta" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(String(JSON.parse(s)['$1']??'')))"; }
 file=$(field file)
 sum=$(field sha256)
@@ -36,7 +45,7 @@ case "$file" in
 esac
 
 echo "Downloading $file…"
-curl -fsSL "$SITE/releases/$file" -o "$dir/$file"
+curl --proto "$proto" --tlsv1.2 -fsSL "$SITE/releases/$file" -o "$dir/$file"
 if command -v shasum >/dev/null 2>&1; then
   got=$(shasum -a 256 "$dir/$file" | cut -d' ' -f1)
 else

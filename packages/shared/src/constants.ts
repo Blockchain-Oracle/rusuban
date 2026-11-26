@@ -246,3 +246,14 @@ export const REWIND = {
   /** At boot, how long sends wait for the manifest check before overdue ones are held. */
   bootCheckTimeoutMs: 30_000,
 } as const;
+
+/** The visitor lane (PLAN C17, §2.8.8): mail from strangers to Rusuban's own address. */
+export const VISITORS = {
+  /** Mails a day one visitor may send before their mail is only filed (no triage, no draft). */
+  perSenderPerDay: 3,
+  /** Visitor mails a day in all. */
+  perDay: 30,
+  batch: 5,
+  maxReplyChars: 1_200,
+  maxReplyTokens: 400,
+} as const;

@@ -1,4 +1,4 @@
-import { MS } from '@rusuban/shared';
+import { MS, VISITORS } from '@rusuban/shared';
 import { generateText } from 'ai';
 import { and, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import { gate } from '../../approvals/gate.ts';
@@ -23,14 +23,7 @@ import { approvals, items } from '../../db/schema.ts';
  * Limits per sender and per day keep a flood from becoming a pile of cards.
  */
 
-export const VISITORS = {
-  perSenderPerDay: 3,
-  perDay: 30,
-  batch: 5,
-  maxReplyChars: 1_200,
-} as const;
-
-type Handled = 'drafted' | 'owner' | 'limited' | 'no_model' | 'failed';
+type Handled = 'drafting' | 'drafted' | 'owner' | 'limited' | 'no_model' | 'failed';
 
 function mark(db: Db, id: string, detail: Record<string, unknown>, visitor: Handled): void {
   db.update(items)
@@ -72,7 +65,7 @@ onDrain('visitors', async (ctx) => {
       and(
         eq(items.source, 'agentmail'),
         isNotNull(items.triagedAt),
-        sql`json_extract(${items.detail}, '$.visitor') is null`,
+        sql`coalesce(json_extract(${items.detail}, '$.visitor'), 'drafting') = 'drafting'`,
       ),
     )
     .limit(VISITORS.batch)
@@ -91,14 +84,15 @@ onDrain('visitors', async (ctx) => {
       mark(db, item.id, detail, 'owner');
       continue;
     }
-    recordActivity(db, {
-      kind: 'visitor_mail',
-      title: `A visitor emailed Rusuban: "${item.title.slice(0, 80)}"`,
-      startedBy: 'nobody',
-      outcome: 'info',
-      source: 'agentmail',
-      detail: { itemId: item.id },
-    });
+    if (detail.visitor !== 'drafting')
+      recordActivity(db, {
+        kind: 'visitor_mail',
+        title: `A visitor emailed Rusuban: "${item.title.slice(0, 80)}"`,
+        startedBy: 'nobody',
+        outcome: 'info',
+        source: 'agentmail',
+        detail: { itemId: item.id },
+      });
     const dayAgo = clock.now() - MS.day;
     if (
       repliesSince(db, dayAgo, from) >= VISITORS.perSenderPerDay ||
@@ -115,10 +109,23 @@ onDrain('visitors', async (ctx) => {
       });
       continue;
     }
+    // A crash mid-draft left it 'drafting': if its card exists, it is done (Codex S10 #10).
+    if (detail.visitor === 'drafting') {
+      const card = db
+        .select({ id: approvals.id })
+        .from(approvals)
+        .where(and(eq(approvals.jobId, item.id), eq(approvals.kind, 'agentmail.reply')))
+        .get();
+      if (card) {
+        mark(db, item.id, detail, 'drafted');
+        continue;
+      }
+    }
     if (!brain) {
       mark(db, item.id, detail, 'no_model');
       continue;
     }
+    mark(db, item.id, detail, 'drafting');
     try {
       const delimiter = newDelimiter();
       const { text } = await generateText({
@@ -128,6 +135,7 @@ onDrain('visitors', async (ctx) => {
           `Subject: ${item.title}`,
           String(detail.text ?? item.preview ?? '').slice(0, 4_000),
         ]),
+        maxOutputTokens: VISITORS.maxReplyTokens,
         maxRetries: 1,
         abortSignal: AbortSignal.timeout(30 * MS.second),
       });

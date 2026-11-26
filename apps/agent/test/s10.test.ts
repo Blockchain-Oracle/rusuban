@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GatewayClient } from '@rusuban/sprites';
-import { agentmailReplyKind } from '../src/approvals/kinds-visitor.ts';
+import { agentmailReplyKind, replyTarget } from '../src/approvals/kinds-visitor.ts';
 import { setSetting } from '../src/core/settings.ts';
 import { setup } from './helpers.ts';
 
@@ -48,4 +48,18 @@ test('visitor replies always ask and bind to the sender AgentMail reports', asyn
     ),
     null,
   );
+});
+
+test('a visitor reply goes only to the sender: a Reply-To elsewhere gets no card', () => {
+  assert.equal(replyTarget({ message_id: 'a', from: 'Ann <ann@x.com>' }), 'ann@x.com');
+  assert.equal(
+    replyTarget({ message_id: 'b', from: 'ann@x.com', reply_to: 'Ann <ANN@x.com>' }),
+    'ann@x.com',
+  );
+  assert.equal(replyTarget({ message_id: 'c', from: 'ann@x.com', reply_to: 'boss@y.com' }), null);
+  assert.equal(
+    replyTarget({ message_id: 'd', from: 'ann@x.com', reply_to: ['ann@x.com', 'boss@y.com'] }),
+    null,
+  );
+  assert.equal(replyTarget({ message_id: 'e' }), null);
 });
