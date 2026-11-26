@@ -12,8 +12,12 @@
     "preview": {
       "distribution": "internal",
       "channel": "preview",
-      "android": { "buildType": "apk" },
-      "ios": { "simulator": false }
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      }
     },
     "production": {
       "autoIncrement": true,
@@ -22,7 +26,13 @@
   },
   "submit": {
     "production": {
-      "android": { "track": "internal" }
+      "android": {
+        "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6839495685",
+        "appleTeamId": "86C6ZFJ6V6"
+      }
     }
   }
 }
