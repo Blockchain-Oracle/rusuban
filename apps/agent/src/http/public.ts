@@ -1,15 +1,28 @@
 import { MS, STREAM } from '@rusuban/shared';
-import { and, count, gt, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { rateLimiter } from 'hono-rate-limiter';
-import { recentActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
-import { activity, devices } from '../db/schema.ts';
-import { toPublic } from '../public/redact.ts';
+import { getSetting } from '../core/settings.ts';
+import {
+  activity,
+  approvals,
+  calls,
+  cases,
+  codeTasks,
+  devices,
+  errands,
+  usage,
+  watchers,
+} from '../db/schema.ts';
+import { formatMoney } from '../modules/money/amount.ts';
+import { moneySummary } from '../modules/money/cases.ts';
+import { ASK_VERB, type PublicLookups, toPublic } from '../public/redact.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 
-const RECENT_SCAN = 200;
+const RECENT_SCAN = 300;
+const WAITING_SHOWN = 6;
 const RECENT_SHOWN = 30;
 const PUBLIC_RATE_PER_MINUTE = 60;
 
@@ -31,20 +44,56 @@ export function publicRoutes({ db, config }: Deps) {
     }),
   );
 
+  const look: PublicLookups = {
+    approvalKind: (id) =>
+      id
+        ? (db.select({ kind: approvals.kind }).from(approvals).where(eq(approvals.id, id)).get()
+            ?.kind ?? null)
+        : null,
+    caseLine: (id) => {
+      const c = id ? db.select().from(cases).where(eq(cases.id, id)).get() : undefined;
+      if (!c) return null;
+      const amount =
+        c.amountMinor !== null && c.currency
+          ? ` · ${formatMoney({ minor: c.amountMinor, currency: c.currency })}`
+          : '';
+      return `${c.merchant}${amount}`;
+    },
+    watcherDomain: (id) =>
+      id
+        ? (db.select({ d: watchers.domain }).from(watchers).where(eq(watchers.id, id)).get()?.d ??
+          null)
+        : null,
+  };
+
   app.get('/state', (c) => {
-    const dayAgo = clock.now() - MS.day;
-    const recent = recentActivity(db, RECENT_SCAN)
-      .map(toPublic)
+    const now = clock.now();
+    const dayAgo = now - MS.day;
+    const weekAgo = now - 7 * MS.day;
+    const recent = db
+      .select()
+      .from(activity)
+      .where(ne(activity.kind, 'tick'))
+      .orderBy(desc(activity.id))
+      .limit(RECENT_SCAN)
+      .all()
+      .map((r) => toPublic(r, look))
       .filter((r) => r !== null)
       .slice(0, RECENT_SHOWN);
-    const actions24h =
-      db.select({ n: count() }).from(activity).where(gt(activity.at, dayAgo)).get()?.n ?? 0;
-    const pairedDevices =
-      db
-        .select({ n: count() })
-        .from(devices)
-        .where(and(isNull(devices.revokedAt)))
-        .get()?.n ?? 0;
+    const n = (q: { n: number } | undefined) => q?.n ?? 0;
+    const pending = db
+      .select({ kind: approvals.kind, at: approvals.createdAt })
+      .from(approvals)
+      .where(eq(approvals.status, 'pending'))
+      .orderBy(desc(approvals.createdAt))
+      .all();
+    const m = moneySummary(db);
+    const fmt = (rec: Record<string, number>) =>
+      Object.entries(rec)
+        .filter(([, v]) => v > 0)
+        .sort((a, b) => b[1] - a[1])
+        .map(([currency, minor]) => formatMoney({ minor, currency }));
+    const inbox = getSetting<{ email?: string }>(db, 'agentmail.inbox')?.email ?? null;
     c.header('cache-control', 'no-store');
     return c.json({
       agent: {
@@ -53,7 +102,49 @@ export function publicRoutes({ db, config }: Deps) {
         version: config.RUSUBAN_VERSION,
         awakeSince: startedAt,
       },
-      stats: { activity24h: actions24h, pairedDevices },
+      stats: {
+        activity24h: n(
+          db
+            .select({ n: count() })
+            .from(activity)
+            .where(and(gt(activity.at, dayAgo), ne(activity.kind, 'tick')))
+            .get(),
+        ),
+        wakes24h: n(
+          db
+            .select({ n: sql<number>`coalesce(sum(${usage.units}), 0)` })
+            .from(usage)
+            .where(and(eq(usage.service, 'sprite'), eq(usage.unit, 'wake'), gt(usage.at, dayAgo)))
+            .get(),
+        ),
+        decided7d: n(
+          db
+            .select({ n: count() })
+            .from(approvals)
+            .where(and(isNotNull(approvals.decidedAt), gt(approvals.decidedAt, weekAgo)))
+            .get(),
+        ),
+        pairedDevices: n(
+          db.select({ n: count() }).from(devices).where(isNull(devices.revokedAt)).get(),
+        ),
+      },
+      // Waiting on the owner: the action only, never who or what it says.
+      waiting: {
+        count: pending.length,
+        items: pending
+          .slice(0, WAITING_SHOWN)
+          .map((p) => ({ ask: ASK_VERB[p.kind] ?? 'do something', at: p.at })),
+      },
+      money: { openCount: m.openCount, owed: fmt(m.open), recovered: fmt(m.recovered) },
+      jobs: {
+        watchers: n(
+          db.select({ n: count() }).from(watchers).where(eq(watchers.status, 'active')).get(),
+        ),
+        calls: n(db.select({ n: count() }).from(calls).get()),
+        codeTasks: n(db.select({ n: count() }).from(codeTasks).get()),
+        errands: n(db.select({ n: count() }).from(errands).get()),
+      },
+      inbox,
       recent,
       pollMs: STREAM.publicPollMs,
     });

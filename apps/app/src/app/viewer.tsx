@@ -1,20 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Copy, Mail } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
+import { GradientFill } from '@/components/gradient-fill';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { useScreenFocused } from '@/lib/focus';
 import { timeAgo } from '@/lib/format';
 
 interface PublicState {
   agent: { name: string; state: string; version: string; awakeSince: number };
-  stats: { activity24h: number; pairedDevices: number };
+  stats: { activity24h: number; wakes24h: number; decided7d: number; pairedDevices: number };
+  waiting: { count: number; items: { ask: string; at: number }[] };
+  money: { openCount: number; owed: string[]; recovered: string[] };
+  jobs: { watchers: number; calls: number; codeTasks: number; errands: number };
+  inbox: string | null;
   recent: { kind: string; at: number; title: string; outcome?: string }[];
   pollMs: number;
 }
@@ -24,10 +33,13 @@ const POLL_MS = 20_000;
 
 /**
  * Viewer mode (C17, surfaces §7): Abu's real agent, read-only and redacted by the agent's
- * allowlist. Polled every 20 s only while visible, never a held-open stream.
+ * allowlist, in the Home layout. Polled every 20 s only while visible, never a held-open stream,
+ * so a judge's open tab doesn't keep the Sprite awake.
  */
 export default function Viewer() {
   const focused = useScreenFocused();
+  const { width } = useWindowDimensions();
+  const wide = width >= 900;
   const q = useQuery({
     queryKey: ['public', LIVE_URL],
     queryFn: () => api<PublicState>({ url: LIVE_URL, token: null }, '/public/state'),
@@ -38,7 +50,7 @@ export default function Viewer() {
   return (
     <DottedCanvas>
       <SafeAreaView className="flex-1">
-        <ScrollView contentContainerClassName="mx-auto w-full max-w-[720px] gap-6 px-5 py-8">
+        <ScrollView contentContainerClassName="mx-auto w-full max-w-[1100px] gap-5 px-5 py-8">
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-3">
               <Mark size={40} />
@@ -49,40 +61,69 @@ export default function Viewer() {
               detail={s?.agent.version}
             />
           </View>
-          <Text className="font-sans-medium text-[32px] leading-10 text-muted">
-            Watching{' '}
-            <Text className="font-sans-medium text-[32px] leading-10 text-ink">Abu's agent</Text>
-          </Text>
-          <Text className="text-[15px] leading-6 text-muted">
-            What his agent is doing right now, with names and messages hidden. Anything it wants to
-            send waits for Abu's OK.
-          </Text>
-          <View className="flex-row gap-3">
-            <Stat label="Things done today" value={s ? String(s.stats.activity24h) : '–'} />
-            <Stat label="Paired devices" value={s ? String(s.stats.pairedDevices) : '–'} dark />
-          </View>
-          <View className="gap-1 rounded-card border border-line bg-surface p-2">
-            <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">
-              Live activity
-            </Text>
-            {(s?.recent ?? []).map((r) => (
-              <View
-                key={`${r.kind}-${r.at}`}
-                className="flex-row items-center gap-3 rounded-tile px-3 py-3"
-              >
-                <View className="h-2 w-2 rounded-full bg-cyan" />
-                <Text className="flex-1 text-[15px] text-ink">{r.title}</Text>
-                <Text className="text-[13px] text-muted">{timeAgo(r.at)}</Text>
-              </View>
-            ))}
-            {s && s.recent.length === 0 ? (
-              <Text className="px-3 py-4 text-[14px] text-muted">Quiet right now.</Text>
-            ) : null}
-            {q.isError ? (
-              <Text className="px-3 py-4 text-[14px] text-danger">
-                The agent is unreachable. Try again soon.
+          <View className="gap-2">
+            <Text className="font-sans-medium text-[34px] leading-10 text-muted">
+              Watching{' '}
+              <Text className="font-sans-medium text-[34px] leading-10 text-ink">
+                Abu's agent, live
               </Text>
-            ) : null}
+            </Text>
+            <Text className="text-[15px] leading-6 text-muted">
+              What his agent is doing right now, with names and messages hidden. Anything it wants
+              to send waits for Abu's OK.
+            </Text>
+          </View>
+
+          <View className={cn('gap-4', wide && 'flex-row items-start')}>
+            <View className={cn('gap-4', wide && 'flex-1')}>
+              <View className="flex-row gap-3">
+                <Stat label="Things done today" value={s ? String(s.stats.activity24h) : '–'} />
+                <Stat label="Waiting on Abu" value={s ? String(s.waiting.count) : '–'} dark />
+              </View>
+              <Waiting s={s} />
+              <Money s={s} />
+              <Jobs s={s} />
+            </View>
+            <View className={cn('gap-4', wide && 'flex-1')}>
+              <EmailTheAgent inbox={s?.inbox ?? null} />
+              <View className="gap-1 rounded-card border border-line bg-surface p-2">
+                <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
+                  <Text className="font-sans-medium text-[15px] text-ink">Live activity</Text>
+                  <Text className="text-[12px] text-muted">
+                    {s ? `${s.stats.wakes24h} wakes today` : ''}
+                  </Text>
+                </View>
+                {(s?.recent ?? []).map((r) => (
+                  <View
+                    key={`${r.kind}-${r.at}`}
+                    className="flex-row items-center gap-3 rounded-tile px-3 py-2.5"
+                  >
+                    <View
+                      className={cn(
+                        'h-2 w-2 rounded-full',
+                        r.outcome === 'done'
+                          ? 'bg-success'
+                          : r.outcome === 'not_run' || r.outcome === 'failed'
+                            ? 'bg-danger'
+                            : r.outcome === 'uncertain'
+                              ? 'bg-orange'
+                              : 'bg-cyan',
+                      )}
+                    />
+                    <Text className="flex-1 text-[14px] leading-5 text-ink">{r.title}</Text>
+                    <Text className="text-[12px] text-muted">{timeAgo(r.at)}</Text>
+                  </View>
+                ))}
+                {s && s.recent.length === 0 ? (
+                  <Text className="px-3 py-4 text-[14px] text-muted">Quiet right now.</Text>
+                ) : null}
+                {q.isError ? (
+                  <Text className="px-3 py-4 text-[14px] text-danger">
+                    The agent is unreachable. Try again soon.
+                  </Text>
+                ) : null}
+              </View>
+            </View>
           </View>
           <Button variant="outline" size="lg" onPress={() => router.push('/connect')}>
             <Text>Connect my own agent</Text>
@@ -90,6 +131,101 @@ export default function Viewer() {
         </ScrollView>
       </SafeAreaView>
     </DottedCanvas>
+  );
+}
+
+function Waiting({ s }: { s?: PublicState }) {
+  if (!s?.waiting.items.length) return null;
+  return (
+    <View className="gap-2 rounded-card border border-line bg-surface p-5">
+      <Text className="font-sans-medium text-[15px] text-ink">Waiting on Abu</Text>
+      {s.waiting.items.map((w) => (
+        <View key={`${w.ask}-${w.at}`} className="flex-row items-center gap-3">
+          <View className="h-7 w-7 items-center justify-center rounded-tile bg-primary/10">
+            <View className="h-2 w-2 rounded-full bg-primary" />
+          </View>
+          <Text className="flex-1 text-[14px] text-ink">
+            Wants to <Text className="font-sans-medium text-[14px] text-ink">{w.ask}</Text>
+          </Text>
+          <Text className="text-[12px] text-muted">{timeAgo(w.at)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Money({ s }: { s?: PublicState }) {
+  if (!s || (!s.money.owed.length && !s.money.recovered.length)) return null;
+  return (
+    <View className="overflow-hidden rounded-card">
+      <GradientFill from="#FC9C06" to="#FDC93A" />
+      <View className="gap-1 p-5">
+        <Text className="font-sans-medium text-[15px] text-night">Money it found for Abu</Text>
+        <Text className="font-sans-semibold text-[36px] leading-[42px] text-night">
+          {s.money.owed[0] ?? s.money.recovered[0]}
+        </Text>
+        <Text className="text-[14px] text-night/70">
+          {s.money.owed.length > 1 ? `+ ${s.money.owed.slice(1).join(' + ')} · ` : ''}
+          {s.money.openCount} open case{s.money.openCount === 1 ? '' : 's'}
+          {s.money.recovered.length ? ` · ${s.money.recovered.join(' + ')} back` : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function Jobs({ s }: { s?: PublicState }) {
+  if (!s) return null;
+  const rows = [
+    { label: 'Pages watched', n: s.jobs.watchers },
+    { label: 'Phone calls', n: s.jobs.calls },
+    { label: 'Code tasks', n: s.jobs.codeTasks },
+    { label: 'Web errands', n: s.jobs.errands },
+  ];
+  return (
+    <View className="flex-row flex-wrap gap-3">
+      {rows.map((r) => (
+        <View
+          key={r.label}
+          className="min-w-[140px] flex-1 gap-1 rounded-card border border-line bg-surface p-4"
+        >
+          <Text className="font-sans-medium text-[24px] text-ink">{r.n}</Text>
+          <Text className="text-[13px] text-muted">{r.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Judges can see the approval loop with their own mail (C17, D18). */
+function EmailTheAgent({ inbox }: { inbox: string | null }) {
+  const [copied, setCopied] = useState(false);
+  if (!inbox) return null;
+  return (
+    <View className="gap-3 rounded-card bg-night p-5">
+      <View className="flex-row items-center gap-2">
+        <Mail size={16} color="#1EC7FA" />
+        <Text className="font-sans-medium text-[15px] text-white">Email the agent</Text>
+      </View>
+      <Text className="text-[14px] leading-5 text-white/70">
+        Write to it. Jev sorts your mail within minutes, the agent drafts a reply, and the reply
+        waits for Abu's OK before it reaches you. Watch it happen here.
+      </Text>
+      <Pressable
+        onPress={async () => {
+          await Clipboard.setStringAsync(inbox);
+          setCopied(true);
+        }}
+        className="flex-row items-center gap-2 self-start rounded-xl bg-white/10 px-3 py-2 active:opacity-80"
+        accessibilityLabel="Copy the agent's email address"
+      >
+        <Text selectable className="text-[15px] text-white">
+          {inbox}
+        </Text>
+        <Copy size={14} color="#FFFFFF" />
+      </Pressable>
+      {copied ? <Text className="text-[12px] text-cyan">Copied</Text> : null}
+    </View>
   );
 }
 

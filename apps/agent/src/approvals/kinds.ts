@@ -14,6 +14,7 @@ import {
   placeCall,
 } from '../integrations/elevenlabs.ts';
 import { appPublishKind, appShareKind, codePrKind } from './kinds-code.ts';
+import { agentmailReplyKind } from './kinds-visitor.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
 
 /**
@@ -708,6 +709,7 @@ export const ACTION_KINDS = new Map<string, ActionKind>(
     erase(codePrKind),
     erase(appPublishKind),
     erase(appShareKind),
+    erase(agentmailReplyKind),
   ].map((k) => [k.kind, k]),
 );
 

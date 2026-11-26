@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { loadBrain } from '../../brain/models.ts';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
+import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
@@ -194,6 +195,16 @@ async function triageOne(
     .returning()
     .get();
   if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+  // A line per sorted item for Activity and the live view (which shows only source and bucket).
+  if (row && (bucket === 'needs_you' || bucket === 'can_wait'))
+    recordActivity(ctx.db, {
+      kind: 'triaged',
+      title: `Sorted "${item.title.slice(0, 80)}": ${bucket === 'needs_you' ? 'needs you' : 'can wait'}`,
+      startedBy: 'nobody',
+      outcome: 'done',
+      source: item.source,
+      detail: { itemId: item.id, bucket, urgency: answers.urgency?.score ?? null },
+    });
   // Memory v1 (PLAN S04): who writes about what, so later chats can recall people.
   if (bucket === 'needs_you' && item.sender && item.senderAddress) {
     const day = new Date(item.occurredAt).toISOString().slice(0, 10);

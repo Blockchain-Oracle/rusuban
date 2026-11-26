@@ -13,6 +13,7 @@ import '../modules/items/slack.ts';
 import '../modules/items/sources.ts';
 import '../modules/items/triage.ts';
 import '../modules/money/scan.ts';
+import '../modules/visitors/visitors.ts';
 import '../modules/watchers/watchers.ts';
 import './ledger.ts';
 import './push.ts';
