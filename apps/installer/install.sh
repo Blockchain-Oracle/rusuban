@@ -44,7 +44,7 @@ case "$file" in
   *) echo "Unexpected release name: $file" >&2; exit 1 ;;
 esac
 
-echo "Downloading $file…"
+echo "Downloading ${file}..."
 curl --proto "$proto" --tlsv1.2 -fsSL "$SITE/releases/$file" -o "$dir/$file"
 if command -v shasum >/dev/null 2>&1; then
   got=$(shasum -a 256 "$dir/$file" | cut -d' ' -f1)
