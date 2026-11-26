@@ -256,13 +256,11 @@ const MAIN_STATE_FILE = join(homedir(), '.rusuban', 'state.json');
  * Composio, the memory indexes and the brain choice are copied from the main install's state.
  */
 async function offerMainKeys(state: State): Promise<void> {
-  if (state.sharesMain) {
-    ok(`${NAMES.agent} uses your main agent's keys and accounts`);
-    return;
-  }
   if (!existsSync(MAIN_STATE_FILE)) return;
   const main = JSON.parse(await readFile(MAIN_STATE_FILE, 'utf8')) as State;
+  // Asked once; a re-run (or a Sprite made again) gets the label again without asking.
   if (
+    !state.sharesMain &&
     !(await confirm(
       `Use the keys and accounts your main agent (${SPRITE.agentName}) already has? No questions, nothing to sign in to.`,
     ))
