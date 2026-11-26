@@ -4,6 +4,7 @@ import { rateLimiter } from 'hono-rate-limiter';
 import { z } from 'zod';
 import { type Device, redeemPairingCode } from '../auth/pairing.ts';
 import { recordActivity } from '../core/activity.ts';
+import { gateState } from '../core/hold.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 
 const pairBody = z.object({
@@ -43,6 +44,8 @@ export function pairRoutes({ db }: Deps) {
   });
 
   app.post('/', perIp, global, async (c) => {
+    // A just-restored database may hold codes that were used or cancelled since (§2.8.1).
+    if (gateState() !== 'ready') return c.json({ error: 'agent_busy' }, 503);
     const parsed = pairBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     const result = redeemPairingCode(db, parsed.data);

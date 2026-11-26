@@ -1,8 +1,10 @@
 import { PINECONE } from '@rusuban/shared';
 import { type GatewayClient, GatewayError } from '@rusuban/sprites';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
+import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
+import { offNow } from '../../core/sources.ts';
 import type { Db } from '../../db/client.ts';
 import { memories } from '../../db/schema.ts';
 
@@ -14,6 +16,11 @@ import { memories } from '../../db/schema.ts';
 
 const HEADERS = { 'X-Pinecone-Api-Version': PINECONE.apiVersion };
 const base = `/indexes/${PINECONE.memoryIndex}`;
+
+/** Every device's Memory screen refreshes when facts change (Codex S09 #15). */
+function announce(db: Db, source: string): void {
+  appendEvent(db, GLOBAL_STREAM, 'memory', { source });
+}
 
 export interface Remembered {
   id: number;
@@ -27,6 +34,8 @@ export async function remember(
   gw: GatewayClient | null,
   input: { source: string; fact: string; provenance?: Record<string, unknown> },
 ): Promise<Remembered> {
+  // A source disconnected while this was being worked out keeps nothing (Codex S09 #7).
+  if (offNow(input.source)) return { id: -1, source: input.source, fact: '' };
   const fact = input.fact.trim().slice(0, 600);
   const dup = db
     .select()
@@ -41,6 +50,7 @@ export async function remember(
     .values({ source: input.source, fact, provenance: input.provenance ?? {} })
     .returning()
     .get();
+  announce(db, input.source);
   if (gw?.has('pinecone')) {
     const pineconeId = `m${row.id}`;
     try {
@@ -127,17 +137,18 @@ export async function recall(
       .all(terms, k) as { id: number; source: string; fact: string }[];
     for (const r of rows) if (!out.has(r.id)) out.set(r.id, { ...r });
   }
-  // Drop anything forgotten or switched off since Pinecone last saw it.
-  const live = new Set(
-    db
-      .select({ id: memories.id })
-      .from(memories)
-      .where(and(isNull(memories.deletedAt), isNull(memories.offAt)))
-      .all()
-      .map((r) => r.id),
-  );
-  return [...out.values()]
-    .filter((m) => live.has(m.id))
+  // The text comes from SQLite, never from Pinecone: an edit that didn't reach Pinecone must not
+  // bring the old wording back, and anything forgotten or switched off drops out (Codex S09 #10).
+  const ids = [...out.keys()];
+  const rows = ids.length
+    ? db
+        .select({ id: memories.id, source: memories.source, fact: memories.fact })
+        .from(memories)
+        .where(and(inArray(memories.id, ids), isNull(memories.deletedAt), isNull(memories.offAt)))
+        .all()
+    : [];
+  return rows
+    .map((r) => ({ ...r, score: out.get(r.id)?.score }))
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
     .slice(0, k);
 }
@@ -185,6 +196,7 @@ export async function forgetSource(
 ): Promise<number> {
   await deleteVectors(gw, source, 'all');
   const n = db.delete(memories).where(eq(memories.source, source)).run().changes;
+  announce(db, source);
   recordActivity(db, {
     kind: 'memory_forgotten',
     title: `Forgot everything from ${source} (${n} fact${n === 1 ? '' : 's'})`,
@@ -260,6 +272,7 @@ export async function editMemory(
     .where(eq(memories.id, id))
     .returning()
     .get();
+  announce(db, cur.source);
   if (gw?.has('pinecone') && cur.pineconeId) {
     try {
       await gw.fetch(
@@ -281,13 +294,16 @@ export async function editMemory(
 
 /** In use / Off: an off fact is kept and shown, never recalled. */
 export function setMemoryOff(db: Db, id: number, off: boolean): MemoryRow | null {
-  if (!getMemory(db, id)) return null;
-  return db
+  const cur = getMemory(db, id);
+  if (!cur) return null;
+  const row = db
     .update(memories)
     .set({ offAt: off ? clock.now() : null })
     .where(eq(memories.id, id))
     .returning()
     .get();
+  announce(db, cur.source);
+  return row;
 }
 
 /** Forget one fact, here and in Pinecone. */
@@ -296,6 +312,7 @@ export async function forgetMemory(db: Db, gw: GatewayClient | null, id: number)
   if (!cur) return false;
   if (cur.pineconeId) await deleteVectors(gw, cur.source, [cur.pineconeId]);
   db.delete(memories).where(eq(memories.id, id)).run();
+  announce(db, cur.source);
   recordActivity(db, {
     kind: 'memory_forgotten',
     title: 'Forgot a fact',

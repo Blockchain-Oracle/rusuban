@@ -1,5 +1,6 @@
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill } from '@/components/you-ui';
@@ -116,15 +117,35 @@ export default function UsageScreen() {
                   </Text>
                 </View>
                 <Text className="font-sans-medium text-[15px] text-ink">
-                  {s.costMicros ? usd(s.costMicros) : '—'}
+                  {s.costMicros ? usd(s.costMicros) : s.unit === 'tokens' ? 'not priced' : '—'}
                 </Text>
               </View>
             );
           })}
           <Note>
-            Model prices are OpenAI's published standard rates. Other services are counted in their
-            own units; their bills come from each provider.
+            Model prices are OpenAI's published standard rates; other models are counted in tokens
+            and don't count toward the limit. Other services are counted in their own units; their
+            bills come from each provider.
           </Note>
+        </Card>
+      ) : null}
+      {d?.jobs.length ? (
+        <Card title="By job">
+          {d.jobs.map((j) => (
+            <Pressable
+              key={j.jobId}
+              disabled={!j.href}
+              onPress={() => j.href && router.push(j.href as Href)}
+              className="flex-row items-center gap-3 active:opacity-70"
+            >
+              <Text className="flex-1 text-[14px] text-ink" numberOfLines={1}>
+                {j.label}
+              </Text>
+              <Text className="text-[13px] text-muted">
+                {j.costMicros ? usd(j.costMicros) : `${Math.round(j.units * 10) / 10}`}
+              </Text>
+            </Pressable>
+          ))}
         </Card>
       ) : null}
     </Page>

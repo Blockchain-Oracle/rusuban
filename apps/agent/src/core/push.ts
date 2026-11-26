@@ -5,6 +5,7 @@ import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
 import type { Db } from '../db/client.ts';
 import { devices, pushReceipts, pushTokens } from '../db/schema.ts';
 import { clock } from './clock.ts';
+import { sendsHeld } from './hold.ts';
 import { holdPush, quietUntil, takeHeld } from './quiet.ts';
 import { getSetting, setSetting } from './settings.ts';
 import { scheduleTimer } from './timers.ts';
@@ -67,6 +68,12 @@ export async function sendPush(
   msg: PushMessage,
   opts: PushOptions,
 ): Promise<SendSummary & { held?: boolean }> {
+  // Nothing reaches devices before the boot Rewind check has applied revocations (Codex S09 #3).
+  if (sendsHeld()) {
+    holdPush(db, msg);
+    scheduleTimer(db, { kind: 'push.release', dueAt: clock.now() });
+    return { sent: 0, failed: 0, held: true };
+  }
   const until = opts.scheduled || opts.deviceIds ? null : quietUntil(db);
   if (until) {
     holdPush(db, msg);

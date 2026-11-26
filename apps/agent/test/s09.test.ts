@@ -3,9 +3,17 @@ import { test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { DEVICE_ADD, decide, issuedCode, proposeDeviceCard } from '../src/approvals/store.ts';
 import { createPairingCode, redeemPairingCode } from '../src/auth/pairing.ts';
-import { setFallbackZone } from '../src/core/localtime.ts';
+import { recordActivity } from '../src/core/activity.ts';
+import { setFallbackZone, wallToInstant } from '../src/core/localtime.ts';
 import { quietUntil, setQuietHours } from '../src/core/quiet.ts';
-import { applyManifest, type RewindManifest } from '../src/core/rewind.ts';
+import {
+  applyManifest,
+  ensureRewindKeys,
+  manifestApplies,
+  signManifest,
+  verifyManifest,
+} from '../src/core/rewind.ts';
+import { getSetting } from '../src/core/settings.ts';
 import { offNow, setSourceOff, sourceOff } from '../src/core/sources.ts';
 import { approvals, devices, items, memories, outbox, rules, usage } from '../src/db/schema.ts';
 import { composioExecute } from '../src/integrations/composio.ts';
@@ -147,8 +155,11 @@ test('rewind: revoked stays revoked, sent never resends, open cards expire, forg
     .run();
   const [kept] = db.select().from(memories).where(eq(memories.fact, 'kept')).all();
 
-  const manifest: RewindManifest = {
-    id: 'rw-1-aa',
+  ensureRewindKeys(db);
+  const manifest = signManifest(db, {
+    v: 1,
+    id: `rw-${now}-aa`,
+    agentId: String(getSetting(db, 'agent.id')),
     checkpointId: 'v1',
     writtenAt: now,
     revokedDevices: ['d1'],
@@ -162,12 +173,13 @@ test('rewind: revoked stays revoked, sent never resends, open cards expire, forg
         conversationId: null,
       },
     ],
-    sent: ['k-sent'],
-    ran: ['a-sent'],
+    sent: { 'k-sent': 'sent' },
+    ran: { 'a-sent': 'done' },
     liveMemoryIds: [kept?.id ?? -1],
     revokedShares: [],
     sourcesOff: ['slack'],
-  };
+  });
+  assert.ok(verifyManifest(db, manifest), 'a manifest signed with this agent key checks out');
   const counts = applyManifest(db, manifest);
 
   assert.ok(db.select().from(devices).where(eq(devices.id, 'd1')).get()?.revokedAt);
@@ -269,5 +281,78 @@ test('disconnect and forget: facts and items go, checks and Composio stop, recon
     await disconnectSource(db, () => {}, 'openai'),
     null,
     'only sources can be disconnected',
+  );
+});
+
+test('rewind manifests: forged, edited, foreign or replayed ones are refused', () => {
+  const { db } = setup();
+  ensureRewindKeys(db);
+  const now = Date.now();
+  const body = {
+    v: 1 as const,
+    id: `rw-${now}-bb`,
+    agentId: String(getSetting(db, 'agent.id')),
+    checkpointId: 'v2',
+    writtenAt: now,
+    revokedDevices: [],
+    revokedRules: [],
+    strictRules: [],
+    sent: {},
+    ran: {},
+    liveMemoryIds: [],
+    revokedShares: [],
+    sourcesOff: [],
+  };
+  const good = signManifest(db, body);
+  assert.ok(verifyManifest(db, good));
+  // Edited after signing (an "allow" rule slipped in, or anything else): refused.
+  assert.equal(verifyManifest(db, { ...good, revokedDevices: ['someone'] }), null);
+  assert.equal(
+    verifyManifest(db, {
+      ...good,
+      strictRules: [
+        { kind: '*', target: '*', effect: 'allow', scope: 'global', conversationId: null },
+      ],
+    }),
+    null,
+  );
+  // Signed with another key, or for another agent: refused.
+  assert.equal(verifyManifest(db, { ...good, sig: 'a'.repeat(64) }), null);
+  const other = setup().db;
+  ensureRewindKeys(other);
+  assert.equal(verifyManifest(other, good), null);
+  // A database that wasn't restored has history newer than the manifest: not applied.
+  recordActivity(db, { kind: 'action', title: 'later', startedBy: 'you', outcome: 'done' });
+  const fresh = setup().db;
+  ensureRewindKeys(fresh);
+  const forFresh = signManifest(fresh, { ...body, agentId: String(getSetting(fresh, 'agent.id')) });
+  assert.equal(manifestApplies(fresh, forFresh), true, 'a restored (older) database applies it');
+  applyManifest(fresh, forFresh);
+  assert.equal(manifestApplies(fresh, forFresh), false, 'never twice');
+  const stale = signManifest(fresh, {
+    ...body,
+    id: `rw-${now - 40 * 86_400_000}-cc`,
+    agentId: String(getSetting(fresh, 'agent.id')),
+    writtenAt: now - 40 * 86_400_000,
+  });
+  assert.equal(manifestApplies(fresh, stale), false, 'too old');
+});
+
+test('local time: a skipped hour moves forward, a repeated hour takes the first', () => {
+  const NY = 'America/New_York';
+  // 2027-03-14 02:30 does not exist in New York: it becomes 03:30 EDT (07:30Z).
+  assert.equal(
+    new Date(wallToInstant(Date.UTC(2027, 2, 14, 2, 30), NY)).toISOString(),
+    '2027-03-14T07:30:00.000Z',
+  );
+  // 2027-11-07 01:30 happens twice: the first is 01:30 EDT (05:30Z).
+  assert.equal(
+    new Date(wallToInstant(Date.UTC(2027, 10, 7, 1, 30), NY)).toISOString(),
+    '2027-11-07T05:30:00.000Z',
+  );
+  // An ordinary time is unchanged.
+  assert.equal(
+    new Date(wallToInstant(Date.UTC(2027, 5, 1, 8, 0), NY)).toISOString(),
+    '2027-06-01T12:00:00.000Z',
   );
 });

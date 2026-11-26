@@ -1,15 +1,35 @@
 /**
- * Sends wait while the boot-time Rewind check runs (PLAN §2.8.1): a database just restored from a
- * checkpoint may hold queued sends that already went out, and nothing leaves until the manifest
- * in Box has been read and applied.
+ * The agent's gate (PLAN §2.8.1, Codex S09 #2–#4). Right after a cold start the database may have
+ * just been restored from a checkpoint, and while a Rewind is being written nothing may change
+ * what goes into its manifest. In both states the worker waits (no timers, sends, runs or pushes),
+ * the outbox sends nothing, and the API refuses changes; reads keep working.
  */
 
-let held = false;
+export type GateState = 'ready' | 'checking' | 'rewinding';
 
-export function holdSends(on: boolean): void {
-  held = on;
+let state: GateState = 'ready';
+let waiters: (() => void)[] = [];
+
+export function setGate(next: GateState): void {
+  state = next;
+  if (next === 'ready') {
+    const go = waiters;
+    waiters = [];
+    for (const fn of go) fn();
+  }
 }
 
+export function gateState(): GateState {
+  return state;
+}
+
+/** True while sends must wait. */
 export function sendsHeld(): boolean {
-  return held;
+  return state !== 'ready';
+}
+
+/** Resolves once the gate is open. */
+export function whenReady(): Promise<void> {
+  if (state === 'ready') return Promise.resolve();
+  return new Promise((resolve) => waiters.push(resolve));
 }

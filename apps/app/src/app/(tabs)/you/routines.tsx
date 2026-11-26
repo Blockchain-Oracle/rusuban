@@ -272,6 +272,8 @@ function Editor({ routine, onDone }: { routine?: Routine; onDone: () => void }) 
   const [days, setDays] = useState<number[]>(d?.schedule.type === 'weekly' ? d.schedule.days : [5]);
   const [minutes, setMinutes] = useState(d?.schedule.type === 'every' ? d.schedule.minutes : 60);
   const [does, setDoes] = useState<'tell' | 'act'>(d?.does ?? 'tell');
+  // Optional last day (YYYY-MM-DD, kept until the end of that day on this device's clock).
+  const [until, setUntil] = useState(d?.until ? new Date(d.until).toLocaleDateString('en-CA') : '');
   const [error, setError] = useState<string | null>(null);
 
   const schedule: Schedule =
@@ -280,7 +282,8 @@ function Editor({ routine, onDone }: { routine?: Routine; onDone: () => void }) 
     title.trim().length > 0 &&
     prompt.trim().length >= 3 &&
     (type === 'every' || HHMM.test(time)) &&
-    (type !== 'weekly' || days.length > 0);
+    (type !== 'weekly' || days.length > 0) &&
+    (!until || /^\d{4}-\d{2}-\d{2}$/.test(until));
 
   const save = () => {
     const definition: RoutineDefinition = {
@@ -288,7 +291,7 @@ function Editor({ routine, onDone }: { routine?: Routine; onDone: () => void }) 
       prompt: prompt.trim(),
       schedule,
       does,
-      until: d?.until ?? null,
+      until: until ? new Date(`${until}T23:59:59`).getTime() : null,
     };
     act.mutate(
       routine
@@ -367,6 +370,17 @@ function Editor({ routine, onDone }: { routine?: Routine; onDone: () => void }) 
           <Field value={time} onChangeText={setTime} className="w-[90px]" label="Time" />
         </View>
       )}
+      <View className="flex-row items-center gap-2">
+        <Text className="text-[13px] text-muted">Until</Text>
+        <Field
+          value={until}
+          onChangeText={setUntil}
+          placeholder="no end (or 2026-12-31)"
+          className="w-[190px]"
+          label="Last day, optional"
+        />
+        {until ? <Pill label="No end" onPress={() => setUntil('')} /> : null}
+      </View>
       <SwitchRow
         label="May propose actions"
         hint={

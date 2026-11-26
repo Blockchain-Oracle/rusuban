@@ -1,13 +1,16 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { MODEL } from '@rusuban/shared';
-import type { LanguageModel } from 'ai';
+import { type LanguageModel, type LanguageModelMiddleware, wrapLanguageModel } from 'ai';
 import type { Config } from '../config.ts';
 import { gateway } from '../core/gateway.ts';
 import { getSetting } from '../core/settings.ts';
 import type { Db } from '../db/client.ts';
+import { usage } from '../db/schema.ts';
+import { modelCostMicros } from '../modules/usage/usage.ts';
 
 /**
  * The brain's models, built on the connector gateway (PLAN §2.3, D23). The gateway adds the real
@@ -79,5 +82,80 @@ export async function loadBrain(
   const overrides = getSetting<ModelOverrides>(db, 'models')?.[provider] ?? {};
   const ids = { ...MODEL.byProvider[provider], ...overrides };
   const baseURL = `${gw.baseUrl(provider)}${MODEL.apiPath[provider]}`;
-  return { provider, brainId: ids.brain, fastId: ids.fast, ...modelsFor(provider, baseURL, ids) };
+  const m = modelsFor(provider, baseURL, ids);
+  // Every call is metered here, chat and background drafts alike (Codex S09 #8).
+  return {
+    provider,
+    brainId: ids.brain,
+    fastId: ids.fast,
+    brain: wrapLanguageModel({
+      model: m.brain as WrappableModel,
+      middleware: meter(db, provider, ids.brain),
+    }),
+    fast: wrapLanguageModel({
+      model: m.fast as WrappableModel,
+      middleware: meter(db, provider, ids.fast),
+    }),
+  };
+}
+
+type WrappableModel = Parameters<typeof wrapLanguageModel>[0]['model'];
+
+/** What a model call is for, so its usage lands on the run or job (set by the run engine). */
+export const usageScope = new AsyncLocalStorage<{ runId?: string; jobId?: string }>();
+
+type V4Usage = {
+  inputTokens: { total?: number; cacheRead?: number };
+  outputTokens: { total?: number };
+};
+
+/** Counts tokens and their estimated cost for every generate and stream call. */
+function meter(db: Db, provider: string, modelId: string): LanguageModelMiddleware {
+  const record = (u: V4Usage | undefined) => {
+    if (!u) return;
+    const input = u.inputTokens?.total ?? 0;
+    const output = u.outputTokens?.total ?? 0;
+    if (input + output === 0) return;
+    const scope = usageScope.getStore();
+    try {
+      db.insert(usage)
+        .values({
+          service: provider,
+          unit: 'tokens',
+          units: input + output,
+          costMicros: modelCostMicros(modelId, {
+            inputTokens: input,
+            outputTokens: output,
+            cachedInputTokens: u.inputTokens?.cacheRead,
+          }),
+          runId: scope?.runId ?? null,
+          jobId: scope?.jobId ?? null,
+        })
+        .run();
+    } catch {
+      // Metering never breaks a model call.
+    }
+  };
+  return {
+    specificationVersion: 'v4',
+    wrapGenerate: async ({ doGenerate }) => {
+      const result = await doGenerate();
+      record(result.usage as V4Usage);
+      return result;
+    },
+    wrapStream: async ({ doStream }) => {
+      const result = await doStream();
+      return {
+        ...result,
+        stream: result.stream.pipeThrough(
+          new TransformStream({
+            transform(part, controller) {
+              if (part.type === 'finish') record(part.usage as V4Usage);
+              controller.enqueue(part);
+            },
+          }),
+        ),
+      };
+    },
+  };
 }

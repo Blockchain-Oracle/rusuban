@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { sha256 } from '../auth/pairing.ts';
 import { clock } from '../core/clock.ts';
 import { hookReplays } from '../db/schema.ts';
+import { recordUnits } from '../modules/usage/usage.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 /** QStash signatures stay valid this long (plus tolerance), so each is remembered this long. */
@@ -41,6 +42,8 @@ export function hookRoutes(deps: Deps) {
       .run().changes;
     if (!fresh) return c.json({ duplicate: true }, 200);
 
+    // QStash messages for Usage (one schedule, 288 a day; C14).
+    recordUnits(db, { service: 'upstash', unit: 'message', units: 1 });
     void worker.kick('tick').catch((err) => deps.log(`[tick] drain failed: ${String(err)}`));
     return c.json({ accepted: true }, 202);
   });

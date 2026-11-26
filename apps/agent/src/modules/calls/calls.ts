@@ -25,6 +25,7 @@ import {
   outsideCallingHours,
 } from '../../integrations/elevenlabs.ts';
 import { addCaseEvent } from '../money/cases.ts';
+import { recordUnits } from '../usage/usage.ts';
 import { type Call, getCall, insertCall, LIVE, liveCalls, updateCall } from './store.ts';
 
 /**
@@ -171,6 +172,14 @@ export function applyConversation(db: Db, c: Call, conv: Conversation): Call | u
     },
     { behavior: 'immediate' },
   );
+  // Call minutes for Usage, on the call itself (C14).
+  if (row && conv.metadata?.call_duration_secs)
+    recordUnits(db, {
+      service: 'elevenlabs',
+      unit: 'minute',
+      units: conv.metadata.call_duration_secs / 60,
+      jobId: c.id,
+    });
   if (row) appendEvent(db, GLOBAL_STREAM, 'call', row);
   return row;
 }

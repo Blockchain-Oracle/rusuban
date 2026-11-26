@@ -1,11 +1,12 @@
 import { STREAM } from '@rusuban/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { deviceForToken, deviceIsLive, listDevices, revokeDevice } from '../auth/pairing.ts';
 import { recordActivity } from '../core/activity.ts';
 import { follow, GLOBAL_STREAM, latestSeq } from '../core/events.ts';
+import { gateState } from '../core/hold.ts';
 import { sendPush, vapidKeys } from '../core/push.ts';
 import { closeDeviceStreams, trackStream } from '../core/streams.ts';
 import { pushReceipts, pushTokens } from '../db/schema.ts';
@@ -60,6 +61,13 @@ export function apiRoutes(deps: Deps) {
   });
 
   app.use('*', ownerOnly);
+
+  // While the boot Rewind check runs or a Rewind is being written, nothing may change (§2.8.1).
+  app.use('*', async (c, next) => {
+    if (c.req.method !== 'GET' && gateState() !== 'ready')
+      return c.json({ error: 'agent_busy', state: gateState() }, 503);
+    await next();
+  });
 
   /**
    * The global feed: replays everything after `?after=` (or Last-Event-ID), then follows live,
@@ -151,6 +159,16 @@ export function apiRoutes(deps: Deps) {
       .returning()
       .get();
     return c.json({ id: row.id }, 201);
+  });
+
+  /** Settings → Notifications off on this device: every push token it registered stops. */
+  app.delete('/push/mine', (c) => {
+    const n = db
+      .update(pushTokens)
+      .set({ disabledAt: Date.now() })
+      .where(and(eq(pushTokens.deviceId, c.get('device').id), isNull(pushTokens.disabledAt)))
+      .run().changes;
+    return c.json({ disabled: n });
   });
 
   app.delete('/push/tokens/:id', (c) => {

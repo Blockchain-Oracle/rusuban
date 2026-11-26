@@ -11,10 +11,11 @@ import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
 import { localParts, ownerZone } from '../core/localtime.ts';
-import { quietHours, setQuietHours } from '../core/quiet.ts';
+import { quietHours, quietUntil, setQuietHours } from '../core/quiet.ts';
 import { checkpointNow, checkpoints, startRewind } from '../core/rewind.ts';
 import { getSetting, setSetting } from '../core/settings.ts';
-import { activity, usage } from '../db/schema.ts';
+import { scheduleTimer } from '../core/timers.ts';
+import { activity, calls, errands, usage } from '../db/schema.ts';
 import {
   checkAgain,
   disconnectSource,
@@ -409,6 +410,9 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       .safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'bad_request' }, 400);
     setQuietHours(db, body.data);
+    // Held pushes follow the new hours: out now if quiet just ended, else at the new end (S09 #13).
+    scheduleTimer(db, { kind: 'push.release', dueAt: quietUntil(db) ?? clock.now() });
+    kick('quiet');
     recordActivity(db, {
       kind: 'settings_changed',
       title: body.data.enabled
@@ -528,7 +532,25 @@ export function youRoutes({ db, config, log, worker }: Deps) {
   });
 
   // ── Usage ─────────────────────────────────────────────────────────────────
-  app.get('/usage', (c) => c.json(usageThisMonth(db)));
+  app.get('/usage', (c) => {
+    const u = usageThisMonth(db);
+    // Each job's name and screen, for "By job" (calls, errands, chat runs).
+    const callRows = db.select({ id: calls.id, business: calls.business }).from(calls).all();
+    const errandRows = db.select({ id: errands.id, plan: errands.plan }).from(errands).all();
+    const named = new Map<string, { label: string; href: string }>([
+      ...callRows.map(
+        (r) => [r.id, { label: `Call ${r.business}`, href: `/call/${r.id}` }] as const,
+      ),
+      ...errandRows.map((r) => [r.id, { label: r.plan.goal, href: `/errand/${r.id}` }] as const),
+    ]);
+    return c.json({
+      ...u,
+      jobs: u.jobs.map((j) => ({
+        ...j,
+        ...(named.get(j.jobId) ?? { label: 'A job', href: null }),
+      })),
+    });
+  });
 
   app.put('/usage/limit', async (c) => {
     const body = z
@@ -548,7 +570,14 @@ export function youRoutes({ db, config, log, worker }: Deps) {
   });
 
   // ── Connections ───────────────────────────────────────────────────────────
-  app.get('/connections', (c) => c.json({ items: listConnections(db) }));
+  app.get('/connections', async (c) => {
+    // What each connector may reach, from the live gateway list.
+    const gw = await gateway(db, log);
+    const scopes = new Map((gw?.connections ?? []).map((x) => [x.provider, x.scopes ?? []]));
+    return c.json({
+      items: listConnections(db).map((x) => ({ ...x, scopes: scopes.get(x.provider) ?? [] })),
+    });
+  });
 
   app.post('/connections/check', async (c) => {
     const only = c.req.query('id');
@@ -618,7 +647,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     let list: Awaited<ReturnType<typeof checkpoints>> = [];
     let checkpointError: string | null = null;
     try {
-      list = await checkpoints();
+      list = await checkpoints(db);
     } catch (err) {
       checkpointError = String(err).slice(0, 200);
     }
@@ -661,7 +690,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       .safeParse(await c.req.json().catch(() => null));
     if (!body.success || body.data.confirm !== body.data.checkpointId)
       return c.json({ error: 'bad_request' }, 400);
-    const r = await startRewind(db, log, body.data.checkpointId, c.get('device').id);
+    const r = await startRewind(db, log, worker.idle, body.data.checkpointId, c.get('device').id);
     return r.ok ? c.json(r, 202) : c.json({ error: r.error }, 409);
   });
 

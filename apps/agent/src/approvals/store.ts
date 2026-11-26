@@ -374,14 +374,19 @@ export function decide(
       }
 
       if (updated.kind === RULE_ADD) {
-        const r = updated.action as { kind: string; target: string; originApprovalId: string };
+        const r = updated.action as {
+          kind: string;
+          target: string;
+          originApprovalId: string | null;
+        };
         tx.insert(rules)
           .values({
             scope: 'global',
             kind: r.kind,
             target: r.target,
             effect: 'allow',
-            originApprovalId: r.originApprovalId,
+            // A rule added on the Rules screen comes from this card itself.
+            originApprovalId: r.originApprovalId ?? updated.id,
           })
           .run();
         tx.update(approvals)

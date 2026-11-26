@@ -117,6 +117,9 @@ function ConnectionRow({
                 : 'Not yet'}
             </Line>
             {c.source ? <Line label="Items">{`${c.items} in Needs you and Can wait`}</Line> : null}
+            {c.scopes.length ? (
+              <Line label="May use">{c.scopes.slice(0, 12).join(', ')}</Line>
+            ) : null}
             <Line label="Checked">
               {c.checkedAt
                 ? `${timeAgo(c.checkedAt)}${c.checkNote ? ` · ${c.checkNote}` : ' · fine'}`

@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import { queryClient } from './query';
 import { useAgent } from './session';
@@ -329,15 +329,18 @@ export function filterQuery(f: ActivityFilter): string {
   return p.toString();
 }
 
+/** Pages of 100, older ones on "Load more" (the `before` cursor). */
 export function useActivity(f: ActivityFilter) {
   const agent = useAgent();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['you', 'activity', f],
-    queryFn: () =>
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       api<{ items: ActivityRow[]; nextBefore: number | null }>(
         agent,
-        `/api/activity?limit=100&${filterQuery(f)}`,
+        `/api/activity?limit=100&${filterQuery(f)}${pageParam ? `&before=${pageParam}` : ''}`,
       ),
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
     placeholderData: (prev) => prev,
   });
 }
@@ -372,7 +375,7 @@ export interface UsageData {
   services: { service: string; unit: string; units: number; costMicros: number; lastAt: number }[];
   spentMicros: number;
   limitUsd: number | null;
-  jobs: { jobId: string; costMicros: number; units: number }[];
+  jobs: { jobId: string; costMicros: number; units: number; label: string; href: string | null }[];
 }
 
 export function useUsage() {
@@ -415,6 +418,7 @@ export interface Connection {
   callsThisMonth: number;
   items: number;
   removeCommand: string | null;
+  scopes: string[];
 }
 
 export function useConnections() {
@@ -487,7 +491,7 @@ export interface AgentInfo {
   version: string;
   insideSprite: boolean;
   startedAt: number | null;
-  checkpoints: { id: string; createdAt: string; comment: string | null }[];
+  checkpoints: { id: string; createdAt: string; comment: string | null; rewindable: boolean }[];
   checkpointError: string | null;
   lastRewind: { at: number; title: string; kind: string } | null;
 }
@@ -557,3 +561,11 @@ export const SOURCE_NAME: Record<string, string> = {
   you: 'Added by you',
   watcher: 'Watchers',
 };
+
+/** Settings → Notifications off on this device. */
+export function useNotificationsOff() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: () => api<{ disabled: number }>(agent, '/api/push/mine', { method: 'DELETE' }),
+  });
+}

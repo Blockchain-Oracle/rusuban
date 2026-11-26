@@ -7,7 +7,7 @@ import { Card, Field, Loading, Note, Page, Pill, Segmented } from '@/components/
 import { type Appearance, setAppearance, useAppearance } from '@/lib/appearance';
 import { enablePush } from '@/lib/push';
 import { useAgent } from '@/lib/session';
-import { useSaveSettings, useSettings } from '@/lib/you';
+import { useNotificationsOff, useSaveSettings, useSettings } from '@/lib/you';
 
 const PROVIDER_NAME: Record<string, string> = {
   openai: 'OpenAI',
@@ -22,6 +22,7 @@ export default function SettingsScreen() {
   const agent = useAgent();
   const q = useSettings();
   const save = useSaveSettings();
+  const pushOff = useNotificationsOff();
   const appearance = useAppearance();
   const s = q.data;
   const [name, setName] = useState('');
@@ -137,6 +138,15 @@ export default function SettingsScreen() {
                         : 'Not available here.',
                   );
                 }}
+              />
+              <Pill
+                label="Turn off here"
+                onPress={() =>
+                  pushOff.mutate(undefined, {
+                    onSuccess: () => setPushNote('Off for this device.'),
+                    onError: () => setPushNote("Couldn't turn it off. Try again."),
+                  })
+                }
               />
               {pushNote ? <Text className="text-[13px] text-muted">{pushNote}</Text> : null}
             </View>

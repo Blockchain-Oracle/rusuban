@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Globe, Laptop, Plus, Smartphone, Terminal } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { QrCode } from '@/components/qr';
 import { MONO } from '@/components/sheet';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill, Segmented } from '@/components/you-ui';
@@ -75,6 +76,7 @@ export default function DevicesScreen() {
 }
 
 function AddDevice() {
+  const agent = useAgent();
   const add = useAddDevice();
   const [label, setLabel] = useState('');
   const [role, setRole] = useState<'owner' | 'viewer'>('owner');
@@ -117,9 +119,13 @@ function AddDevice() {
         />
       </View>
       {code ? (
-        <View className="items-center gap-2 rounded-tile bg-canvas p-5">
-          <Text className="text-[13px] text-muted">
-            On the new device: Connect your agent → enter
+        <View className="items-center gap-3 rounded-tile bg-canvas p-5">
+          <QrCode
+            value={`rusuban://connect?url=${encodeURIComponent(agent.url)}&code=${code}`}
+            size={170}
+          />
+          <Text className="text-center text-[13px] text-muted">
+            Scan with the new phone's camera, or open Rusuban there → Connect your agent → enter
           </Text>
           <Text className="font-sans-medium text-[40px] tracking-[8px] text-ink">{code}</Text>
           <Text className="text-[12px] text-muted">Works once, for 10 minutes.</Text>
@@ -131,9 +137,13 @@ function AddDevice() {
               ? 'Declined on your other device. No code was made.'
               : pending?.status === 'expired'
                 ? 'The card expired. Make a new code.'
-                : 'Waiting for your OK on another paired device…'}
+                : pending?.status === 'done'
+                  ? 'Approved, but the code was lost when the agent restarted. Make a new one.'
+                  : 'Waiting for your OK on another paired device…'}
           </Text>
-          <Pill label="Open the card" onPress={() => router.push(`/approval/${r.card?.id}`)} />
+          {pending?.status === 'pending' || !pending ? (
+            <Pill label="Open the card" onPress={() => router.push(`/approval/${r.card?.id}`)} />
+          ) : null}
         </View>
       ) : r?.needsMac ? (
         <View className="gap-2">

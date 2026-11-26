@@ -22,6 +22,7 @@ import { type ErrandPlan, type ErrandStatus, errands } from '../../db/schema.ts'
 import { createSession, releaseSession, SESSION_SECONDS } from '../../integrations/browserbase.ts';
 import { publicPage, safeUrl } from '../../integrations/web.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
+import { recordUnits } from '../usage/usage.ts';
 import { browsers, type ElementFacts, LiveBrowser } from './browser.ts';
 
 /**
@@ -301,7 +302,16 @@ async function runErrand(db: Db, config: Config, id: string, log: (m: string) =>
   } finally {
     browsers.delete(id);
     await live?.close();
-    if (sessionId) await releaseSession(gw, sessionId, log);
+    if (sessionId) {
+      await releaseSession(gw, sessionId, log);
+      // Browser minutes for Usage, on the errand (C14).
+      recordUnits(db, {
+        service: 'browserbase',
+        unit: 'minute',
+        units: (clock.now() - startedAt) / 60_000,
+        jobId: id,
+      });
+    }
     const end = getErrand(db, id);
     if (end && OPEN.includes(end.status))
       updateErrand(db, id, {

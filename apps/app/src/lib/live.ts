@@ -140,6 +140,10 @@ function apply(event: string, payload: unknown) {
     case 'routine':
       void queryClient.invalidateQueries({ queryKey: ['you', 'routines'] });
       break;
+    case 'memory':
+      void queryClient.invalidateQueries({ queryKey: ['you', 'memory'] });
+      void queryClient.invalidateQueries({ queryKey: ['you', 'summary'] });
+      break;
     case 'rule':
       void queryClient.invalidateQueries({ queryKey: ['you', 'rules'] });
       break;

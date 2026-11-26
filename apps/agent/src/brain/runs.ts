@@ -21,11 +21,11 @@ import { sendPush } from '../core/push.ts';
 import { getSetting } from '../core/settings.ts';
 import { onDrain, type WorkerContext } from '../core/worker.ts';
 import type { Db } from '../db/client.ts';
-import { conversations, messages, runs, usage } from '../db/schema.ts';
+import { conversations, messages, runs } from '../db/schema.ts';
 import { getItem } from '../modules/items/store.ts';
 import { recall } from '../modules/memory/memory.ts';
-import { modelCostMicros } from '../modules/usage/usage.ts';
-import { loadBrain } from './models.ts';
+import { overLimit } from '../modules/usage/usage.ts';
+import { loadBrain, usageScope } from './models.ts';
 import { instructions } from './prompt.ts';
 import { buildTools, PROPOSE_TOOLS, READ_TOOLS } from './tools.ts';
 import { newDelimiter, wrapUntrusted } from './untrusted.ts';
@@ -90,7 +90,7 @@ export function addUserMessage(
 export function addRoutineMessage(
   db: Db,
   conversationId: string,
-  msg: { routineId: string; text: string; does: 'tell' | 'act' },
+  msg: { routineId: string; text: string; does: 'tell' | 'act'; byHand?: boolean },
 ) {
   db.insert(messages)
     .values({
@@ -98,7 +98,12 @@ export function addRoutineMessage(
       conversationId,
       role: 'user',
       parts: [{ type: 'text', text: msg.text }],
-      metadata: { kind: 'routine', routineId: msg.routineId, does: msg.does },
+      metadata: {
+        kind: 'routine',
+        routineId: msg.routineId,
+        does: msg.does,
+        byHand: Boolean(msg.byHand),
+      },
       createdAt: clock.now(),
     })
     .run();
@@ -109,6 +114,7 @@ interface RoutineMeta {
   kind: 'routine';
   routineId: string;
   does: 'tell' | 'act';
+  byHand?: boolean;
 }
 const routineMeta = (m: MessageRow | undefined): RoutineMeta | null => {
   const meta = m?.metadata as Partial<RoutineMeta> | null | undefined;
@@ -299,8 +305,13 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
 
   const brain = await loadBrain(db, config, log);
   const gw = await gateway(db, log);
-  if (!brain || !gw) {
-    const text = 'No AI service is connected yet, so I cannot answer. Add one with setup (step 3).';
+  // A routine queued before the monthly limit was reached waits like other background work.
+  const meta = routineMeta(owner);
+  const pausedRoutine = Boolean(meta && !meta.byHand && overLimit(db));
+  if (!brain || !gw || pausedRoutine) {
+    const text = pausedRoutine
+      ? 'Skipped: the monthly limit is reached. Raise it in Usage, or press Run now.'
+      : 'No AI service is connected yet, so I cannot answer. Add one with setup (step 3).';
     for (const chunk of [
       { type: 'start', messageId: assistantId },
       { type: 'text-start', id: 't' },
@@ -321,7 +332,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       startedAt,
     );
     status = 'failed';
-    error = 'no brain';
+    error = pausedRoutine ? 'monthly limit' : 'no brain';
   } else {
     const delimiter = newDelimiter();
     // Outside content read earlier in this conversation still taints this run (§2.8.7).
@@ -396,22 +407,6 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
         onUIMessageStepEnd: ({ responseMessage }) => {
           snapshot = responseMessage;
           upsertAssistant(db, conversationId, run.id, responseMessage, startedAt);
-        },
-        onStepEnd: ({ usage: u }) => {
-          const modelId = retry ? brain.fastId : brain.brainId;
-          db.insert(usage)
-            .values({
-              service: brain.provider,
-              unit: 'tokens',
-              units: (u.inputTokens ?? 0) + (u.outputTokens ?? 0),
-              costMicros: modelCostMicros(modelId, {
-                inputTokens: u.inputTokens,
-                outputTokens: u.outputTokens,
-                cachedInputTokens: u.inputTokenDetails?.cacheReadTokens,
-              }),
-              runId: run.id,
-            })
-            .run();
         },
       });
       for await (const chunk of ui) {
@@ -513,7 +508,8 @@ onDrain('runs', async (ctx) => {
       .returning()
       .get();
     if (!claimed) continue;
-    await executeRun(ctx, claimed);
+    // Model usage in this run is counted against it.
+    await usageScope.run({ runId: claimed.id }, () => executeRun(ctx, claimed));
     n++;
   }
   return n;

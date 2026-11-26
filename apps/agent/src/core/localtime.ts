@@ -55,11 +55,18 @@ export function localParts(at: number, tz: string): { day: string; offsetMs: num
 /**
  * The instant a wall-clock time (expressed as if it were UTC) happens in `tz`. The zone's offset
  * is taken at the target itself, not at "now", so a brief across a DST change still lands at the
- * owner's 08:00 (Codex S04 #13). Two passes settle the offset next to a transition.
+ * owner's 08:00 (Codex S04 #13). A time the clocks skip (02:30 on a spring-forward night) moves
+ * forward by the gap; a time that happens twice (fall-back) is its first occurrence (Codex S09 #12).
  */
 export function wallToInstant(wallMs: number, tz: string): number {
-  const first = wallMs - localParts(wallMs, tz).offsetMs;
-  return wallMs - localParts(first, tz).offsetMs;
+  const before = localParts(wallMs - 12 * MS.hour, tz).offsetMs;
+  const after = localParts(wallMs + 12 * MS.hour, tz).offsetMs;
+  const shows = (at: number) => at + localParts(at, tz).offsetMs;
+  const candidates = [...new Set([wallMs - before, wallMs - after])]
+    .filter((at) => shows(at) === wallMs)
+    .sort((a, b) => a - b);
+  // Skipped time: with the offset from before the change it reads later than asked, i.e. forward.
+  return candidates[0] ?? wallMs - before;
 }
 
 /** Midnight that starts the owner's local day containing `now`, as wall-clock ms. */

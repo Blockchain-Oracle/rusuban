@@ -24,6 +24,7 @@ import {
   SOURCE_LOGO,
   SOURCE_NAME,
   useActivity,
+  useActivityFacets,
   useHeatmap,
 } from '@/lib/you';
 
@@ -61,7 +62,8 @@ export default function ActivityScreen() {
   const [days, setDays] = useState<7 | 30>(7);
   const [exporting, setExporting] = useState<string | null>(null);
   const list = useActivity(f);
-  const rows = list.data?.items ?? [];
+  const facets = useActivityFacets().data;
+  const rows = useMemo(() => (list.data?.pages ?? []).flatMap((p) => p.items), [list.data]);
   const groups = useMemo(() => byDay(rows), [rows]);
 
   return (
@@ -110,6 +112,23 @@ export default function ActivityScreen() {
             />
           ))}
         </View>
+        {facets?.sources.length ? (
+          <View className="flex-row flex-wrap gap-2">
+            <Pill
+              label="Every source"
+              active={!f.source}
+              onPress={() => setF({ ...f, source: '', q })}
+            />
+            {facets.sources.map((x) => (
+              <Pill
+                key={x.source}
+                label={SOURCE_NAME[x.source] ?? x.source}
+                active={f.source === x.source}
+                onPress={() => setF({ ...f, source: x.source, q })}
+              />
+            ))}
+          </View>
+        ) : null}
         <View className="flex-row flex-wrap gap-2">
           {STARTED.map((o) => (
             <Pill
@@ -136,6 +155,14 @@ export default function ActivityScreen() {
           </View>
         </View>
       ))}
+      {list.hasNextPage ? (
+        <View className="items-center">
+          <Pill
+            label={list.isFetchingNextPage ? 'Loading…' : 'Load more'}
+            onPress={() => void list.fetchNextPage()}
+          />
+        </View>
+      ) : null}
     </Page>
   );
 }

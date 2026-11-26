@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
+import { offNow } from '../../core/sources.ts';
 import type { Db } from '../../db/client.ts';
 import { type ItemSource, items } from '../../db/schema.ts';
 
@@ -17,6 +18,8 @@ export const itemId = (source: ItemSource, externalId: string) => `${source}:${e
  * which updates its fields and merges its detail.
  */
 export function upsertItem(db: Db, item: NewItem, refresh = false): boolean {
+  // A source disconnected while its check was running keeps nothing (Codex S09 #7).
+  if (offNow(item.source)) return false;
   const id = itemId(item.source, item.externalId);
   const q = db.insert(items).values({ ...item, id });
   const incomingStatus = item.status ?? 'open';

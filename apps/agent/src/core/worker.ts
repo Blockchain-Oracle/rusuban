@@ -7,6 +7,7 @@ import type { Db } from '../db/client.ts';
 import { approvals, hookReplays, inboxEvents, outbox, runs } from '../db/schema.ts';
 import { recordActivity } from './activity.ts';
 import { clock } from './clock.ts';
+import { whenReady } from './hold.ts';
 import { ensureSystemTimers } from './system-timers.ts';
 import {
   abandonTimer,
@@ -43,6 +44,8 @@ const timerHandlers = new Map<string, TimerHandler>();
  */
 export interface TimerPolicy {
   skip(timer: TimerRow, ctx: WorkerContext): { reason: string; next: number } | null;
+  /** Background drain steps that wait (e.g. over the monthly limit). */
+  skipStep?(name: string, ctx: WorkerContext): boolean;
   adjustNext(timer: TimerRow, next: number | undefined, ctx: WorkerContext): number | undefined;
   record(
     timer: TimerRow,
@@ -81,6 +84,8 @@ const CLAIM_BATCH = 20;
 export function createWorker(ctx: WorkerContext) {
   const workerId = `w-${randomUUID().slice(0, 8)}`;
   let running: Promise<DrainResult> | undefined;
+  /** The drain pass doing work right now (not one waiting at the gate). */
+  let inPass: Promise<void> | null = null;
   /** Reasons that arrived while a drain was running; read again after it (lease included) ends. */
   const pending = new Set<string>();
 
@@ -124,6 +129,7 @@ export function createWorker(ctx: WorkerContext) {
       }
     }
     for (const [name, step] of drainSteps) {
+      if (policy?.skipStep?.(name, ctx)) continue;
       try {
         result.ran += await step(ctx);
       } catch (err) {
@@ -157,6 +163,12 @@ export function createWorker(ctx: WorkerContext) {
     running = (async () => {
       const total: DrainResult = { ran: 0, failed: 0, swept: 0 };
       while (pending.size > 0) {
+        // Nothing runs while the boot Rewind check or a Rewind in progress holds the gate.
+        await whenReady();
+        let passDone = () => {};
+        inPass = new Promise<void>((r) => {
+          passDone = r;
+        });
         await withLease(
           'rusuban-worker',
           async () => {
@@ -176,7 +188,10 @@ export function createWorker(ctx: WorkerContext) {
             }
           },
           ctx.log,
-        );
+        ).finally(() => {
+          inPass = null;
+          passDone();
+        });
       }
       return total;
     })().finally(() => {
@@ -186,7 +201,11 @@ export function createWorker(ctx: WorkerContext) {
   }
 
   ctx.kick = kick;
-  return { kick, workerId };
+  /** Resolves when no drain pass is in flight (a Rewind waits for this before its manifest). */
+  const idle = async (): Promise<void> => {
+    while (inPass) await inPass;
+  };
+  return { kick, workerId, idle };
 }
 
 /**

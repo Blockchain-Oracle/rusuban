@@ -111,6 +111,8 @@ const SYSTEM_BY_KIND = new Map(SYSTEM_ROUTINES.map((r) => [r.kind, r]));
 /** Timer kinds whose runs are history worth showing. */
 const HISTORY_KINDS =
   /^(poll\.|brief\.daily$|money\.scan$|watcher\.check$|routine\.run$|case\.chase$)/;
+/** Drain steps that use models in the background: paused over the monthly limit too. */
+const BACKGROUND_STEPS = new Set(['triage', 'prep', 'money.evidence']);
 /** Work nobody is waiting on: paused when the monthly limit is reached. */
 const BACKGROUND_KINDS = /^(poll\.|brief\.daily$|money\.scan$|watcher\.check$|routine\.run$)/;
 
@@ -424,7 +426,9 @@ export function installRoutinePolicy(config: Config): void {
   setTimerPolicy({
     skip(timer, { db }) {
       const key = timerKey(timer);
-      const byHand = manual.delete(key);
+      // A routine run started by hand is let through here and used up by its handler, which
+      // also runs it once when the routine is switched off (Codex S09 #11).
+      const byHand = timer.kind === 'routine.run' ? manual.has(key) : manual.delete(key);
       const sys = SYSTEM_BY_KIND.get(timer.kind);
       if (sys && !byHand) {
         if (!systemEnabled(db, sys.kind))
@@ -458,6 +462,9 @@ export function installRoutinePolicy(config: Config): void {
       }
       return null;
     },
+    skipStep(name, { db }) {
+      return BACKGROUND_STEPS.has(name) && overLimit(db);
+    },
     adjustNext(timer, next, { db }) {
       const sys = SYSTEM_BY_KIND.get(timer.kind);
       if (next === undefined || sys?.editable !== 'interval') return next;
@@ -474,16 +481,22 @@ export function installRoutinePolicy(config: Config): void {
 
 onTimer('routine.run', async (timer, ctx: WorkerContext) => {
   const { db } = ctx;
+  const byHand = manual.delete(timerKey(timer));
   const r = getRoutine(db, timer.ref);
-  if (!r?.enabled) return undefined;
+  if (!r || (!r.enabled && !byHand)) return undefined;
   const now = clock.now();
   const def = r.definition;
-  if (def.until && now > def.until) {
+  if (!byHand && def.until && now > def.until) {
     setRoutineEnabled(db, r.id, false);
     return undefined;
   }
   ensureConversation(db, r.conversationId, def.title);
-  addRoutineMessage(db, r.conversationId, { routineId: r.id, text: def.prompt, does: def.does });
+  addRoutineMessage(db, r.conversationId, {
+    routineId: r.id,
+    text: def.prompt,
+    does: def.does,
+    byHand,
+  });
   const run = queueRun(db, r.conversationId, 'routine');
   recordActivity(db, {
     kind: 'routine_ran',
@@ -494,6 +507,8 @@ onTimer('routine.run', async (timer, ctx: WorkerContext) => {
     runId: run.id,
     detail: { routineId: r.id, does: def.does },
   });
+  // Switched off and run by hand: once, no next time.
+  if (!r.enabled) return undefined;
   const next = nextRun(def.schedule, ownerZone(db), now);
   return def.until && next > def.until ? undefined : next;
 });

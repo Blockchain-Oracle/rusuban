@@ -515,12 +515,21 @@ function internalTools(s: RunScope) {
             created: false,
             note: 'Only the owner can set up routines, in their own words.',
           };
+        // A routine made in chat runs at most hourly; anything finer is set on the Routines screen.
+        if (schedule.type === 'every' && schedule.minutes < 60)
+          return {
+            created: false,
+            note: 'Routines made in chat run at most once an hour. Finer schedules: You → Routines.',
+          };
+        // Once outside text is in the run, the owner's own words must ask for this whole routine:
+        // what it does, when, and whether it may propose actions, not just its name (Codex S09 #6).
         if (s.state.untrustedSeen) {
-          const asked = await ownerAsked(s.gw, s.ownerText, `set up a routine called ${title}`);
+          const whole = `set up a routine called "${title}" that runs ${scheduleText(schedule)}${untilDate ? ` until ${untilDate}` : ''}, ${does === 'act' ? 'and may propose actions' : 'and only reports'}, to: ${prompt}`;
+          const asked = await ownerAsked(s.gw, s.ownerText, whole);
           if (asked === null || asked < JEV.noulYes)
             return {
               created: false,
-              note: 'Ask the owner to confirm this routine in their own words.',
+              note: 'Ask the owner to confirm this routine, its schedule and what it does, in their own words.',
             };
         }
         // The end of that day on the owner's clock.

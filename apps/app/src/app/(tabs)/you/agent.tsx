@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill } from '@/components/you-ui';
+import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { useAgentAction, useAgentInfo } from '@/lib/you';
@@ -87,13 +88,17 @@ export default function AgentScreen() {
                   </Text>
                 </View>
                 {pick !== c.id ? (
-                  <Pill
-                    label="Rewind"
-                    onPress={() => {
-                      setPick(c.id);
-                      setTyped('');
-                    }}
-                  />
+                  c.rewindable ? (
+                    <Pill
+                      label="Rewind"
+                      onPress={() => {
+                        setPick(c.id);
+                        setTyped('');
+                      }}
+                    />
+                  ) : (
+                    <Text className="text-[12px] text-muted">Before Rewind</Text>
+                  )
                 ) : null}
               </View>
               {pick === c.id ? (
@@ -141,7 +146,11 @@ export default function AgentScreen() {
                   </View>
                   {act.isError ? (
                     <Note tone="danger">
-                      Couldn't start: Box must be connected to keep the manifest.
+                      {act.error instanceof ApiError && act.error.code === 'busy'
+                        ? 'Your agent is busy. Try again in a minute.'
+                        : act.error instanceof ApiError && act.error.code === 'checkpoint_too_old'
+                          ? 'That checkpoint is from before Rewind existed.'
+                          : "Couldn't start: Box must be connected to keep the record."}
                     </Note>
                   ) : null}
                 </View>
