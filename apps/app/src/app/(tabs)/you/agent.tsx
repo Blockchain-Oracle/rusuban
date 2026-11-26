@@ -65,7 +65,7 @@ export default function AgentScreen() {
         >
           <Note>
             The whole computer, saved: code, database, everything. Every deploy saves one, and
-            Rusuban saves one before it changes itself.
+            Save one now keeps today as it is.
           </Note>
           {a.checkpointError ? <Note tone="danger">{a.checkpointError}</Note> : null}
           {a.checkpoints.map((c, i) => (

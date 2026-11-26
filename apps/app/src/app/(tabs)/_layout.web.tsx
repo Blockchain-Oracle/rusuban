@@ -13,7 +13,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
@@ -46,7 +46,11 @@ export default function WebTabsLayout() {
   return <Shell />;
 }
 
+/** Below this width (a phone browser) the sidebar gives way to a top bar and bottom tabs. */
+const NARROW = 820;
+
 function Shell() {
+  const { width } = useWindowDimensions();
   const pending = usePendingApprovals().data?.items.length ?? 0;
   const openCases = useMoney().data?.openCount ?? 0;
   const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
@@ -61,96 +65,143 @@ function Shell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  const narrow = width < NARROW;
   return (
     // expo-router/ui components are not NativeWind-registered: layout goes through style.
-    <Tabs style={{ flex: 1, flexDirection: 'row' }}>
-      <View className="w-[248px] gap-6 border-r border-line bg-surface px-4 py-6">
-        <View className="flex-row items-center gap-3 px-2">
-          <Mark size={32} />
-          <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
+    // One tree for every width (two trees would remount the navigator): on a phone browser the
+    // sidebar's container becomes the bottom tab bar, drawn last by column-reverse.
+    <Tabs style={{ flex: 1, flexDirection: narrow ? 'column-reverse' : 'row' }}>
+      {narrow ? (
+        <View
+          className="border-t border-line bg-surface px-2 pt-1.5"
+          style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' as never }}
+        >
+          <TabList style={{ flexDirection: 'row' }}>
+            <TabTrigger name="index" href="/" asChild>
+              <BottomItem icon={Home} label="Home" />
+            </TabTrigger>
+            <TabTrigger name="chat" href="/chat" asChild>
+              <BottomItem icon={MessageSquare} label="Chat" />
+            </TabTrigger>
+            <TabTrigger name="approvals" href="/approvals" asChild>
+              <BottomItem icon={CheckCircle2} label="Approvals" count={pending} />
+            </TabTrigger>
+            <TabTrigger name="jobs" href="/jobs" asChild>
+              <BottomItem icon={Briefcase} label="Jobs" />
+            </TabTrigger>
+            <TabTrigger name="you" href="/you" asChild>
+              <BottomItem icon={UserRound} label="You" />
+            </TabTrigger>
+          </TabList>
         </View>
-        <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
-        <TabList className="gap-1" style={{ flexDirection: 'column' }}>
-          <TabTrigger name="index" href="/" asChild>
-            <NavItem icon={Home} label="Home" />
-          </TabTrigger>
-          <TabTrigger name="chat" href="/chat" asChild>
-            <NavItem icon={MessageSquare} label="Chat" />
-          </TabTrigger>
-          <TabTrigger name="approvals" href="/approvals" asChild>
-            <NavItem icon={CheckCircle2} label="Approvals" count={pending} />
-          </TabTrigger>
-          <TabTrigger name="jobs" href="/jobs" asChild>
-            <NavItem icon={Briefcase} label="Jobs" count={openCases} />
-          </TabTrigger>
-          <TabTrigger name="you" href="/you" asChild>
-            <NavItem icon={UserRound} label="You" />
-          </TabTrigger>
-        </TabList>
-        <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
-        <View className="gap-1">
-          {YOU_LINKS.map((l) => (
-            <Pressable
-              key={l.label}
-              onPress={() => router.push(l.href)}
-              className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
-            >
-              <l.icon size={16} color="#A3A3A3" />
-              <Text className="text-[14px] text-muted">{l.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {accounts.length ? (
-          <>
-            <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">
-              My accounts
-            </Text>
-            <View className="gap-1">
-              {accounts.map((a) => (
-                <Pressable
-                  key={a.id}
-                  onPress={() => router.push('/you/connections')}
-                  className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
-                  accessibilityLabel={`${a.name}: ${a.state}`}
-                >
-                  <LogoTile slug={a.logo} name={a.name} size={22} />
-                  <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
-                    {a.name}
-                  </Text>
-                  <View
-                    className={cn(
-                      'h-1.5 w-1.5 rounded-full',
-                      a.state === 'connected'
-                        ? 'bg-success'
-                        : a.state === 'error'
-                          ? 'bg-orange'
-                          : 'bg-line',
-                    )}
-                  />
-                </Pressable>
-              ))}
-            </View>
-          </>
-        ) : null}
-      </View>
-      <View className="flex-1 bg-canvas">
-        <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-8">
-          <Text className="text-[14px] text-muted">{today()}</Text>
-          <View className="flex-row items-center gap-3">
-            <Pressable
-              onPress={() => router.push('/search')}
-              accessibilityLabel="Search"
-              className="w-[280px] flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 web:hover:border-muted"
-            >
-              <Search size={15} color="#A3A3A3" />
-              <Text className="flex-1 text-[13px] text-muted">Search</Text>
-              <Text className="rounded-md bg-tab-card px-1.5 py-0.5 text-[11px] text-muted">
-                ⌘K
-              </Text>
-            </Pressable>
-            <AgentPill state="awake" />
+      ) : (
+        <View className="w-[248px] gap-6 border-r border-line bg-surface px-4 py-6">
+          <View className="flex-row items-center gap-3 px-2">
+            <Mark size={32} />
+            <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
           </View>
+          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
+          <TabList className="gap-1" style={{ flexDirection: 'column' }}>
+            <TabTrigger name="index" href="/" asChild>
+              <NavItem icon={Home} label="Home" />
+            </TabTrigger>
+            <TabTrigger name="chat" href="/chat" asChild>
+              <NavItem icon={MessageSquare} label="Chat" />
+            </TabTrigger>
+            <TabTrigger name="approvals" href="/approvals" asChild>
+              <NavItem icon={CheckCircle2} label="Approvals" count={pending} />
+            </TabTrigger>
+            <TabTrigger name="jobs" href="/jobs" asChild>
+              <NavItem icon={Briefcase} label="Jobs" count={openCases} />
+            </TabTrigger>
+            <TabTrigger name="you" href="/you" asChild>
+              <NavItem icon={UserRound} label="You" />
+            </TabTrigger>
+          </TabList>
+          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
+          <View className="gap-1">
+            {YOU_LINKS.map((l) => (
+              <Pressable
+                key={l.label}
+                onPress={() => router.push(l.href)}
+                className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+              >
+                <l.icon size={16} color="#A3A3A3" />
+                <Text className="text-[14px] text-muted">{l.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {accounts.length ? (
+            <>
+              <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">
+                My accounts
+              </Text>
+              <View className="gap-1">
+                {accounts.map((a) => (
+                  <Pressable
+                    key={a.id}
+                    onPress={() => router.push('/you/connections')}
+                    className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                    accessibilityLabel={`${a.name}: ${a.state}`}
+                  >
+                    <LogoTile slug={a.logo} name={a.name} size={22} />
+                    <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
+                      {a.name}
+                    </Text>
+                    <View
+                      className={cn(
+                        'h-1.5 w-1.5 rounded-full',
+                        a.state === 'connected'
+                          ? 'bg-success'
+                          : a.state === 'error'
+                            ? 'bg-orange'
+                            : 'bg-line',
+                      )}
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
         </View>
+      )}
+      <View className="flex-1 bg-canvas">
+        {narrow ? (
+          <View className="h-14 flex-row items-center justify-between border-b border-line bg-surface px-4">
+            <View className="flex-row items-center gap-2.5">
+              <Mark size={28} />
+              <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
+            </View>
+            <View className="flex-row items-center gap-2">
+              <Pressable
+                onPress={() => router.push('/search')}
+                accessibilityLabel="Search"
+                className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
+              >
+                <Search size={16} color="#A3A3A3" />
+              </Pressable>
+              <AgentPill state="awake" />
+            </View>
+          </View>
+        ) : (
+          <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-8">
+            <Text className="text-[14px] text-muted">{today()}</Text>
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                onPress={() => router.push('/search')}
+                accessibilityLabel="Search"
+                className="w-[280px] flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 web:hover:border-muted"
+              >
+                <Search size={15} color="#A3A3A3" />
+                <Text className="flex-1 text-[13px] text-muted">Search</Text>
+                <Text className="rounded-md bg-tab-card px-1.5 py-0.5 text-[11px] text-muted">
+                  ⌘K
+                </Text>
+              </Pressable>
+              <AgentPill state="awake" />
+            </View>
+          </View>
+        )}
         <DottedCanvas>
           <TabSlot style={{ flex: 1 }} />
         </DottedCanvas>
@@ -184,6 +235,35 @@ function NavItem({ icon: Icon, label, count, isFocused, ref, ...props }: NavItem
           <Text className="font-sans-medium text-[12px] text-primary-ink">{count}</Text>
         </View>
       ) : null}
+    </Pressable>
+  );
+}
+
+/** A bottom tab on a phone browser: icon over label, with the waiting count as a badge. */
+function BottomItem({ icon: Icon, label, count, isFocused, ref, ...props }: NavItemProps) {
+  return (
+    <Pressable
+      ref={ref as never}
+      {...props}
+      // The trigger passes a row style of its own; each tab is a column (icon over label).
+      style={[
+        props.style as never,
+        { flex: 1, flexDirection: 'column', alignItems: 'center', gap: 2, paddingVertical: 6 },
+      ]}
+    >
+      <View>
+        <Icon size={21} color={isFocused ? '#097BFF' : '#A3A3A3'} />
+        {count ? (
+          <View className="absolute -right-2.5 -top-1.5 min-w-[17px] items-center rounded-full bg-primary px-1">
+            <Text className="font-sans-medium text-[10px] text-primary-ink">{count}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text
+        className={cn('text-[11px]', isFocused ? 'font-sans-medium text-primary' : 'text-muted')}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

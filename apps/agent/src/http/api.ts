@@ -104,8 +104,12 @@ export function apiRoutes(deps: Deps) {
         void stream.write(': ping\n\n').catch(() => stream.abort());
       }, STREAM.keepAliveMs);
       try {
-        await stream.writeSSE({ event: 'ready', data: JSON.stringify({ after, reset }) });
+        // `ready` goes out only after the replay: the app re-reads its cards on it, and a fresh
+        // read must land after any older replayed row, never before it.
         await Promise.race([feed.ready, closed]);
+        if (!stream.aborted) {
+          await stream.writeSSE({ event: 'ready', data: JSON.stringify({ after, reset }) });
+        }
         await closed;
       } catch (err) {
         deps.log(`[stream] ended: ${String(err)}`);

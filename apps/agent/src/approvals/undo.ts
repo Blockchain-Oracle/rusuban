@@ -6,7 +6,7 @@ import type { Db } from '../db/client.ts';
 import { approvals, outbox } from '../db/schema.ts';
 import { hashOf } from './canonical.ts';
 import { UNDO_KIND } from './executor.ts';
-import { ACTION_KINDS } from './kinds.ts';
+import { ACTION_KINDS, withAllowable } from './kinds.ts';
 import type { Approval } from './store.ts';
 
 /**
@@ -42,7 +42,7 @@ export function undo(db: Db, id: string, deviceId: string): UndoResult {
           .returning()
           .get();
         if (!row) return { result: 'already' };
-        appendEvent(tx as unknown as Db, GLOBAL_STREAM, 'approval', row);
+        appendEvent(tx as unknown as Db, GLOBAL_STREAM, 'approval', withAllowable(row));
         recordActivity(tx as unknown as Db, {
           kind: 'undo',
           title: `Cancelled before sending: ${(a.preview as { title?: string }).title ?? a.kind}`,
@@ -103,7 +103,7 @@ export function undo(db: Db, id: string, deviceId: string): UndoResult {
           notBefore: now,
         })
         .run();
-      appendEvent(tx as unknown as Db, GLOBAL_STREAM, 'approval', row);
+      appendEvent(tx as unknown as Db, GLOBAL_STREAM, 'approval', withAllowable(row));
       return { result: 'queued', approval: row };
     },
     { behavior: 'immediate' },

@@ -718,3 +718,22 @@ export function actionKind(kind: string): ActionKind {
   if (!spec) throw new Error(`unknown action kind ${kind}`);
   return spec;
 }
+
+/**
+ * Whether a card may become a rule ("Allow in this chat", "Always allow"): only action kinds off
+ * the always-ask floor. Every copy of a card the app sees (lists and the live stream) carries it.
+ */
+export function isAllowable(a: { kind: string; action: unknown }): boolean {
+  const spec = ACTION_KINDS.get(a.kind);
+  if (!spec) return false;
+  try {
+    return !spec.floor?.(a.action as never);
+  } catch {
+    return false;
+  }
+}
+
+export const withAllowable = <T extends { kind: string; action: unknown }>(a: T) => ({
+  ...a,
+  allowable: isAllowable(a),
+});

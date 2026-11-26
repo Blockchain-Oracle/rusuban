@@ -11,7 +11,13 @@ import type { Db } from '../db/client.ts';
 import { type ApprovalDecision, approvals, outbox, rules } from '../db/schema.ts';
 import { hashOf, withoutKeys } from './canonical.ts';
 import type { GateResult } from './gate.ts';
-import { type ActionKind, actionKind, type ExecContext, type Resolved } from './kinds.ts';
+import {
+  type ActionKind,
+  actionKind,
+  type ExecContext,
+  type Resolved,
+  withAllowable,
+} from './kinds.ts';
 import { replaced } from './settled.ts';
 
 /**
@@ -126,7 +132,7 @@ export function previewFor(
 }
 
 function announce(db: Db, approval: Approval): void {
-  appendEvent(db, GLOBAL_STREAM, 'approval', approval);
+  appendEvent(db, GLOBAL_STREAM, 'approval', withAllowable(approval));
 }
 
 export function getApproval(db: Db, id: string): Approval | undefined {

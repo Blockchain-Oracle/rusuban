@@ -145,7 +145,7 @@ test('the SSE feed replays from ?after= and sends ids', async () => {
   const reader = res.body?.getReader();
   assert.ok(reader);
   let text = '';
-  while (!text.includes('"n":2')) {
+  while (!text.includes('event: ready')) {
     const { value, done } = await reader.read();
     if (done) break;
     text += new TextDecoder().decode(value);
@@ -154,6 +154,10 @@ test('the SSE feed replays from ?after= and sends ids', async () => {
   await reader.cancel();
   controller.abort();
   assert.ok(text.includes('event: ready'));
+  assert.ok(
+    text.indexOf('"n":2') < text.indexOf('event: ready'),
+    'ready comes after the replay, so a fresh read lands after every replayed row',
+  );
   assert.ok(!text.includes('"n":1'), 'events up to the cursor are not resent');
   const note = text.split('\n\n').find((block) => block.includes('data: {"n":2}'));
   assert.ok(note?.includes('event: note'), 'carries the event type');

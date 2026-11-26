@@ -10,7 +10,7 @@ import type { Db } from '../db/client.ts';
 import { approvals, outbox, sideEffects } from '../db/schema.ts';
 import { ComposioError } from '../integrations/composio.ts';
 import { hashOf } from './canonical.ts';
-import { actionKind, callError, NotRunError } from './kinds.ts';
+import { actionKind, callError, NotRunError, withAllowable } from './kinds.ts';
 import type { Approval } from './store.ts';
 
 /**
@@ -153,7 +153,7 @@ function finish(
     detail: { approvalId: a.id, ...(data.error ? { error: data.error } : {}) },
     runId: a.runId ?? undefined,
   });
-  appendEvent(db, GLOBAL_STREAM, 'approval', updated);
+  appendEvent(db, GLOBAL_STREAM, 'approval', withAllowable(updated));
   for (const fn of listeners) fn(updated, outcome);
   return updated;
 }

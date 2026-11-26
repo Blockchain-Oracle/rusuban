@@ -455,7 +455,7 @@ const BRAIN_CHOICES: KeySpec[] = [
   {
     provider: 'ollama',
     title: 'Ollama Cloud',
-    why: 'open models with strong tool use (glm-5.3, kimi-k3); Ollama co-founder is a judge',
+    why: 'open models with strong tool use (glm-5.3 by default)',
     where: 'https://ollama.com/settings/keys',
     cost: 'paid: Pro $20/month includes $60 of usage, or buy usage credits',
   },
@@ -518,7 +518,7 @@ const OTHER_KEYS: KeySpec[] = [
   {
     provider: 'agentmail',
     title: 'AgentMail',
-    why: "Rusuban's own email address (forward things to it; judges can email it)",
+    why: "Rusuban's own email address (forward things to it; anyone can write to it, and replies wait for you)",
     where: 'https://console.agentmail.to → API Keys',
     cost: 'free (3 inboxes)',
   },
@@ -1381,7 +1381,10 @@ async function runProbe(state: State, root: string): Promise<void> {
     fail(`probe did not finish: ${res.stderr.trim().slice(-600)}`);
     return;
   }
-  const out = join(root, 'context/plan/probe-results.md');
+  // From a release the folder is replaced on the next run, so the results go next to the state.
+  const out = existsSync(join(root, 'pnpm-workspace.yaml'))
+    ? join(root, 'context/plan/probe-results.md')
+    : join(homedir(), '.rusuban', 'probe-results.md');
   await mkdir(dirname(out), { recursive: true });
   await writeFile(out, res.stdout);
   const summary = res.stdout.match(/\d+ pass · \d+ warn · \d+ fail · \d+ skip/)?.[0] ?? '';

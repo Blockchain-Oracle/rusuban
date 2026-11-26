@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { armSend } from '../approvals/executor.ts';
-import { ACTION_KINDS } from '../approvals/kinds.ts';
+import { isAllowable, withAllowable } from '../approvals/kinds.ts';
 import {
   decide,
   edit,
@@ -20,25 +20,6 @@ const decideBody = z.object({
 });
 const editBody = z.object({ args: z.record(z.string(), z.unknown()) });
 const RECENT = 50;
-
-/**
- * Whether a card may be turned into a rule ("Allow in this chat", "Always allow"): only action
- * kinds off the always-ask floor. The app shows those two choices only when this is true.
- */
-function allowable(a: { kind: string; action: unknown }): boolean {
-  const spec = ACTION_KINDS.get(a.kind);
-  if (!spec) return false;
-  try {
-    return !spec.floor?.(a.action as never);
-  } catch {
-    return false;
-  }
-}
-
-const withAllowable = <T extends { kind: string; action: unknown }>(a: T) => ({
-  ...a,
-  allowable: allowable(a),
-});
 
 /** Owner decisions on approval cards (PLAN §2.4, C4). Every write is compare-and-set. */
 export function approvalRoutes({ db, config, worker, log }: Deps) {
@@ -66,7 +47,7 @@ export function approvalRoutes({ db, config, worker, log }: Deps) {
     const decision = parsed.data.decision;
     if (decision === 'conversation' || decision === 'always') {
       const card = getApproval(db, c.req.param('id'));
-      if (card && !allowable(card)) return c.json({ error: 'locked' }, 409);
+      if (card && !isAllowable(card)) return c.json({ error: 'locked' }, 409);
     }
     const result = decide(db, c.req.param('id'), decision, device.id);
     if (!result.ok)
