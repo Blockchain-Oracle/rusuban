@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/neutral.css';
+@import 'fumadocs-ui/css/preset.css';
+
+/* ChronoTask tokens (packages/brand/src/tokens.ts), shared with the app. */
+@theme {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f8f8f8;
+  --color-page: #dddddd;
+  --color-surface: #ffffff;
+  --color-tab: #eff3f4;
+  --color-ink: #000000;
+  --color-muted: #a3a3a3;
+  --color-line: #ececec;
+  --color-primary: #097bff;
+  --color-cyan: #1ec7fa;
+  --color-orange: #fc9c06;
+  --color-orange-end: #fdc93a;
+  --color-note: #fff572;
+  --color-danger: #ff4a2a;
+  --color-success: #2bb673;
+  --color-night: #000000;
+  --radius-card: 20px;
+  --radius-panel: 28px;
+  --radius-tile: 14px;
+}
+
+.dark {
+  --color-canvas: #0e0e0f;
+  --color-page: #050505;
+  --color-surface: #18181a;
+  --color-tab: #1f2022;
+  --color-ink: #ffffff;
+  --color-muted: #8a8a8e;
+  --color-line: #2a2a2d;
+  --color-primary: #1e79fd;
+  --color-danger: #ff5a3d;
+  --color-success: #34c77e;
+}
+
+/* Fumadocs in our blue. */
+:root {
+  --color-fd-primary: #097bff;
+  --color-fd-primary-foreground: #ffffff;
+}
+.dark {
+  --color-fd-primary: #1e79fd;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+html > body[data-scroll-locked] {
+  margin-right: 0px !important;
+  --removed-body-scroll-bar-size: 0px !important;
+}
+
+/* The dotted stage behind the landing (ChronoTask). */
+.dots {
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.09) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.dark .dots {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+}
