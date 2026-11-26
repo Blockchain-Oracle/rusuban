@@ -35,8 +35,14 @@ export async function sprite(args: string[], opts: { input?: string } = {}): Pro
       child.stdin.end(opts.input);
     });
   }
+  // Commands that read no input run with --no-stdin: Sprites then reconnects them after a
+  // network blip instead of failing (it disables reconnection when stdin is forwarded).
+  const argv =
+    args[0] === 'exec' && !args.includes('--stdin') && !args.includes('--no-stdin')
+      ? ['exec', '--no-stdin', ...args.slice(1)]
+      : args;
   try {
-    const { stdout, stderr } = await pexec('sprite', args, { maxBuffer: 32 * 1024 * 1024 });
+    const { stdout, stderr } = await pexec('sprite', argv, { maxBuffer: 32 * 1024 * 1024 });
     return { code: 0, stdout, stderr };
   } catch (err) {
     const e = err as { code?: number; stdout?: string; stderr?: string; message: string };
