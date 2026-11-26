@@ -30,8 +30,6 @@ TypeSafe (Jev), Pinecone, Box, OpenAI, GitHub, Slack, AgentMail, ElevenLabs, Bro
 
 https://github.com/Blockchain-Oracle/rusuban
 
-(not live yet: the repository is pushed and made public only with your OK)
-
 ## 8. Link to your demo
 
 https://rusuban.84.46.247.92.sslip.io/live
@@ -59,7 +57,7 @@ Anyone can run their own with one command on a Mac: curl -fsSL https://rusuban.8
 | Item | Status |
 | --- | --- |
 | Agent on a Sprite with at least one Sprites connector | Live: rusuban-agent and rusuban-workshop, 12 connectors |
-| Link to the code | Waiting on your OK to push the repository to GitHub and make it public |
+| Link to the code | Public: https://github.com/Blockchain-Oracle/rusuban |
 | Link to the demo | Live page ready now; the video still to be recorded ([script](demo-script.md)) |
 | Public post tagging @flydotio, with a short demo | Draft in [post.md](post.md); you post it |
 | The form | Text above; you submit it |
