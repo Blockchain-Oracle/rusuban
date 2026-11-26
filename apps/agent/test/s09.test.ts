@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eq } from 'drizzle-orm';
+import { DEVICE_ADD, decide, issuedCode, proposeDeviceCard } from '../src/approvals/store.ts';
 import { createPairingCode, redeemPairingCode } from '../src/auth/pairing.ts';
-import { decide, DEVICE_ADD, issuedCode, proposeDeviceCard } from '../src/approvals/store.ts';
 import { setFallbackZone } from '../src/core/localtime.ts';
 import { quietUntil, setQuietHours } from '../src/core/quiet.ts';
 import { applyManifest, type RewindManifest } from '../src/core/rewind.ts';
-import { approvals, devices, memories, outbox, rules, usage } from '../src/db/schema.ts';
+import { offNow, setSourceOff, sourceOff } from '../src/core/sources.ts';
+import { approvals, devices, items, memories, outbox, rules, usage } from '../src/db/schema.ts';
+import { composioExecute } from '../src/integrations/composio.ts';
+import { disconnectSource, reconnectSource } from '../src/modules/connections/connections.ts';
 import { nextRun } from '../src/modules/routines/schedule.ts';
 import { modelCostMicros, overLimit, setMonthlyLimit } from '../src/modules/usage/usage.ts';
 import { freezeClock, setup } from './helpers.ts';
@@ -222,4 +225,49 @@ test('add a device: only another paired device can approve; the code shows once 
   assert.equal(r.ok, true);
   // A viewer code needs no card (read-only).
   assert.ok(createPairingCode(db, { role: 'viewer' }).code);
+});
+
+test('disconnect and forget: facts and items go, checks and Composio stop, reconnect turns it back on', async () => {
+  const { db, config } = setup();
+  db.insert(memories)
+    .values([
+      { source: 'slack', fact: 'Dana <dana@x.y> wrote about the launch' },
+      { source: 'gmail', fact: 'kept from gmail' },
+    ])
+    .run();
+  db.insert(items)
+    .values({ id: 'slack:1', source: 'slack', externalId: '1', title: 'mention', occurredAt: 1 })
+    .run();
+  const r = await disconnectSource(db, () => {}, 'slack');
+  assert.deepEqual(r, { memories: 1, items: 1 });
+  assert.deepEqual(
+    db
+      .select()
+      .from(memories)
+      .all()
+      .map((m) => m.source),
+    ['gmail'],
+  );
+  assert.equal(db.select().from(items).all().length, 0);
+  assert.equal(sourceOff(db, 'slack'), true);
+  assert.equal(offNow('slack'), true);
+  // Composio refuses a switched-off source before any request leaves.
+  setSourceOff(db, 'gmail', true);
+  await assert.rejects(
+    composioExecute({} as never, config, {
+      slug: 'GMAIL_FETCH_EMAILS',
+      toolkit: 'gmail',
+      args: {},
+      retries: 0,
+    }),
+    /disconnected in Rusuban/,
+  );
+  setSourceOff(db, 'gmail', false);
+  assert.equal(reconnectSource(db, 'slack'), true);
+  assert.equal(offNow('slack'), false);
+  assert.equal(
+    await disconnectSource(db, () => {}, 'openai'),
+    null,
+    'only sources can be disconnected',
+  );
 });

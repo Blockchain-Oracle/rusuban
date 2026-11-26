@@ -1,5 +1,5 @@
 import { PINECONE } from '@rusuban/shared';
-import type { GatewayClient } from '@rusuban/sprites';
+import { type GatewayClient, GatewayError } from '@rusuban/sprites';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
@@ -159,12 +159,18 @@ async function deleteVectors(
 ): Promise<void> {
   if (!gw?.has('pinecone')) return;
   if (ids !== 'all' && ids.length === 0) return;
-  await gw.fetch('pinecone', `${base}/vectors/delete`, {
-    method: 'POST',
-    headers: { ...HEADERS, 'content-type': 'application/json' },
-    body: JSON.stringify(ids === 'all' ? { deleteAll: true, namespace } : { ids, namespace }),
-    retries: 0,
-  });
+  try {
+    await gw.fetch('pinecone', `${base}/vectors/delete`, {
+      method: 'POST',
+      headers: { ...HEADERS, 'content-type': 'application/json' },
+      body: JSON.stringify(ids === 'all' ? { deleteAll: true, namespace } : { ids, namespace }),
+      retries: 0,
+    });
+  } catch (err) {
+    // A namespace that never held anything doesn't exist (404): nothing to delete.
+    if (err instanceof GatewayError && err.status === 404) return;
+    throw err;
+  }
 }
 
 /**
