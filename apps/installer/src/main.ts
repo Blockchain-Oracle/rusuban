@@ -40,7 +40,38 @@ import {
  */
 
 const REMOTE_ROOT = '/home/sprite/rusuban';
-const STATE_FILE = join(homedir(), '.rusuban', 'state.json');
+
+/**
+ * Which install this run sets up. The default is the owner's (rusuban-agent + rusuban-workshop);
+ * `--name=rusuban-<x>` sets up another one in the same Fly org (its own Sprites, labels and state
+ * file), e.g. a test install. Names keep the rusuban- prefix: the brain connector is shared by it.
+ */
+const NAME_ARG = process.argv.find((a) => a.startsWith('--name='))?.slice('--name='.length);
+if (NAME_ARG && !/^rusuban-[a-z0-9-]{2,30}$/.test(NAME_ARG)) {
+  console.error('--name must look like rusuban-test (lowercase, starts with rusuban-)');
+  process.exit(1);
+}
+const DEFAULT_INSTALL = !NAME_ARG || NAME_ARG === SPRITE.agentName;
+const NAMES = DEFAULT_INSTALL
+  ? {
+      agent: SPRITE.agentName as string,
+      agentLabel: SPRITE.agentLabel as string,
+      workshop: SPRITE.workshopName as string,
+      workshopLabel: SPRITE.workshopLabel as string,
+    }
+  : {
+      agent: NAME_ARG as string,
+      agentLabel: NAME_ARG as string,
+      workshop: `${NAME_ARG}-workshop`,
+      workshopLabel: `${NAME_ARG}-workshop`,
+    };
+/** `--no-workshop`: no second Sprite (code tasks and mini-apps stay off). */
+const NO_WORKSHOP = process.argv.includes('--no-workshop');
+const STATE_FILE = join(
+  homedir(),
+  '.rusuban',
+  DEFAULT_INSTALL ? 'state.json' : `state-${NAMES.agent}.json`,
+);
 const STEPS = [
   'preflight',
   'sprites',
@@ -53,6 +84,7 @@ const STEPS = [
   'deploy',
   'workshop',
   'probe',
+  'pair',
 ] as const;
 type StepName = (typeof STEPS)[number];
 
@@ -80,7 +112,18 @@ const SKIP_ANSWERS = new Set(['n', 'no', 'none', 'skip']);
 const ID_PATTERN = /^[\w-]+$/;
 const TIMEOUT_EXIT = 124;
 
+/**
+ * Where the built agent comes from: the repo (owner setup), or a release folder laid out the same
+ * way (apps/agent/dist, apps/workshop/dist, scripts/dist) that install.sh downloaded and checked.
+ */
 function repoRoot(): string {
+  const release = process.argv.find((a) => a.startsWith('--release='))?.slice('--release='.length);
+  if (release) {
+    const dir = resolve(release);
+    if (!existsSync(join(dir, 'apps/agent/dist/server.mjs')))
+      throw new Error(`${dir} is not a Rusuban release (apps/agent/dist/server.mjs is missing).`);
+    return dir;
+  }
   let dir = resolve(process.cwd());
   while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
     const parent = dirname(dir);
@@ -157,10 +200,9 @@ async function ensureSprites(state: State): Promise<void> {
   } catch {
     names = list.stdout.split(/\s+/);
   }
-  for (const [name, label] of [
-    [SPRITE.agentName, SPRITE.agentLabel],
-    [SPRITE.workshopName, SPRITE.workshopLabel],
-  ] as const) {
+  const wanted: [string, string][] = [[NAMES.agent, NAMES.agentLabel]];
+  if (!NO_WORKSHOP) wanted.push([NAMES.workshop, NAMES.workshopLabel]);
+  for (const [name, label] of wanted) {
     if (names.includes(name)) {
       ok(`${name} exists`);
       continue;
@@ -169,10 +211,10 @@ async function ensureSprites(state: State): Promise<void> {
     if (res.code === 0) ok(`created ${name} (label ${label})`);
     else fail(`create ${name}: ${res.stderr.trim() || res.stdout.trim()}`);
   }
-  const pub = await sprite(['url', 'update', '--auth', 'public', '-s', SPRITE.agentName]);
-  if (pub.code === 0) ok(`${SPRITE.agentName} URL is public (app-level auth protects writes)`);
+  const pub = await sprite(['url', 'update', '--auth', 'public', '-s', NAMES.agent]);
+  if (pub.code === 0) ok(`${NAMES.agent} URL is public (app-level auth protects writes)`);
   else fail(`making the URL public: ${pub.stderr.trim()}`);
-  const url = (await sprite(['url', '-s', SPRITE.agentName])).stdout.match(
+  const url = (await sprite(['url', '-s', NAMES.agent])).stdout.match(
     /https:\/\/\S+\.sprites\.app/,
   )?.[0];
   if (url) {
@@ -217,13 +259,34 @@ const isProvider = (c: Connection, provider: string) =>
     (c.provider_account_name || c.display_name || '').trim().toLowerCase() === provider);
 const forLabel = (conns: Connection[], provider: string, label: string) =>
   conns.find((c) => isProvider(c, provider) && coversLabel(c, label));
+/**
+ * A second install in the same org (`--name`) may borrow a connector another Rusuban Sprite
+ * already has (same key, one more label on its policy), or get its own key: the owner chooses.
+ */
+async function offerShare(conns: Connection[], provider: string, title: string): Promise<boolean> {
+  if (DEFAULT_INSTALL) return false;
+  const other = conns.find((c) => isProvider(c, provider) && labelsOf(c).length > 0);
+  if (!other) return false;
+  if (!(await confirm(`Use your existing ${title} for ${NAMES.agent} too? (No = a different key)`)))
+    return false;
+  const policy = {
+    ...other.access_policy,
+    sprite_labels: [...new Set([...labelsOf(other), NAMES.agentLabel])],
+  };
+  if (await setPolicy(other.id, policy)) {
+    ok(`${title} shared with ${NAMES.agent}`);
+    return true;
+  }
+  return false;
+}
+
 /** A connector for this provider that no Rusuban Sprite is assigned to yet (e.g. a half-finished run). */
 const unassigned = (conns: Connection[], provider: string) =>
   conns.find(
     (c) =>
       c.provider === provider &&
-      !coversLabel(c, SPRITE.agentLabel) &&
-      !coversLabel(c, SPRITE.workshopLabel),
+      !coversLabel(c, NAMES.agentLabel) &&
+      !coversLabel(c, NAMES.workshopLabel),
   );
 
 async function setPolicy(id: string, policy: Record<string, unknown>): Promise<boolean> {
@@ -529,7 +592,7 @@ async function apiKeyConnectors(state: State): Promise<void> {
 
   // The brain: one AI service, shared by the agent and the workshop (both Sprites are named rusuban-*).
   const brainPolicy = { name_prefix: SHARED_PREFIX };
-  const existingBrain = BRAIN_CHOICES.find((b) => forLabel(conns, b.provider, SPRITE.agentLabel));
+  const existingBrain = BRAIN_CHOICES.find((b) => forLabel(conns, b.provider, NAMES.agentLabel));
   if (existingBrain) {
     state.brainProvider = existingBrain.provider;
     ok(`brain: ${existingBrain.title} already connected`);
@@ -558,7 +621,7 @@ async function apiKeyConnectors(state: State): Promise<void> {
   }
 
   for (const spec of OTHER_KEYS) {
-    const existing = forLabel(conns, spec.provider, SPRITE.agentLabel);
+    const existing = forLabel(conns, spec.provider, NAMES.agentLabel);
     if (existing && REPLACE === spec.provider) {
       await replaceKey(spec, existing);
       continue;
@@ -574,8 +637,12 @@ async function apiKeyConnectors(state: State): Promise<void> {
       }
       continue;
     }
+    if (await offerShare(conns, spec.provider, spec.title)) {
+      conns = await listConnections();
+      continue;
+    }
     describe(spec);
-    await createFromSpec(spec, conns, { sprite_labels: [SPRITE.agentLabel] }, 'the agent');
+    await createFromSpec(spec, conns, { sprite_labels: [NAMES.agentLabel] }, 'the agent');
     conns = await listConnections();
   }
 }
@@ -607,10 +674,10 @@ async function oauthConnectors(): Promise<void> {
   for (const spec of OAUTH_CONNECTORS) {
     const before = await listConnections();
     const policy = {
-      sprite_labels: [SPRITE.agentLabel],
+      sprite_labels: [NAMES.agentLabel],
       ...(spec.endpoints ? { allowed_endpoints: spec.endpoints } : {}),
     };
-    if (forLabel(before, spec.provider, SPRITE.agentLabel)) {
+    if (forLabel(before, spec.provider, NAMES.agentLabel)) {
       ok(`${spec.provider} already connected`);
       continue;
     }
@@ -621,6 +688,7 @@ async function oauthConnectors(): Promise<void> {
         ok(`${spec.provider} connector assigned to the agent`);
       continue;
     }
+    if (await offerShare(before, spec.provider, spec.what)) continue;
     if (!(await confirm(`Connect ${spec.what} now?`))) {
       info(`skipped ${spec.provider}`);
       continue;
@@ -717,7 +785,7 @@ async function elevenlabsSetup(): Promise<void> {
 async function pushFiles(
   files: string[],
   remoteDir: string,
-  target: string = SPRITE.agentName,
+  target: string = NAMES.agent,
 ): Promise<boolean> {
   const mk = await sprite(['exec', '-s', target, '--', 'mkdir', '-p', remoteDir]);
   if (mk.code !== 0) {
@@ -754,7 +822,7 @@ async function restartAgentService(): Promise<void> {
   const res = await sprite([
     'exec',
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
     '--',
     'timeout',
     '20',
@@ -776,15 +844,7 @@ async function qstashTick(state: State, alone: boolean): Promise<void> {
     fail('agent URL unknown — run the sprites step first');
     return;
   }
-  const hasSecrets = await sprite([
-    'exec',
-    '-s',
-    SPRITE.agentName,
-    '--',
-    'test',
-    '-s',
-    SECRETS_ENV,
-  ]);
+  const hasSecrets = await sprite(['exec', '-s', NAMES.agent, '--', 'test', '-s', SECRETS_ENV]);
   if (state.qstash?.scheduleId && hasSecrets.code === 0) {
     ok('5-minute wake-up already set (Upstash QStash)');
     return;
@@ -830,7 +890,7 @@ async function qstashTick(state: State, alone: boolean): Promise<void> {
     { mode: 0o600 },
   );
   try {
-    const pushed = await sprite(['file', 'push', tmp, `${SPRITE.agentName}:${SECRETS_ENV}`]);
+    const pushed = await sprite(['file', 'push', tmp, `${NAMES.agent}:${SECRETS_ENV}`]);
     if (pushed.code !== 0) {
       fail(`signing keys: ${pushed.stderr.trim()}`);
       return;
@@ -838,7 +898,7 @@ async function qstashTick(state: State, alone: boolean): Promise<void> {
   } finally {
     await rm(tmp, { force: true });
   }
-  await sprite(['exec', '-s', SPRITE.agentName, '--', 'chmod', '600', SECRETS_ENV]);
+  await sprite(['exec', '-s', NAMES.agent, '--', 'chmod', '600', SECRETS_ENV]);
   ok('signing keys stored on the agent Sprite (they can check signatures, not send)');
 
   const client = new QStashClient({ token, baseUrl: base });
@@ -880,7 +940,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
     'push',
     '-r',
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
     join(dist, 'drizzle'),
     `${remote}/drizzle`,
   ]);
@@ -893,7 +953,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
   const install = await sprite([
     'exec',
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
     '--dir',
     remote,
     '--',
@@ -932,7 +992,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
   await writeFile(tmp, `${envText}\n`, { mode: 0o600 });
   try {
     const envDir = REMOTE_ROOT;
-    const res = await sprite(['file', 'push', tmp, `${SPRITE.agentName}:${envDir}/agent.env`]);
+    const res = await sprite(['file', 'push', tmp, `${NAMES.agent}:${envDir}/agent.env`]);
     if (res.code !== 0) {
       fail(`env file: ${res.stderr.trim()}`);
       return;
@@ -947,7 +1007,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
   await sprite([
     'exec',
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
     '--',
     'sprite-env',
     'services',
@@ -957,7 +1017,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
   const created = await sprite([
     'exec',
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
     '--',
     'sprite-env',
     'services',
@@ -985,7 +1045,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
     '--comment',
     `deploy ${version}`,
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
   ]);
   if (cp.code === 0) ok(`checkpoint "deploy ${version}"`);
   else warn(`checkpoint: ${cp.stderr.trim()}`);
@@ -1053,7 +1113,7 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
     return;
   }
   const remote = `${REMOTE_ROOT}/workshop`;
-  const target = SPRITE.workshopName;
+  const target = NAMES.workshop;
   if (
     !(await pushFiles(
       [join(dist, 'server.mjs'), join(dist, 'server.mjs.map'), join(dist, 'package.json')],
@@ -1108,7 +1168,7 @@ async function deployWorkshop(state: State, root: string): Promise<void> {
   if (!(await pushPrivate(target, WORKSHOP_ENV, `${workshopEnv}\n`))) return;
   if (
     !(await pushPrivate(
-      SPRITE.agentName,
+      NAMES.agent,
       WORKSHOP_ENV,
       `WORKSHOP_URL=${workshopUrl}\nWORKSHOP_SECRET=${secret}\n`,
     ))
@@ -1231,7 +1291,7 @@ async function runProbe(state: State, root: string): Promise<void> {
   const res = await sprite([
     'exec',
     '-s',
-    SPRITE.agentName,
+    NAMES.agent,
     '--',
     'env',
     ...env,
@@ -1269,9 +1329,115 @@ async function checkOnly(provider: string): Promise<void> {
   } else fail(`${spec.title} key: ${verdict.reason}`);
 }
 
+/** The first pairing code, made on the agent itself (works once, 10 minutes). */
+async function pairFirstDevice(state: State): Promise<void> {
+  const res = await sprite([
+    'exec',
+    '-s',
+    NAMES.agent,
+    '--',
+    'node',
+    `--env-file=${REMOTE_ROOT}/agent.env`,
+    `--env-file-if-exists=${SECRETS_ENV}`,
+    `${REMOTE_ROOT}/agent/server.mjs`,
+    'pair',
+    '--label',
+    'First device',
+  ]);
+  const code = res.stdout.match(/\b(\d{6})\b/)?.[1];
+  if (res.code !== 0 || !code) {
+    fail(`could not make a pairing code: ${(res.stderr || res.stdout).trim().slice(0, 200)}`);
+    return;
+  }
+  ok('pairing code ready (works once, for 10 minutes)');
+  console.log(`\n    Agent:  ${bold(state.agentUrl ?? '(URL unknown)')}`);
+  console.log(`    Code:   ${bold(code)}\n`);
+  info(
+    'Open Rusuban (web, iPhone or Android) → Connect your agent → paste the address and the code.',
+  );
+  if (state.agentUrl)
+    info(
+      `On a phone with the app: rusuban://connect?url=${encodeURIComponent(state.agentUrl)}&code=${code}`,
+    );
+}
+
+/**
+ * `--uninstall`: removes this install's Sprites (and everything on them), its wake-up schedule,
+ * and its label from every connector; connectors no other Sprite uses are deleted only if the
+ * owner says so. Asks for the install's name first.
+ */
+async function uninstall(state: State): Promise<void> {
+  console.log(`\n${bold(`Remove ${NAMES.agent}`)}`);
+  warn(
+    `This deletes the Sprite${NO_WORKSHOP ? '' : 's'} ${NAMES.agent}${NO_WORKSHOP ? '' : ` and ${NAMES.workshop}`} with everything on them. It cannot be undone.`,
+  );
+  if ((await ask(`Type ${NAMES.agent} to go on:`)) !== NAMES.agent) {
+    info('nothing removed');
+    return;
+  }
+  if (state.qstash?.scheduleId) {
+    const token = await askHidden('QStash token, to delete the wake-up schedule (Enter skips):');
+    if (token) {
+      let gone = false;
+      for (const url of QSTASH_URLS) {
+        const r = await fetch(
+          `${url}/v2/schedules/${encodeURIComponent(state.qstash.scheduleId)}`,
+          {
+            method: 'DELETE',
+            headers: { authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(15_000),
+          },
+        ).catch(() => null);
+        if (r?.ok) {
+          gone = true;
+          break;
+        }
+      }
+      if (gone) ok('wake-up schedule deleted');
+      else warn('could not delete the QStash schedule; remove it in the Upstash console');
+    }
+  }
+  const mine = new Set([NAMES.agentLabel, NAMES.workshopLabel]);
+  const conns = await listConnections();
+  const onlyMine = conns.filter(
+    (c) => labelsOf(c).length > 0 && labelsOf(c).every((l) => mine.has(l)),
+  );
+  for (const c of conns) {
+    const labels = labelsOf(c);
+    if (!labels.some((l) => mine.has(l)) || onlyMine.includes(c)) continue;
+    const rest = labels.filter((l) => !mine.has(l));
+    if (await setPolicy(c.id, { ...c.access_policy, sprite_labels: rest }))
+      ok(`${c.provider} no longer reaches ${NAMES.agent}`);
+  }
+  if (
+    onlyMine.length &&
+    (await confirm(
+      `Also delete ${onlyMine.length} connector${onlyMine.length === 1 ? '' : 's'} (and their keys) that only ${NAMES.agent} used?`,
+      false,
+    ))
+  ) {
+    for (const c of onlyMine) {
+      const r = await spritesApi('DELETE', `/v1/oauth/connections/${encodeURIComponent(c.id)}`);
+      if (r.status < 300) ok(`deleted the ${c.provider} connector`);
+      else fail(`${c.provider}: HTTP ${r.status}`);
+    }
+  }
+  for (const name of NO_WORKSHOP ? [NAMES.agent] : [NAMES.agent, NAMES.workshop]) {
+    const r = await sprite(['destroy', '--force', name]);
+    if (r.code === 0) ok(`deleted ${name}`);
+    else info(`${name}: ${(r.stderr || r.stdout).trim().slice(0, 160) || 'not found'}`);
+  }
+  await rm(STATE_FILE, { force: true });
+  ok('state removed');
+}
+
 async function main(): Promise<void> {
   const check = process.argv.find((a) => a.startsWith('--check='))?.slice('--check='.length);
   if (check) return checkOnly(check);
+  if (process.argv.includes('--uninstall')) {
+    if (!(await preflight())) process.exit(1);
+    return uninstall(await loadState());
+  }
   const root = repoRoot();
   const only = process.argv.find((a) => a.startsWith('--step='))?.slice('--step='.length) as
     | StepName
@@ -1284,7 +1450,7 @@ async function main(): Promise<void> {
   const state = await loadState();
 
   console.log(
-    `\n${bold('Rusuban — owner setup')} ${dim('(safe to re-run; Enter skips anything you do not have yet)')}`,
+    `\n${bold(DEFAULT_INSTALL ? 'Rusuban — owner setup' : `Rusuban — setting up ${NAMES.agent}`)} ${dim('(safe to re-run; Enter skips anything you do not have yet)')}`,
   );
   const total = only ? 2 : STEPS.length;
   let n = 0;
@@ -1331,7 +1497,7 @@ async function main(): Promise<void> {
     await deployAgent(state, root);
     await saveState(state);
   }
-  if (run('workshop')) {
+  if (run('workshop') && !NO_WORKSHOP) {
     step(++n, total, 'Workshop for code tasks and mini-apps');
     await deployWorkshop(state, root);
     await saveState(state);
@@ -1340,6 +1506,10 @@ async function main(): Promise<void> {
     step(++n, total, 'Day-1 probe inside the Sprite');
     await runProbe(state, root);
     await saveState(state);
+  }
+  if (run('pair')) {
+    step(++n, total, 'Pair your first device');
+    await pairFirstDevice(state);
   }
   const problems = failureCount();
   console.log(

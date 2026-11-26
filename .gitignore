@@ -23,3 +23,7 @@ web-build/
 
 # OS
 .DS_Store
+
+# release artifacts are built for the site at deploy time
+apps/site/public/releases/
+apps/site/public/install.sh

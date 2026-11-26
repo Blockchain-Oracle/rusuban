@@ -13,7 +13,8 @@
     "test": "pnpm -r --if-present test",
     "build:sprite": "pnpm --filter @rusuban/agent --filter @rusuban/workshop --filter @rusuban/scripts --filter @rusuban/installer build",
     "setup:owner": "pnpm build:sprite && node apps/installer/dist/install.mjs",
-    "deploy:agent": "pnpm build:sprite && node apps/installer/dist/install.mjs --step=deploy"
+    "deploy:agent": "pnpm build:sprite && node apps/installer/dist/install.mjs --step=deploy",
+    "release": "pnpm build:sprite && node apps/installer/release.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
