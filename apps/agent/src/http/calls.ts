@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { viewOf } from '../approvals/store.ts';
 import { gateway } from '../core/gateway.ts';
 import type { CaseKind } from '../db/schema.ts';
 import { callApproval, draftCall } from '../modules/calls/calls.ts';
@@ -53,7 +54,7 @@ export function callRoutes({ db, config, log }: Deps) {
   app.get('/calls/:id', (c) => {
     const row = getCall(db, c.req.param('id'));
     if (!row) return c.json({ error: 'not_found' }, 404);
-    return c.json({ call: row, approval: callApproval(db, row) });
+    return c.json({ call: row, approval: viewOf(callApproval(db, row)) });
   });
 
   /** "Call them" on a money-back case: a call card the owner checks and approves. */
@@ -86,7 +87,7 @@ export function callRoutes({ db, config, log }: Deps) {
       );
       if (r.status === 'no_number') return c.json({ error: 'no_outbound_number' }, 409);
       if (r.status !== 'pending_approval') return c.json({ error: r.status }, 409);
-      return c.json({ call: r.call, approval: r.approval }, 201);
+      return c.json({ call: r.call, approval: viewOf(r.approval) }, 201);
     } catch (err) {
       return c.json({ error: 'bad_request', detail: String(err).slice(0, 200) }, 400);
     }

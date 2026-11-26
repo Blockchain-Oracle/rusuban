@@ -33,8 +33,8 @@ export function Hero() {
           Everything that needs you, <span className="text-ink">handled by your own agent.</span>
         </h1>
         <p className="mt-5 max-w-[640px] text-[17px] leading-7 text-muted md:text-[19px]">
-          It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and it
-          asks before anything leaves.
+          It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and
+          nothing leaves without your OK.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <a

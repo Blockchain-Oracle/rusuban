@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: Everything that needs you, handled by your own agent. It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and it asks before anything leaves.
+description: Everything that needs you, handled by your own agent. It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and nothing leaves without your OK.
 icon: House
 ---
 
@@ -8,7 +8,7 @@ Rusuban (留守番, "the one who minds the house while you're away") is a person
 
 <Shot
   src="/shots/wide/home.webp"
-  alt="Rusuban's Home on the web: 12 things need you, 4 waiting for your OK, and a Needs you list of security alerts from Google, Slack, AgentMail and Box, each with Ask, Open, Tomorrow, Hide 30 d and Done"
+  alt="Rusuban's Home on the web: 12 things need you, 5 waiting for your OK, and a Needs you list of security alerts from Google, Slack, AgentMail and Box, each with Ask, Open, Tomorrow, Hide 30 d and Done"
   caption="Home on a real afternoon: what needs you, what is waiting for your OK, and why each item is there."
   eager
 />
@@ -29,7 +29,7 @@ Rusuban (留守番, "the one who minds the house while you're away") is a person
     A real browser you can watch and take over; page watchers for price drops, restocks and changes.
   </Card>
   <Card icon={<Icon name="GitPullRequest" />} title="Code tasks" href="/docs/code-tasks">
-    "Add a /health route": a coding agent works in a separate locked-down Sprite; you read the diff and approve a draft PR.
+    "Add a /health route": a coding agent works in a separate locked-down Sprite; you read the diff and approve a draft pull request.
   </Card>
   <Card icon={<Icon name="LayoutDashboard" />} title="Mini-apps" href="/docs/mini-apps">
     Small dashboards built from your own data, run in a sandbox with no network.
@@ -64,9 +64,9 @@ The model behind Rusuban can only **propose**. Every outward action becomes an [
   ]}
 />
 
-Every one of these is reached through a **Sprites connector**: the key lives in your Fly.io account and is added to each request on the way out, so it never sits on the Sprite. [Every connector](/docs/connectors).
+Every one of these services, except Upstash (which calls the agent), is reached through a **Sprites connector**: the key lives in your Fly.io account and is added to each request on the way out, so it never sits on the Sprite. [Every connector](/docs/connectors).
 
-<Diagram name="system" alt="Rusuban's system: your web app, iPhone and Android talk to the rusuban-agent Sprite (HTTP API, worker, SQLite); Upstash QStash wakes it every 5 minutes; the site reads a redacted feed; the worker sends signed jobs to the rusuban-workshop Sprite; both reach your accounts and services only through Sprites connectors" caption="How the pieces fit. More in How it works and Architecture." />
+<Diagram name="system" alt="Rusuban's system: your web app, iPhone and Android talk to the rusuban-agent Sprite (HTTP API, worker, SQLite); Upstash QStash wakes it every 5 minutes; the site reads a redacted feed; the worker sends signed jobs to the rusuban-workshop Sprite; both reach your accounts only through Sprites connectors" caption="How the pieces fit. More in How it works and Architecture." />
 
 ## Try it
 

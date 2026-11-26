@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getApproval } from '../approvals/store.ts';
+import { getApproval, viewOf } from '../approvals/store.ts';
 import { loadBrain } from '../brain/models.ts';
 import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
@@ -42,7 +42,7 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
     return c.json({
       case: row,
       timeline: caseTimeline(db, row.id).map((e) => ({ ...e, detail: publicDetail(e.detail) })),
-      approval: row.approvalId ? (getApproval(db, row.approvalId) ?? null) : null,
+      approval: row.approvalId ? viewOf(getApproval(db, row.approvalId)) : null,
       calls: callsForCase(db, row.id).map((k) => ({
         id: k.id,
         status: k.status,

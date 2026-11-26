@@ -4,7 +4,7 @@ description: Every outside service, the connector that holds its key, and what t
 icon: Plug
 ---
 
-<Shot src="/shots/wide/connections.webp" alt="Connections, through Sprites connectors: Check all; Your accounts Gmail, Google Calendar, Google Drive, Slack, Box, AgentMail all Connected; Brain and memory OpenAI Connected, Anthropic Not set up, Ollama Cloud Not set up, TypeSafe Jev Connected, Pinecone Connected" caption="The Connections screen: each account, what it's for, and whether it answered the last check." eager />
+<Shot src="/shots/wide/connections.webp" alt="Connections, through Sprites connectors: Check all; Your accounts Gmail, Google Calendar, Google Drive, Slack, Box, AgentMail all Connected; Brain and memory OpenAI Connected, Anthropic, Ollama Cloud and Google Gemini Not set up, TypeSafe Jev and Pinecone Connected" caption="The Connections screen: each account, what it's for, and whether it answered the last check." eager />
 
 Keys never live on your agent's Sprite. Each service is reached through a **Sprites connector** in your Fly.io account, which adds the key to the request on the way out. The agent reads the list of connectors it may use from the gateway at boot and every hour.
 
@@ -12,8 +12,8 @@ Keys never live on your agent's Sprite. Each service is reached through a **Spri
 
 | Service | Connected by | Turns on |
 |---|---|---|
-| <Brand slug="openai" name="OpenAI" /> | API key | the brain (one AI service is enough), Codex in the workshop |
-| <Brand slug="anthropic" name="Anthropic" /> | API key | the brain, Claude Code in the workshop |
+| <Brand slug="openai" name="OpenAI" /> | API key | the brain (one AI service is enough); Codex's API-key mode when OpenAI is the brain |
+| <Brand slug="anthropic" name="Anthropic" /> | API key | the brain; Claude Code in the workshop when Anthropic is the brain |
 | <Brand slug="gemini" name="Google Gemini" /> | API key | the brain |
 | <Brand slug="ollama" name="Ollama Cloud" /> | API key | the brain |
 | <Brand slug="typesafe" name="TypeSafe Jev" /> | API key | sorting, money checks, watcher matches, the trust check. [Jev](/docs/jev) |

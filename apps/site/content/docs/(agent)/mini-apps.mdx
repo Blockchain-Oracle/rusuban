@@ -25,7 +25,7 @@ The builder in the workshop sees only the **shape** of the data (a schema) and a
 
 ## Running it
 
-After you **approve** publishing, the app gets your real data once, as a snapshot, and runs in a sandboxed frame: scripts only, no network (`connect-src 'none'`), no forms, no access to the app around it. On a phone it runs in a web view that refuses to navigate anywhere.
+After you **approve** publishing, it reads your current data each time you open it in the app, and runs in a sandboxed frame: scripts only, no network (`connect-src 'none'`), no forms, no access to the app around it. On a phone it runs in a web view that refuses to navigate anywhere.
 
 - **Preview with your data · only you can see it** before you publish.
 - **Change something** and **Rebuild** makes a new version; publishing a new version is another card.

@@ -173,9 +173,10 @@ function apply(event: string, payload: unknown) {
 const RETRY_MS = [1_000, 3_000, 10_000, 30_000];
 
 export function useLiveFeed() {
-  const { agent, status } = useSession();
+  const { agent, status, role } = useSession();
   useEffect(() => {
-    if (status !== 'paired' || !agent?.token) return;
+    // Only owner devices read the live feed: a watch-only token gets 403 and would retry forever.
+    if (status !== 'paired' || !agent?.token || role !== 'owner') return;
     let lastSeq = 0;
     let attempt = 0;
     let controller: AbortController | null = null;
@@ -239,5 +240,5 @@ export function useLiveFeed() {
       controller?.abort();
       sub.remove();
     };
-  }, [agent, status]);
+  }, [agent, status, role]);
 }

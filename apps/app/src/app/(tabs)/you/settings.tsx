@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
-import { Card, Field, Loading, Note, Page, Pill, Segmented } from '@/components/you-ui';
+import { Card, Field, Loading, Note, Page, Pill, Segmented, SwitchRow } from '@/components/you-ui';
 import { type Appearance, setAppearance, useAppearance } from '@/lib/appearance';
 import { enablePush } from '@/lib/push';
 import { useAgent } from '@/lib/session';
@@ -72,6 +72,13 @@ export default function SettingsScreen() {
                 onPress={() => put({ name: name.trim() }, 'Name')}
               />
             </View>
+            <SwitchRow
+              label="Show my first name publicly"
+              hint="On the live view anyone can open, and in replies to people who email Rusuban. Off: it says “the owner”."
+              value={s.nameOnLiveView}
+              disabled={save.isPending}
+              onChange={(v) => put({ nameOnLiveView: v }, 'Name setting')}
+            />
             <Text className="text-[13px] text-muted">
               Timezone (the brief, routines and quiet hours)
             </Text>

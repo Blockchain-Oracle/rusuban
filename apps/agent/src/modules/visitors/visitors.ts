@@ -11,6 +11,7 @@ import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { gateway } from '../../core/gateway.ts';
+import { publicFirstName } from '../../core/owner.ts';
 import { getSetting } from '../../core/settings.ts';
 import { onDrain } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
@@ -48,7 +49,7 @@ function repliesSince(db: Db, since: number, to?: string): number {
   );
 }
 
-/** The drafting rules, naming the owner by first name ("the owner" until Settings has a name). */
+/** The drafting rules, naming the owner by first name only if they chose to show it publicly. */
 const draftRules = (
   owner: string,
 ) => `You write a short, warm reply from Rusuban, ${owner}'s personal AI agent, to someone who emailed Rusuban's own address.
@@ -133,9 +134,7 @@ onDrain('visitors', async (ctx) => {
       const delimiter = newDelimiter();
       const { text } = await generateText({
         model: brain.fast,
-        system: draftRules(
-          getSetting<string>(db, 'owner.name')?.trim().split(/\s+/)[0] || 'the owner',
-        ),
+        system: draftRules(publicFirstName(db) ?? 'the owner'),
         prompt: wrapUntrusted(delimiter, 'email', item.id, [
           `Subject: ${item.title}`,
           String(detail.text ?? item.preview ?? '').slice(0, 4_000),

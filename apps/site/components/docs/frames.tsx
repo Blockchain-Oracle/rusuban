@@ -79,11 +79,11 @@ export function Phones({ children }: { children: ReactNode }) {
 }
 
 const DIAGRAM_SIZE: Record<string, { width: number; height: number }> = {
-  'approval': { width: 1568, height: 514 },
+  'approval': { width: 1568, height: 528 },
   'code-task': { width: 1568, height: 698 },
-  'rewind': { width: 1568, height: 698 },
+  'rewind': { width: 1568, height: 712 },
   'system': { width: 1568, height: 1844 },
-  'wake': { width: 1568, height: 544 },
+  'wake': { width: 1568, height: 680 },
 };
 
 /** An architecture diagram from its Mermaid source: the light picture in light mode, the dark one in dark. */

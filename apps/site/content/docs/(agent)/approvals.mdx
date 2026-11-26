@@ -18,16 +18,18 @@ icon: ShieldCheck
 | Button | What happens |
 |---|---|
 | **Approve** | It runs once. Emails and replies to visitors wait 20 seconds first, with **Undo** on the card. |
-| **Edit** | Change the Subject, Message, Title, Description, Goal or May agree to. It saves as a new card and the old one is replaced. |
+| **Edit** | Change the Subject, Title, Message, Description, Goal or May agree to. It saves as a new card and the old one is replaced. In chat the card is compact: **Open** it first. |
 | **Deny** | Nothing is sent, and the agent won't ask the same thing again until you write again. |
-| **Approve, and allow in this chat** | Approves, and lets the same kind of action to the same target run in this conversation without a card. |
+| **Approve, and allow in this chat** | Approves, and lets the same kind of action to the same target run in this conversation without a card, when the same checks as an allow rule pass. It takes effect at once, from this device. |
 | **Approve, and always allow** | Approves, and makes a rule card you confirm on **another paired device**. |
 
-The last two appear only for actions that aren't on the [locked list](/docs/rules#always-asks).
+The last two appear only on the full card, for actions that aren't on the [locked list](/docs/rules#always-asks); **allow in this chat** only for a card that came from a chat.
 
 <Shot src="/shots/wide/card-email-allow.webp" width={1200} height={1162} alt="A reply card: Rusuban wants to reply in a thread, with To, Thread, Message and Because you said blurred, Edited by you, After you approve you have 20 s to undo, Approve, Edit, Deny, and below them Approve, and allow in this chat, Approve, and always allow, Always allow is confirmed on another device" caption="A reply card the owner edited, with the two allow choices under Approve. Its text is blurred here." />
 
 ## Every kind of card
+
+You ask for these in plain words: "move my 3 pm with Dana to Friday at 10", "decline the Thursday sync", "draft a reply to the landlord but don't send it". Each becomes the card below.
 
 | Card | Undo window | Undo afterwards | Always asks |
 |---|---|---|---|
@@ -48,10 +50,10 @@ The last two appear only for actions that aren't on the [locked list](/docs/rule
 
 ## Before it sends
 
-<Diagram name="approval" alt="From your words to a sent email: propose, gate, card, approve, a 20-second undo window, re-hash and re-check, send once, result back in chat" />
+<Diagram name="approval" alt="From your words to a sent email: propose, gate, card, approve, a 20-second undo window, re-hash the exact payload, send once, result back in chat" />
 
 1. **Bound to its content.** A card is stored with a hash of exactly what it will send. Right before sending, the payload is hashed again; if anything changed, it is **not run**.
-2. **The target is checked again.** The thread still exists and has no newer message, the recipient is the same, the event hasn't changed since the card was made, the repo's base and files are the same, the call still rings inside 08:00–21:00 where it lands.
+2. **The target is checked again** for replies, calendar changes, calls, pull requests and mini-apps (a new email has no target to re-check): the thread still exists and has no newer message, the recipient is the same, the event hasn't changed since the card was made, the repo's base and files are the same, the call still rings inside 08:00–21:00 where it lands.
 3. **Sent once, never retried.** If the service doesn't answer clearly (a timeout or a server error), the card says **May have run** and the agent tells you in the chat, instead of trying again and sending twice.
 4. **Recorded.** The result goes into the chat ("Done: …", "Okay, I didn't do it. Nothing was sent.") and into [Activity](/docs/activity-and-usage), and every send is copied to your [Box ledger](/docs/box).
 

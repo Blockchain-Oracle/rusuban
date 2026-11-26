@@ -12,7 +12,7 @@ The live view reads one endpoint, `GET /public/state`, with no token. The agent 
 
 | Field | Contents |
 |---|---|
-| Agent | name, the owner's first name (once set in Settings), version, awake since |
+| Agent | name, the owner's first name (only if they switch on **Show my first name publicly** in Settings), version, awake since |
 | Stats | things done in 24 hours, wakes in 24 hours, decisions in 7 days, paired devices |
 | Waiting | how many cards are waiting, and up to six as a verb only ("reply to an email") |
 | Money | open cases and the totals owed and recovered, per currency |
@@ -20,7 +20,7 @@ The live view reads one endpoint, `GET /public/state`, with no token. The agent 
 | Inbox | Rusuban's own email address |
 | Recent | up to 30 lines such as "Sorted something new from Gmail: can wait", "Finished a web errand", "Found money owed: Google Play · ₦253.33" |
 
-Never in it: names, email addresses, subjects, message text, phone numbers, ids, or which device or rule. A merchant is named only if it wrote from its own business domain (not free mail); watchers show only the site's name.
+Never in it: anyone's name unless the owner chose to show their own first name, any email address but Rusuban's own, subjects, message text, phone numbers, ids, or which device or rule. A merchant is named only if it wrote from its own business domain (not free mail); watchers show only the site's name.
 
 It is polled every 20 seconds, only while the page is on screen and the tab is visible: an open tab never holds the Sprite awake. Any site may read it (it's public), limited to 60 requests a minute per address.
 
@@ -29,7 +29,7 @@ It is polled every 20 seconds, only while the page is on screen and the tab is v
 Anyone can email Rusuban's own address (AgentMail):
 
 1. Within five minutes the agent reads it; Jev sorts it like any other mail.
-2. The fast model drafts a short, plain reply: 2 to 5 sentences, at most 1,200 characters, no promises, links or attachments, nothing about the owner.
+2. The fast model drafts a short, plain reply: 2 to 5 sentences, at most 1,200 characters, no promises, links or attachments, nothing about the owner (it names them only if they chose to show their first name).
 3. The reply waits as a card for the owner, who sees the whole message. Replies to visitors **always ask**, and get a 20-second undo.
 4. Only after the owner approves does it reach the sender.
 

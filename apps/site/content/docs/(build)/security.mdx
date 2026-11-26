@@ -17,11 +17,11 @@ The brain has read tools, propose tools and internal tools. **None of them sends
 
 ## Rules can't be added quietly
 
-An allow rule, and a new device that can act for you, are cards that must be approved from a **different** paired device. A stolen session alone can't widen what the agent may do. Calls, deletes, errands, pull requests, publishing and visitor replies can't be allowed at all.
+A rule that always allows something, and a new device that can act for you, are cards that must be approved from a **different** paired device, so a stolen session alone can't add either. An allowance for one conversation (**Approve, and allow in this chat**) takes effect at once on the device that chose it, and still runs only when the gate's checks pass. Calls, deletes, errands, pull requests, publishing and visitor replies can't be allowed at all.
 
 ## Keys
 
-Every provider key lives in a Sprites connector, limited to your Rusuban Sprites; the agent sends a placeholder and the gateway adds the key. The installer passes each key through a private temporary file and deletes it. What does sit on the Sprites: QStash's signing keys (they can only verify a tick) and the agent–workshop signing secret.
+Every provider key lives in a Sprites connector, limited to your Rusuban Sprites; the agent sends a placeholder and the gateway adds the key. The installer passes each key through a private temporary file and deletes it. Provider API keys never sit on the Sprites. What does: QStash's signing keys (they can only verify a tick); the secret the agent and the workshop share to sign jobs (on both Sprites); the agent's own web-push key and Rewind signing key, in its database; and, if you sign Codex in with your ChatGPT plan, that sign-in on the workshop Sprite.
 
 ## The workshop
 
@@ -37,7 +37,7 @@ A mini-app is built from the data's shape, never the data, and runs in a sandbox
 
 ## The live view
 
-`/public/state` is built from an allowlist of code-written lines; unknown kinds are dropped. No names, addresses, subjects, message text, numbers or ids. It's GET only and rate-limited. [Live view](/docs/live-view).
+`/public/state` is built from an allowlist of code-written lines; unknown kinds are dropped. No names (the owner's first name only if they switch it on), no addresses but Rusuban's own, no subjects, message text, numbers or ids. It's GET only and rate-limited. [Live view](/docs/live-view).
 
 ## Devices and the API
 

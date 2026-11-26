@@ -13,7 +13,7 @@ sequenceDiagram
   You->>Card: Approve
   Card->>Out: queued, sends after a 20 s undo window
   Note over You,Out: Undo inside 20 s cancels it: nothing leaves
-  Out->>Out: re-hash the exact payload, re-check the target
+  Out->>Out: re-hash the exact payload<br/>(replies, calendar, calls and PRs also re-check their target)
   Out->>Gmail: send once, never retried
   Gmail-->>Out: done (or "May have run" if the line dropped)
   Out-->>You: "Done: Send an email." in the chat and Activity

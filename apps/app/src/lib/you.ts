@@ -21,6 +21,8 @@ export interface Quiet {
 
 export interface Settings {
   name: string | null;
+  /** The first name shows on the public live view and in replies to visitors. */
+  nameOnLiveView: boolean;
   timezone: string;
   briefTime: string;
   quiet: Quiet;

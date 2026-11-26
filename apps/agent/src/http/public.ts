@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { rateLimiter } from 'hono-rate-limiter';
 import { clock } from '../core/clock.ts';
+import { publicFirstName } from '../core/owner.ts';
 import { getSetting } from '../core/settings.ts';
 import {
   activity,
@@ -20,12 +21,6 @@ import { formatMoney } from '../modules/money/amount.ts';
 import { moneySummary } from '../modules/money/cases.ts';
 import { ASK_VERB, type PublicLookups, toPublic } from '../public/redact.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
-
-/** The live view names the owner by first name only. */
-function ownerFirstName(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/)[0];
-  return first ? first.slice(0, 40) : null;
-}
 
 const RECENT_SCAN = 300;
 /** Mail hosts people use: a "merchant" sending from one of these is a person, not a business. */
@@ -75,9 +70,9 @@ export function publicRoutes({ db, config }: Deps) {
   );
 
   const look: PublicLookups = {
-    // Read per request, so a name changed in Settings shows on the next poll.
+    // Read per request; only when the owner chose to show their first name publicly.
     get owner() {
-      return ownerFirstName(getSetting<string>(db, 'owner.name')) ?? undefined;
+      return publicFirstName(db) ?? undefined;
     },
     approvalKind: (id) =>
       id

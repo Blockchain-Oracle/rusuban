@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
-import { getApproval } from '../approvals/store.ts';
+import { getApproval, viewOf } from '../approvals/store.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { trackStream } from '../core/streams.ts';
@@ -34,7 +34,7 @@ export function errandRoutes({ db, log }: Deps) {
     if (!e) return c.json({ error: 'not_found' }, 404);
     return c.json({
       errand: e,
-      approval: e.approvalId ? (getApproval(db, e.approvalId) ?? null) : null,
+      approval: e.approvalId ? viewOf(getApproval(db, e.approvalId)) : null,
     });
   });
 

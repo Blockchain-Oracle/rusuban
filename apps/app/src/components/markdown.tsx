@@ -1,5 +1,5 @@
 import * as Linking from 'expo-linking';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useMemo } from 'react';
 import { Platform, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
@@ -14,8 +14,12 @@ type Inline =
   | { t: 'text' | 'b' | 'i' | 'code'; s: string }
   | { t: 'link'; s: string; href: string };
 
+// Every span is bounded, so text with thousands of unmatched `[` or `*` stays linear to scan.
 const INLINE =
-  /(\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\)|\*[^*\n]+\*|_[^_\n]+_)/g;
+  /(\*\*[^*\n]{1,300}\*\*|__[^_\n]{1,300}__|`[^`\n]{1,300}`|\[[^\][\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)|\*[^*\n]{1,300}\*|_[^_\n]{1,300}_)/g;
+
+/** Past this many characters an answer renders as plain text (no answer is this long by design). */
+const MAX_CHARS = 20_000;
 
 function parseInline(src: string): Inline[] {
   const out: Inline[] = [];
@@ -68,6 +72,7 @@ function Spans({ src, className }: { src: string; className?: string }) {
           );
         }
         if (p.t === 'link') {
+          // The real destination is always shown, whatever the label says.
           const site = host(p.href);
           return (
             <Text
@@ -76,7 +81,7 @@ function Spans({ src, className }: { src: string; className?: string }) {
               onPress={() => void Linking.openURL(p.href)}
             >
               {p.s}
-              {site && !p.s.includes(site) ? ` (${site})` : ''}
+              {site ? ` (${site})` : ''}
             </Text>
           );
         }
@@ -138,7 +143,12 @@ function parseBlocks(src: string): Block[] {
 }
 
 export function Markdown({ children }: { children: string }): ReactNode {
-  const blocks = parseBlocks(children);
+  // Parsed once per text: streaming re-renders the same answer many times.
+  const blocks = useMemo((): Block[] => {
+    const parsed = parseBlocks(children.slice(0, MAX_CHARS));
+    const rest = children.slice(MAX_CHARS);
+    return rest ? [...parsed, { t: 'code', s: rest }] : parsed;
+  }, [children]);
   return (
     <View className="gap-2.5">
       {blocks.map((b, i) => {

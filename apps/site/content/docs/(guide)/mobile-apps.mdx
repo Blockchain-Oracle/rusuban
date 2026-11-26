@@ -25,7 +25,7 @@ A device talks to your agent with a **device token** it gets once, from a six-di
 
 1. The installer's last step prints the agent's address and a code, or another paired device makes one under **You → Devices → Add a device**.
 2. In the app: **Connect my agent**, paste the **Agent address**, type the **Pairing code**, name the device, **Connect**.
-3. Or open the `rusuban://connect?url=…&code=…` link, or scan the QR on the other device with your phone's camera: the address and code fill in.
+3. Or open the `rusuban://connect?url=…&code=…` link, or, on a phone with the app installed, scan the QR from **You → Devices** with the camera: the address and code fill in.
 
 A code works once and only for 10 minutes; five wrong tries end every live code. The token is kept in the phone's secure storage (Keychain or Keystore) or the browser's storage, and is stored on the agent only as a hash.
 
@@ -35,14 +35,15 @@ A code works once and only for 10 minutes; five wrong tries end every live code.
 
 The app asks only after you tap **Turn on**. The agent sends:
 
-- a card that needs your OK (the push opens that card),
-- the morning brief, a finished or stuck job, money found, a watcher hit, a call result,
-- a reminder after 48 hours if a card is still waiting.
+- a new card that needs your OK (the push opens that card), and a reminder if it is still waiting after 48 hours,
+- the morning brief and a routine's answer,
+- a job that needs you or ended: a diff ready to review, a button an errand wants to press, a cart ready to pay, a mini-app ready, a task that failed,
+- money found, a watcher hit, a call result, and the monthly limit when it's reached.
 
-Pushes say what needs you, not what your mail says. During [quiet hours](/docs/routines#quiet-hours) they wait and arrive together at the end, except the brief and your own routines.
+Pushes are short: a title and one line (what the card wants to do, a case summary, a call result, the start of a routine's answer), never whole messages. During [quiet hours](/docs/routines#quiet-hours) they wait and arrive together at the end, except the brief and your own routines.
 
 iPhone and Android use Expo's push service; the web uses standard web push (VAPID keys made on your Sprite).
 
 ## Offline and asleep
 
-Home, Approvals and your chats are kept on the device for 24 hours, so the app paints yesterday's numbers instantly while the Sprite wakes. One live stream keeps the screens current while the app is open, and closes when you leave it, so the Sprite can go back to sleep.
+Home, Approvals and your list of chats are kept on the device for 24 hours, so the app paints yesterday's numbers instantly while the Sprite wakes. One live stream keeps the screens current while the app is open, and closes when you leave it, so the Sprite can go back to sleep.

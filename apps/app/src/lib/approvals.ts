@@ -143,7 +143,7 @@ export function useEditApproval() {
 /** Text arguments the owner can rewrite before approving (R4), with their card labels. */
 export const EDITABLE: { key: string; label: string; long?: boolean }[] = [
   { key: 'subject', label: 'Subject' },
-  { key: 'summary', label: 'Title' },
+  { key: 'title', label: 'Title' },
   { key: 'body', label: 'Message', long: true },
   { key: 'description', label: 'Description', long: true },
   { key: 'goal', label: 'Goal', long: true },

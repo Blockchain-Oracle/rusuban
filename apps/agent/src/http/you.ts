@@ -60,6 +60,8 @@ const ZONES = new Set(Intl.supportedValuesOf('timeZone'));
 
 const settingsBody = z.object({
   name: z.string().trim().min(1).max(60).optional(),
+  /** Show the first name on the public live view and in replies to visitors. */
+  nameOnLiveView: z.boolean().optional(),
   timezone: z
     .string()
     .refine((tz) => ZONES.has(tz) || tz === 'UTC', 'unknown timezone')
@@ -171,6 +173,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       getSetting<Record<string, { brain?: string; fast?: string }>>(db, 'models') ?? {};
     return c.json({
       name: getSetting<string>(db, 'owner.name') ?? null,
+      nameOnLiveView: getSetting<boolean>(db, 'public.showName') === true,
       timezone: ownerZone(db),
       briefTime: getSetting<string>(db, 'brief.time') ?? '08:00',
       quiet: quietHours(db),
@@ -187,6 +190,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       return c.json({ error: 'bad_request', detail: body.error.issues[0]?.message }, 400);
     const b = body.data;
     if (b.name) setSetting(db, 'owner.name', b.name);
+    if (b.nameOnLiveView !== undefined) setSetting(db, 'public.showName', b.nameOnLiveView);
     if (b.timezone) {
       setSetting(db, 'owner.timezone', b.timezone);
       rescheduleAll(db);

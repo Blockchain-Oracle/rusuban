@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { PICKED_REPOS, pickedRepos } from '../approvals/kinds-code.ts';
-import { getApproval } from '../approvals/store.ts';
+import { getApproval, viewOf } from '../approvals/store.ts';
 import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
 import { setSetting } from '../core/settings.ts';
@@ -172,7 +172,7 @@ export function codeRoutes({ db, config, log }: Deps) {
       task: publicTask(t),
       diff: t.diff,
       files,
-      approval: t.approvalId ? (getApproval(db, t.approvalId) ?? null) : null,
+      approval: t.approvalId ? viewOf(getApproval(db, t.approvalId)) : null,
     });
   });
 
@@ -217,7 +217,7 @@ export function codeRoutes({ db, config, log }: Deps) {
       app: publicApp(a),
       preview,
       doc: html ? framed(html, snapshot(db, scopes)) : null,
-      approval: a.approvalId ? (getApproval(db, a.approvalId) ?? null) : null,
+      approval: a.approvalId ? viewOf(getApproval(db, a.approvalId)) : null,
       shares: sharesFor(db, a.id).map((s) => ({
         id: s.id,
         status: s.status,

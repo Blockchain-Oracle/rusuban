@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const STEPS = [
   ['Sign in to Fly.io', 'The setup installs the sprite CLI if it’s missing and opens Fly’s sign-in in your browser.'],
   ['Your Sprites', 'It creates rusuban-agent (and rusuban-workshop for code tasks) in your account, with a public URL protected by app-level sign-in.'],
-  ['Your keys', 'Paste each key into a hidden prompt. It goes straight into a Sprites connector, limited to your agent, and never onto disk. Enter skips any service.'],
+  ['Your keys', 'Paste each key into a hidden prompt. It goes straight into a Sprites connector, limited to your agent, and isn’t kept on your Mac or the Sprite. Enter skips any service.'],
   ['Your accounts', 'Approve GitHub, Box and Slack in the browser; link Gmail, Calendar and Drive through your own Composio project.'],
   ['Deploy and pair', 'It deploys the agent, checks it answers, and prints a pairing code for the app.'],
 ];

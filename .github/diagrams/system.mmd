@@ -31,5 +31,5 @@ flowchart TB
   site -- "redacted feed" --> api
   worker -- "signed jobs" --> coder
   worker --> gw
-  coder -- "model calls only" --> gw
+  coder -- "model calls" --> gw
   gw --> mail & work & brain & act

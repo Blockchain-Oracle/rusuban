@@ -6,6 +6,7 @@ import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
+import { sendPush } from '../core/push.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import type { Db } from '../db/client.ts';
 import { type ApprovalDecision, approvals, outbox, rules } from '../db/schema.ts';
@@ -139,6 +140,11 @@ export function getApproval(db: Db, id: string): Approval | undefined {
   return db.select().from(approvals).where(eq(approvals.id, id)).get();
 }
 
+/** A card as the app sees it, with `allowable`, wherever a response embeds one (case, task, call…). */
+export function viewOf<A extends { kind: string; action: unknown }>(a: A | null | undefined) {
+  return a ? withAllowable(a) : null;
+}
+
 /** Called by propose tools only. Never causes an outside effect by itself. */
 export function propose(db: Db, config: Config, input: ProposeInput): ProposeResult {
   const spec = actionKind(input.kind);
@@ -151,7 +157,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
   const equivalenceHash = hashOf({ kind: spec.kind, args: withoutKeys(args, spec.volatile) });
   const now = clock.now();
 
-  return db.transaction(
+  const result = db.transaction(
     (tx): ProposeResult => {
       if (input.runId && input.toolCallId) {
         const same = tx
@@ -244,6 +250,24 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
     },
     { behavior: 'immediate' },
   );
+  // A new card that waits on the owner tells their devices at once (held in quiet hours); an
+  // edit replaces a card they are already looking at, so it doesn't.
+  if (result.status === 'pending_approval' && !result.reused && !input.supersedesId) {
+    pushNewCard(db, config, result.approval);
+  }
+  return result;
+}
+
+function pushNewCard(db: Db, config: Config, card: Approval): void {
+  if (!config.PUBLIC_URL) return;
+  const title = (card.preview as { title?: string }).title ?? card.kind;
+  void sendPush(
+    db,
+    { title: 'Waiting for your OK', body: title, url: `/approval/${card.id}` },
+    { publicUrl: config.PUBLIC_URL },
+  ).catch(() => {
+    // A push that can't go out never blocks the card: it waits in Approvals either way.
+  });
 }
 
 /** Reminder at 48 h and expiry at 72 h for any card that waits on the owner (§2.4.9). */

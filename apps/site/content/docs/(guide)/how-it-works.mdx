@@ -18,7 +18,7 @@ Three things wake it:
 
 While it works it holds a short **task lease** on its Sprite, so it is never paused halfway through a send.
 
-<Diagram name="wake" alt="A sequence: QStash posts a signed tick; the Sprite answers 202 at once, takes a task lease, runs the due checks through Sprites connectors, asks Jev whether each new item needs you, pushes to your phone, and sleeps again" caption="One wake, from the 5-minute tick to the push on your phone." />
+<Diagram name="wake" alt="A sequence: QStash posts a signed tick; the Sprite answers 202 at once, takes a task lease, runs the due checks through Sprites connectors, asks Jev whether each new item needs you, files it in Needs you, and sleeps again" caption="One wake, from the 5-minute tick to a sorted Needs you list. The count reaches your phone with the morning brief." />
 
 ## Checking your accounts
 
@@ -52,8 +52,8 @@ The executor that actually sends is not a tool the model can call. It runs the e
 
 Every outside service is reached through a **Sprites connector**. The agent calls `https://<gateway>/<provider>/…` with a placeholder key, and the gateway adds the real key on the way out. Connectors are limited by Sprite label, so only your Rusuban Sprites can use them.
 
-Two kinds of secret do sit on the Sprites, both only able to *check* things: QStash's signing keys (to verify the tick) and the shared secret the agent and workshop use to sign jobs.
+Provider API keys never sit on the Sprites. What does: QStash's signing keys (they can only verify a tick); the secret the agent and the workshop share to sign jobs (on both Sprites); the agent's own web-push key and Rewind signing key, in its database; and, if you sign Codex in with your ChatGPT plan, that sign-in on the workshop Sprite.
 
 ## Two Sprites, one with no way out
 
-Code tasks and mini-apps run on a second Sprite, the **workshop**. It has model access only: no GitHub, no mail, nothing that can send, push or pay. The agent fetches the repo for it and opens the pull request itself, after you approve the diff. [Code tasks](/docs/code-tasks).
+Code tasks and mini-apps run on a second Sprite, the **workshop**. It has no GitHub, no mail, nothing that can send, push or pay: only the model, npm and the Sprites gateway. The agent fetches the repo for it and opens the pull request itself, after you approve the diff. [Code tasks](/docs/code-tasks).

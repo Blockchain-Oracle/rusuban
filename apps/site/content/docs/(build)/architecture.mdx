@@ -4,7 +4,7 @@ description: One Hono service and its worker on a Sprite with SQLite, a sandboxe
 icon: Network
 ---
 
-<Diagram name="system" alt="Your web app, iPhone and Android talk to the rusuban-agent Sprite (HTTP API, worker, SQLite); QStash wakes it; the site reads the redacted feed; the worker sends signed jobs to the workshop Sprite; both reach your services only through Sprites connectors" caption="The whole system." />
+<Diagram name="system" alt="Your web app, iPhone and Android talk to the rusuban-agent Sprite (HTTP API, worker, SQLite); QStash wakes it; the site reads the redacted feed; the worker sends signed jobs to the workshop Sprite; both reach your accounts only through Sprites connectors" caption="The whole system." />
 
 ## The agent (`apps/agent`)
 
@@ -31,13 +31,13 @@ A second Hono service on its own Sprite. Every route but `/health` checks an HMA
 | Framework | Expo SDK 58, Expo Router, React Native 0.88, one code base for web, iOS and Android |
 | Web | a single-page export (`web.output: "single"`) served as static files |
 | Navigation | native tabs on phones; a sidebar and slide-over panels on the web; native sheets for details |
-| Data | TanStack Query for every resource, one live event stream patching the cache, Home, Approvals and chats kept on the device for 24 hours |
+| Data | TanStack Query for every resource, one live event stream patching the cache, Home, Approvals and the list of chats kept on the device for 24 hours |
 | Chat | AI SDK `useChat` streaming from the agent, resumed when you come back |
 | Look | NativeWind (Tailwind) on the ChronoTask design tokens, Figtree, real service logos |
 
 ## The site (`apps/site`)
 
-Next.js 16 static export with Fumadocs for these docs, Tailwind 4 and Motion. The live feed is fetched in the browser from the agent's public endpoint every 20 seconds while it's on screen. The site also serves `install.sh` and the signed releases.
+Next.js 16 static export with Fumadocs for these docs, Tailwind 4 and Motion. The live feed is fetched in the browser from the agent's public endpoint every 20 seconds while it's on screen. The site also serves `install.sh`, the release tarballs, and `latest.json` with each tarball's SHA-256.
 
 ## The repo
 

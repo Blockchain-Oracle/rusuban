@@ -14,7 +14,7 @@ icon: GitPullRequest
 2. **The agent fetches the repo** through the GitHub connector, as a tarball of the base branch at an exact commit, and sends it to the **workshop** Sprite as a signed job.
 3. **The coding agent works on a copy.** Dependencies are installed first with install scripts switched off; the coding agent then edits and runs the tests inside a sandbox. Its steps stream back to the task page.
 4. **You review a diff you can trust.** The agent builds the diff itself from GitHub's own base files and the changed files, never from the workshop's word. The card shows the files, lines added and removed, the test result, and warnings if it touches workflows, secret-looking files or dependencies.
-5. **Approve** and the agent writes the commit through GitHub's API on a new branch `rusuban/<short-name>-<id>` and opens a **draft pull request**. **Close PR** undoes it: the PR is closed and the branch deleted.
+5. **Approve** and the agent writes the commit through GitHub's API on a new branch `rusuban/<short-name>-<id>` and opens a **draft pull request** (a regular one if the repo doesn't allow drafts). **Close PR** undoes it: the PR is closed and the branch deleted. Before that, **Discard this change** drops the result, and after a **Deny**, **Ask again** makes a fresh card from the same diff.
 
 ## The coding agent
 
@@ -22,14 +22,14 @@ Choose it under **Jobs → Code → setup**:
 
 | Engine | Signs in with |
 |---|---|
-| **Codex** (default) | your ChatGPT plan (a device-code sign-in; the token stays on the workshop Sprite) or an OpenAI key |
-| **Claude Code** | an Anthropic key |
+| **Codex** (default) | your ChatGPT plan (a device-code sign-in; the token stays on the workshop Sprite), or your OpenAI key when OpenAI is your brain |
+| **Claude Code** | your Anthropic key, when Anthropic is your brain |
 
 Then pick the repos it may touch: only repos GitHub lists as ones you can push to.
 
 ## Why a second Sprite
 
-The workshop runs code you didn't write. So it has **no GitHub, no mail, nothing that can send, push or pay**: only model access through its own connectors, and an outbound allowlist of the Sprites gateway, npm and OpenAI's sign-in. Every request to it is signed by the agent with a fresh secret and expires in five minutes. A repo that tries to talk the coding agent into pushing has nothing to push with. What comes back is treated as untrusted, and the result is thrown away if it contains one of the workshop's own secrets.
+The workshop runs code you didn't write. So it has **no GitHub, no mail, nothing that can send, push or pay**. Its outbound traffic is limited to an allowlist: the Sprites gateway, npm, and OpenAI and ChatGPT (for Codex). Every request to it is signed with a secret the agent and the workshop share (replaced on every install run); each signature is good for five minutes and accepted once. A repo that tries to talk the coding agent into pushing has nothing to push with. What comes back is treated as untrusted, and the result is thrown away if it contains one of the workshop's own secrets.
 
 ## Limits
 

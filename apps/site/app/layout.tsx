@@ -8,7 +8,7 @@ const figtree = Figtree({ subsets: ['latin'], weight: ['400', '500', '600'], var
 
 const title = 'Rusuban — everything that needs you, handled by your own agent';
 const description =
-  'A personal agent on its own Fly.io Sprite: it sorts your mail, chases refunds, calls businesses, runs errands and writes code, and asks before anything leaves.';
+  'A personal agent on its own Fly.io Sprite: it sorts your mail, chases refunds, calls businesses, runs errands and writes code, and nothing leaves without your OK.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

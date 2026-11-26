@@ -142,7 +142,7 @@ export function Approvals() {
     ['Edit before approve', 'Change a line, then approve the new version. The old card is replaced.'],
     ['Undo window', 'Emails wait 20 seconds after you approve. Undo cancels them; later, a compensating action where one exists.'],
     ['Because you said', 'Every card quotes the words of yours it rests on. Rules you made say which decision they came from.'],
-    ['Always asks', 'Money, calls, deletes, new recipients, publishing and rule changes always ask. No rule lifts them.'],
+    ['Always asks', 'Money, calls, deletes, new recipients, publishing and rule changes always ask. Anything else skips the card only under a rule you confirmed on a second device.'],
     ['Nothing twice', 'Rewind restores the agent from a checkpoint; a record kept in Box stops anything being sent again.'],
   ];
   return (
@@ -420,7 +420,7 @@ export function SetupCard() {
           <TwoTone muted="Your agent," ink="in your Fly.io account." className="mt-5 text-[36px] leading-[1.1] md:text-[48px]" />
           <p className="mt-4 text-[16px] leading-7 text-muted">
             One command on your Mac creates the Sprite in your account, connects your keys through hidden prompts
-            (they go straight into Sprites connectors, never onto disk), and prints a pairing code.
+            (they go straight into Sprites connectors and aren’t kept on your Mac or the Sprite), and prints a pairing code.
           </p>
         </div>
         <div className="rounded-panel border border-line bg-surface p-6 md:p-8">

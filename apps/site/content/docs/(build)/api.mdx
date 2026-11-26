@@ -70,7 +70,7 @@ Authorization: Bearer <token>
 | Calls | `GET /api/calls`, `/calls/:id` |
 | Watchers | `GET/POST /api/watchers`, `POST /watchers/:id/pause \| resume \| stop \| check` |
 | Errands | `GET /api/errands`, `/errands/:id`, `/errands/:id/live` (frames), `POST /errands/:id/input \| takeover \| handback \| paid \| stop` |
-| Code | `GET /api/code/setup`, `PUT /code/engine`, the ChatGPT sign-in routes, `GET/PUT /code/repos`, `GET/POST /code/tasks`, `POST /code/tasks/:id/cancel` |
+| Code | `GET /api/code/setup`, `PUT /code/engine`, the ChatGPT sign-in routes, `GET /code/repos/available`, `PUT /code/repos`, `GET/POST /code/tasks`, `POST /code/tasks/:id/cancel` |
 | Mini-apps | `GET/POST /api/mini-apps`, `GET /mini-apps/:id`, `POST /mini-apps/:id/rebuild \| publish \| share \| archive` |
 | You | `/api/you`, `/settings`, `/memory`, `/rules` (+ `/rules/what-if`), `/routines`, `/quiet`, `/activity` (+ `/facets`, `/heatmap`, `/export`), `/usage`, `/connections`, `/devices`, `/agent` (+ `/checkpoint`, `/rewind`), `/search` |
 | Push | `GET /api/push/vapid`, `POST /push/tokens`, `DELETE /push/mine`, `POST /push/test` |

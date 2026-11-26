@@ -4,7 +4,6 @@ sequenceDiagram
   participant S as rusuban-agent Sprite
   participant G as Sprites connectors
   participant J as TypeSafe Jev
-  participant P as Your phone
   Note over S: asleep, costs nothing
   Q->>S: signed POST /hooks/tick (every 5 min)
   S-->>Q: 202 at once
@@ -13,5 +12,5 @@ sequenceDiagram
   G-->>S: new items
   S->>J: needs you? can wait? how urgent?
   J-->>S: needs you · 92% · this week
-  S->>P: push "Needs you: …" (held during quiet hours)
-  Note over S: lease ends, the Sprite sleeps again
+  S->>S: file each item in Needs you or Can wait
+  Note over S: lease ends, the Sprite sleeps again.<br/>the count reaches your phone with the morning brief

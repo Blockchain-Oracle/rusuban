@@ -8,14 +8,39 @@ cd "$(dirname "$0")/.."
 SITE="${RUSUBAN_SITE:-https://rusuban.84.46.247.92.sslip.io}"
 APP="${RUSUBAN_APP:-https://app.rusuban.84.46.247.92.sslip.io}"
 HOST="${RUSUBAN_WEB_HOST:-agari-box}"
+ROOT=/data/rusuban
 
 RUSUBAN_SITE="$SITE" RUSUBAN_APP="$APP" pnpm release
 (cd apps/site && rm -rf out && NEXT_PUBLIC_SITE_URL="$SITE" NEXT_PUBLIC_APP_URL="$APP" pnpm build)
 (cd apps/app && rm -rf dist && pnpm export:web)
 
-ssh "$HOST" 'mkdir -p /data/rusuban/site /data/rusuban/app'
-rsync -az --delete apps/site/out/ "$HOST:/data/rusuban/site/"
-rsync -az --delete apps/app/dist/ "$HOST:/data/rusuban/app/"
-for u in "$SITE/" "$SITE/docs/" "$SITE/install.sh" "$SITE/releases/latest.json" "$APP/"; do
-  printf '%s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' "$u")" "$u"
-done
+ssh "$HOST" "mkdir -p $ROOT/site $ROOT/app"
+# No --delete: a tab opened before this deploy still finds the hashed chunks it was built with, and
+# an installer mid-download still finds the tarball it read from latest.json. The pointers go last,
+# so latest.json never names a tarball that isn't there yet.
+rsync -az --exclude /install.sh --exclude /releases/latest.json apps/site/out/ "$HOST:$ROOT/site/"
+rsync -az apps/site/out/releases/latest.json "$HOST:$ROOT/site/releases/latest.json"
+rsync -az apps/site/out/install.sh "$HOST:$ROOT/site/install.sh"
+rsync -az apps/app/dist/ "$HOST:$ROOT/app/"
+# Hashed bundles and tarballs no build has produced for two weeks are gone for good.
+ssh "$HOST" "find $ROOT/app/_expo $ROOT/site/_next -type f -mtime +14 -delete 2>/dev/null; \
+  find $ROOT/site/releases -name 'rusuban-v*.tgz' -mtime +14 -delete 2>/dev/null; true"
+
+fail=0
+check() {
+  local url=$1 want=$2 code
+  code=$(curl -sS -o /tmp/rusuban-check.$$ -w '%{http_code}' --max-time 20 "$url") || code=000
+  if [ "$code" = 200 ] && grep -q -- "$want" /tmp/rusuban-check.$$; then
+    echo "ok   $code $url"
+  else
+    echo "FAIL $code $url (expected 200 containing \"$want\")"
+    fail=1
+  fi
+  rm -f /tmp/rusuban-check.$$
+}
+check "$SITE/" "Rusuban"
+check "$SITE/docs/" "Overview"
+check "$SITE/install.sh" "SITE="
+check "$SITE/releases/latest.json" "sha256"
+check "$APP/" "<div id=\"root\">"
+exit $fail

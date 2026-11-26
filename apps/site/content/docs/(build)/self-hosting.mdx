@@ -37,7 +37,7 @@ Each asks in the terminal; Enter skips anything you don't have yet, and running 
 **Google accounts through Composio.** A Google sign-in link each for Gmail, Calendar and Drive; it waits up to 10 minutes for each.
 </Step>
 <Step>
-**Memory indexes in Pinecone.** Creates the two small indexes memory uses.
+**Memory indexes in Pinecone.** Creates the memory index and a second one the day-1 probe compares it with.
 </Step>
 <Step>
 **Phone calls.** Shows the two steps you do yourself: import your Twilio number in ElevenLabs, and switch on the countries you'll call in Twilio's geo permissions.
@@ -75,7 +75,7 @@ Each asks in the terminal; Enter skips anything you don't have yet, and running 
 
 ## Where things are kept
 
-`~/.rusuban/state.json` holds ids only (Sprite names, connector ids, the schedule id), no secrets. A key passes through a private temporary file on its way to the Sprites API and is deleted right after, even on Ctrl+C. On the Sprites, the only secrets are verify-only: QStash's signing keys and the agent–workshop signing secret.
+`~/.rusuban/state.json` holds names and ids only (the agent's address, the AI service, Composio account ids, Pinecone index names, allowed web app origins, the schedule id, the Sprite names), no secrets. A key passes through a private temporary file on its way to the Sprites API and is deleted right after, even on Ctrl+C. Provider API keys never sit on the Sprites. What does: QStash's signing keys (they can only verify a tick); the secret the agent and the workshop share to sign jobs (on both Sprites); the agent's own web-push key and Rewind signing key, in its database; and, if you sign Codex in with your ChatGPT plan, that sign-in on the workshop Sprite.
 
 ## Flags
 
@@ -91,7 +91,7 @@ Each asks in the terminal; Enter skips anything you don't have yet, and running 
 
 ## A second agent
 
-Run with `--name=rusuban-<x>`. It asks once: *Use the keys and accounts your main agent (rusuban-agent) already has?* Say yes and its Sprite also carries the main agent's label, so it uses the same connectors, Composio accounts, Pinecone indexes and GitHub repos with nothing to type. `--own-keys` asks for its own instead.
+Run with `--name=rusuban-<x>`. It asks once: *Use the keys and accounts your main agent (rusuban-agent) already has?* Say yes and its Sprite also carries the main agent's label, so it uses the same connectors, Composio accounts, Pinecone indexes and GitHub sign-in with nothing to type (pick its repos in **Jobs → Code**). `--own-keys` asks for its own instead.
 
 ## Uninstall
 

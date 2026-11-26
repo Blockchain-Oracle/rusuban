@@ -25,13 +25,13 @@ const BLOCKS: [string, string[]][] = [
   [
     'Keys and accounts',
     [
-      'API keys and sign-ins are held by Sprites connectors in your Fly.io account, never on the Sprite and never in the apps. Disconnecting a source in the app stops it being read and deletes the items and remembered facts the agent kept from it.',
+      'API keys and sign-ins are held by Sprites connectors in your Fly.io account, never on the Sprite and never in the apps. The only secrets on the Sprites can verify but not act: the scheduler’s signing keys and the key the agent signs workshop jobs with. Disconnecting a source in the app stops it being read and deletes the items and remembered facts the agent kept from it.',
     ],
   ],
   [
     'The apps (web, iPhone, Android)',
     [
-      'The app stores your agent’s address and a device token, in the phone’s secure storage or the browser’s storage. It has no analytics, no ads and no tracking.',
+      'The app stores your agent’s address and a device token, in the phone’s secure storage or the browser’s storage, and keeps a copy of Home, Approvals and your chats on the device for up to a day so it opens instantly. It has no analytics, no ads and no tracking.',
       'If you turn on notifications, your agent sends them through Expo’s push service (iPhone and Android) or your browser’s web push service; they say what needs you, not the content of your mail.',
     ],
   ],
@@ -39,7 +39,7 @@ const BLOCKS: [string, string[]][] = [
     'Services your agent uses',
     [
       'To do its work your agent sends the parts of your data a task needs to the services you connected: the AI model you chose (for example OpenAI), TypeSafe Jev for sorting, Composio for Gmail, Calendar and Drive, and others you add, such as ElevenLabs for calls. Each service handles that data under its own terms.',
-      'Nothing is sent, booked, bought or published without your approval, except the routine reading and sorting you set up.',
+      'Nothing is sent, booked or published without your approval, except the routine reading and sorting you set up and the actions a rule you confirmed on a second device allows. Nothing is ever bought or paid by the agent.',
     ],
   ],
   [

@@ -11,14 +11,14 @@ Box is connected with a browser sign-in in the installer and reached through its
 | Folder | What's in it | Why it's in Box |
 |---|---|---|
 | `Rusuban/Cases/<date> <merchant> <id>/` | the email behind each [money-back case](/docs/money-back), saved as text | evidence you can open, forward or keep, outside the agent |
-| `Rusuban/Ledger/` | every activity row and every send, as new JSONL files every 15 minutes (up to 500 rows each) | an append-only record the agent can't quietly rewrite |
+| `Rusuban/Ledger/` | every activity row except check-ins, and every send, as new JSONL files every 15 minutes (up to 500 rows each) | an append-only record the agent can't quietly rewrite |
 | `Rusuban/Rewind/` | signed Rewind manifests | so a restored disk still knows what was already sent and who was removed. [Rewind](/docs/rewind) |
 
-Files are always **new** files, never edits: Box's free plan keeps one version per file, and the connector doesn't forward deletes, so an append-only log is the honest shape. Case pages and the ledger link straight to the folder in Box (`app.box.com/folder/<id>`).
+Files are always **new** files, never edits: Box's free plan keeps one version per file, and the connector doesn't forward deletes, so an append-only log is the honest shape. Case pages link straight to their folder in Box (`app.box.com/folder/<id>`).
 
 ## Box as a source
 
-Box is also read for the [brief](/docs/brief): every hour the agent looks at the root folder you shared with it and up to five shared folders (20 items each) for files that changed, so a contract someone edited shows up in Needs you.
+Box is also read for the [brief](/docs/brief): every hour the agent looks at your Box root for things people shared with you, and at up to five shared folders (20 items each), for files that changed, so a contract someone edited shows up in Needs you.
 
 ## Without Box
 

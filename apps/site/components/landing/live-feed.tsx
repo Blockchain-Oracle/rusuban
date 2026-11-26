@@ -20,6 +20,9 @@ interface PublicState {
   recent: { kind: string; at: number; title: string; outcome?: string }[];
 }
 
+/** A poll that hasn't answered in this long is dropped and tried again on the next round. */
+const FETCH_TIMEOUT_MS = 12_000;
+
 function ago(at: number): string {
   const s = Math.max(0, Math.round((Date.now() - at) / 1000));
   if (s < 45) return 'just now';
@@ -39,18 +42,26 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let onScreen = false;
     let stopped = false;
+    let inFlight: AbortController | null = null;
     const load = async () => {
-      if (stopped || !onScreen || document.visibilityState !== 'visible') return;
+      // One request at a time, each with a deadline, so a stalled connection never stops the feed.
+      if (stopped || inFlight || !onScreen || document.visibilityState !== 'visible') return;
+      const ctrl = new AbortController();
+      inFlight = ctrl;
+      const deadline = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
       try {
-        const res = await fetch(`${LIVE_AGENT_URL}/public/state`, { cache: 'no-store' });
+        const res = await fetch(`${LIVE_AGENT_URL}/public/state`, { cache: 'no-store', signal: ctrl.signal });
         if (!res.ok) throw new Error(String(res.status));
         setState((await res.json()) as PublicState);
         setError(false);
       } catch {
-        setError(true);
+        if (!stopped) setError(true);
+      } finally {
+        clearTimeout(deadline);
+        inFlight = null;
       }
       clearTimeout(timer);
-      timer = setTimeout(load, POLL_MS);
+      if (!stopped) timer = setTimeout(load, POLL_MS);
     };
     const io = new IntersectionObserver(([e]) => {
       const was = onScreen;
@@ -63,6 +74,7 @@ export function LiveFeed({ full = false }: { full?: boolean }) {
     return () => {
       stopped = true;
       clearTimeout(timer);
+      inFlight?.abort();
       io.disconnect();
       document.removeEventListener('visibilitychange', vis);
     };
