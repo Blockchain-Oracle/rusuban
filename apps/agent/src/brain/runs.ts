@@ -17,12 +17,14 @@ import type { Approval } from '../approvals/store.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, follow, GLOBAL_STREAM } from '../core/events.ts';
 import { gateway } from '../core/gateway.ts';
+import { sendPush } from '../core/push.ts';
 import { getSetting } from '../core/settings.ts';
 import { onDrain, type WorkerContext } from '../core/worker.ts';
 import type { Db } from '../db/client.ts';
 import { conversations, messages, runs, usage } from '../db/schema.ts';
 import { getItem } from '../modules/items/store.ts';
 import { recall } from '../modules/memory/memory.ts';
+import { modelCostMicros } from '../modules/usage/usage.ts';
 import { loadBrain } from './models.ts';
 import { instructions } from './prompt.ts';
 import { buildTools, PROPOSE_TOOLS, READ_TOOLS } from './tools.ts';
@@ -80,6 +82,38 @@ export function addUserMessage(
     .run();
   touch(db, conversationId);
 }
+
+/**
+ * A routine firing (C13): the owner's saved words as a user-role message marked `routine`. It is
+ * not the owner speaking now, so nothing it proposes auto-runs (every action asks).
+ */
+export function addRoutineMessage(
+  db: Db,
+  conversationId: string,
+  msg: { routineId: string; text: string; does: 'tell' | 'act' },
+) {
+  db.insert(messages)
+    .values({
+      id: randomUUID(),
+      conversationId,
+      role: 'user',
+      parts: [{ type: 'text', text: msg.text }],
+      metadata: { kind: 'routine', routineId: msg.routineId, does: msg.does },
+      createdAt: clock.now(),
+    })
+    .run();
+  touch(db, conversationId);
+}
+
+interface RoutineMeta {
+  kind: 'routine';
+  routineId: string;
+  does: 'tell' | 'act';
+}
+const routineMeta = (m: MessageRow | undefined): RoutineMeta | null => {
+  const meta = m?.metadata as Partial<RoutineMeta> | null | undefined;
+  return meta?.kind === 'routine' && meta.routineId ? (meta as RoutineMeta) : null;
+};
 
 /** An outcome as a user-role event message with a structured data part (§2.8.15). */
 export function addEventMessage(db: Db, conversationId: string, outcome: Record<string, unknown>) {
@@ -292,19 +326,24 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     const delimiter = newDelimiter();
     // Outside content read earlier in this conversation still taints this run (§2.8.7).
     const trust = { untrustedSeen: historyTainted(rows) };
-    const tools = buildTools({
-      db,
-      config,
-      gw,
-      runId: run.id,
-      conversationId,
-      ownerText: owner ? textOf(owner) : null,
-      ownerMessageAt: owner?.createdAt ?? 0,
-      delimiter,
-      state: trust,
-      kick: ctx.kick,
-      log,
-    });
+    const routine = routineMeta(owner);
+    const tools = buildTools(
+      {
+        db,
+        config,
+        gw,
+        runId: run.id,
+        conversationId,
+        // A routine's words were saved earlier; they never stand in for the owner asking now.
+        ownerText: owner && !routine ? textOf(owner) : null,
+        ownerMessageAt: owner?.createdAt ?? 0,
+        delimiter,
+        state: trust,
+        kick: ctx.kick,
+        log,
+      },
+      routine?.does === 'tell' ? 'read' : 'all',
+    );
     const ownerName = getSetting<string>(db, 'owner.name') ?? 'the owner';
     // Memory injection (PLAN §2.3): what Rusuban remembers that bears on this message.
     const recalled = owner ? await recall(db, gw, textOf(owner), { k: 5 }).catch(() => []) : [];
@@ -323,7 +362,11 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       new ToolLoopAgent({
         model,
         instructions:
-          instructions({ config, ownerName, now: new Date(clock.now()), delimiter }) + memoryNote,
+          instructions({ config, ownerName, now: new Date(clock.now()), delimiter }) +
+          memoryNote +
+          (routine
+            ? `\nThis is one of the owner's scheduled routines; they are not watching. Do what it says, then answer in two or three short sentences they can read in a notification.${routine.does === 'tell' ? ' Only read and report: this routine may not propose any action.' : ' Anything outward you propose waits for their OK.'}`
+            : ''),
         tools,
         stopWhen: [hasToolCall(...Object.values(PROPOSE_TOOLS)), isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,
@@ -355,11 +398,17 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
           upsertAssistant(db, conversationId, run.id, responseMessage, startedAt);
         },
         onStepEnd: ({ usage: u }) => {
+          const modelId = retry ? brain.fastId : brain.brainId;
           db.insert(usage)
             .values({
               service: brain.provider,
               unit: 'tokens',
               units: (u.inputTokens ?? 0) + (u.outputTokens ?? 0),
+              costMicros: modelCostMicros(modelId, {
+                inputTokens: u.inputTokens,
+                outputTokens: u.outputTokens,
+                cachedInputTokens: u.inputTokenDetails?.cacheReadTokens,
+              }),
               runId: run.id,
             })
             .run();
@@ -392,6 +441,36 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
   }
 
   appendEvent(db, stream, END, { status });
+  const fired = routineMeta(owner);
+  if (fired && config.PUBLIC_URL) {
+    const said = db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, conversationId), eq(messages.runId, run.id)))
+      .get();
+    const text = said
+      ? (said.parts as { type: string; text?: string }[])
+          .filter((p) => p.type === 'text')
+          .map((p) => p.text ?? '')
+          .join(' ')
+          .trim()
+      : '';
+    const title = db
+      .select({ title: conversations.title })
+      .from(conversations)
+      .where(eq(conversations.id, conversationId))
+      .get()?.title;
+    void sendPush(
+      db,
+      {
+        title: title ?? 'Routine',
+        body: status === 'done' ? text.slice(0, 180) || 'Done.' : "Didn't finish. Open to see why.",
+        url: `/chat/${conversationId}`,
+      },
+      // The owner chose this time, so it arrives even in quiet hours.
+      { publicUrl: config.PUBLIC_URL, scheduled: true },
+    ).catch(() => {});
+  }
   const ended = db
     .update(runs)
     .set({ status, endedAt: clock.now(), error, model: brain?.brainId ?? null })

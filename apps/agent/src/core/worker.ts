@@ -36,6 +36,28 @@ export type TimerHandler = (timer: TimerRow, ctx: WorkerContext) => Promise<numb
 
 const timerHandlers = new Map<string, TimerHandler>();
 
+/**
+ * How the Routines screen steers timers (PLAN C13, C14): a switched-off routine or background work
+ * over the monthly limit is skipped, an owner-set interval replaces the handler's own, and every
+ * run lands in the history. Set once by the routines module.
+ */
+export interface TimerPolicy {
+  skip(timer: TimerRow, ctx: WorkerContext): { reason: string; next: number } | null;
+  adjustNext(timer: TimerRow, next: number | undefined, ctx: WorkerContext): number | undefined;
+  record(
+    timer: TimerRow,
+    outcome: 'ok' | 'failed' | 'skipped',
+    ms: number,
+    note: string | null,
+    ctx: WorkerContext,
+  ): void;
+}
+let policy: TimerPolicy | undefined;
+
+export function setTimerPolicy(p: TimerPolicy): void {
+  policy = p;
+}
+
 export function onTimer(kind: string, handler: TimerHandler): void {
   timerHandlers.set(kind, handler);
 }
@@ -69,11 +91,21 @@ export function createWorker(ctx: WorkerContext) {
       ctx.log(`[worker] no handler for timer kind ${timer.kind}`);
       return false;
     }
+    const skip = policy?.skip(timer, ctx);
+    if (skip) {
+      finishTimer(ctx.db, timer.id, skip.next);
+      policy?.record(timer, 'skipped', 0, skip.reason, ctx);
+      return true;
+    }
+    const started = clock.now();
     try {
-      finishTimer(ctx.db, timer.id, await handler(timer, ctx));
+      const next = await handler(timer, ctx);
+      finishTimer(ctx.db, timer.id, policy ? policy.adjustNext(timer, next, ctx) : next);
+      policy?.record(timer, 'ok', clock.now() - started, null, ctx);
       return true;
     } catch (err) {
       failTimer(ctx.db, timer, String(err));
+      policy?.record(timer, 'failed', clock.now() - started, String(err).slice(0, 300), ctx);
       ctx.log(`[worker] timer ${timer.kind}/${timer.ref} failed: ${String(err)}`);
       return false;
     }

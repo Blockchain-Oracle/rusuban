@@ -7,6 +7,7 @@ import {
 } from '@rusuban/sprites';
 import type { Db } from '../db/client.ts';
 import { connectionsCache } from '../db/schema.ts';
+import { recordCall } from '../modules/usage/usage.ts';
 import { clock } from './clock.ts';
 
 /**
@@ -23,7 +24,17 @@ export async function gateway(db: Db, log: (m: string) => void): Promise<Gateway
   try {
     const list = await listGateway();
     const at = clock.now();
-    cached = { client: createGatewayClient(list), at };
+    cached = {
+      // Every request counts toward its service's usage (C14) and "last used" (C15).
+      client: createGatewayClient(list, fetch, ({ provider, path }) => {
+        try {
+          recordCall(db, provider, path);
+        } catch {
+          // Counting never breaks a request.
+        }
+      }),
+      at,
+    };
     db.transaction(
       (tx) => {
         tx.delete(connectionsCache).run();

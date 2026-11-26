@@ -1,11 +1,13 @@
-import { MS, PUSH } from '@rusuban/shared';
+import { MS, PUSH, ROUTINES } from '@rusuban/shared';
 import { and, eq, inArray, isNull, lte } from 'drizzle-orm';
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk';
 import { generateVAPIDKeys, sendNotification, WebPushError } from 'web-push';
 import type { Db } from '../db/client.ts';
 import { devices, pushReceipts, pushTokens } from '../db/schema.ts';
 import { clock } from './clock.ts';
+import { holdPush, quietUntil, takeHeld } from './quiet.ts';
 import { getSetting, setSetting } from './settings.ts';
+import { scheduleTimer } from './timers.ts';
 import { onTimer } from './worker.ts';
 
 /**
@@ -19,6 +21,16 @@ export interface PushMessage {
   body: string;
   /** App route to open on tap, e.g. `/approval/<id>`. */
   url?: string;
+}
+
+export interface PushOptions {
+  publicUrl: string;
+  deviceIds?: string[];
+  /**
+   * The owner chose this time (the brief, their routines, a test): it arrives even in quiet
+   * hours. Everything else is held until they end.
+   */
+  scheduled?: boolean;
 }
 
 interface VapidKeys {
@@ -53,8 +65,18 @@ export interface SendSummary {
 export async function sendPush(
   db: Db,
   msg: PushMessage,
-  opts: { publicUrl: string; deviceIds?: string[] },
-): Promise<SendSummary> {
+  opts: PushOptions,
+): Promise<SendSummary & { held?: boolean }> {
+  const until = opts.scheduled || opts.deviceIds ? null : quietUntil(db);
+  if (until) {
+    holdPush(db, msg);
+    scheduleTimer(db, { kind: 'push.release', dueAt: until });
+    return { sent: 0, failed: 0, held: true };
+  }
+  return deliver(db, msg, opts);
+}
+
+async function deliver(db: Db, msg: PushMessage, opts: PushOptions): Promise<SendSummary> {
   const rows = db
     .select({ token: pushTokens, role: devices.role })
     .from(pushTokens)
@@ -153,4 +175,31 @@ onTimer('push.receipts', async (_timer, { db }) => {
     }
   }
   return clock.now() + 15 * MS.minute;
+});
+
+/** Quiet hours ended: what was held arrives now (a few one by one, more as one summary). */
+onTimer('push.release', async (_timer, { db, config }) => {
+  if (!config.PUBLIC_URL) return undefined;
+  const until = quietUntil(db);
+  if (until) return until;
+  const held = takeHeld(db);
+  if (held.length === 0) return undefined;
+  const opts = { publicUrl: config.PUBLIC_URL };
+  if (held.length <= ROUTINES.heldPushesShown) {
+    for (const p of held) await deliver(db, { title: p.title, body: p.body, url: p.url }, opts);
+  } else {
+    await deliver(
+      db,
+      {
+        title: `${held.length} updates while you were away`,
+        body: held
+          .slice(-ROUTINES.heldPushesShown)
+          .map((p) => p.title)
+          .join(' · '),
+        url: '/approvals',
+      },
+      opts,
+    );
+  }
+  return undefined;
 });

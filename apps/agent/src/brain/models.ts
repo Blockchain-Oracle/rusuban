@@ -69,7 +69,10 @@ export async function loadBrain(
 ): Promise<Brain | null> {
   const gw = await gateway(db, log);
   if (!gw) return null;
-  const configured = config.BRAIN_PROVIDER as BrainProvider | undefined;
+  // Settings → Models picks the provider; the installer's choice is the default.
+  const configured = (getSetting<string>(db, 'brain.provider') ?? config.BRAIN_PROVIDER) as
+    | BrainProvider
+    | undefined;
   const provider =
     configured && gw.has(configured) ? configured : BRAIN_PROVIDERS.find((p) => gw.has(p));
   if (!provider) return null;

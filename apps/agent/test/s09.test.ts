@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { eq } from 'drizzle-orm';
+import { createPairingCode, redeemPairingCode } from '../src/auth/pairing.ts';
+import { decide, DEVICE_ADD, issuedCode, proposeDeviceCard } from '../src/approvals/store.ts';
+import { setFallbackZone } from '../src/core/localtime.ts';
+import { quietUntil, setQuietHours } from '../src/core/quiet.ts';
+import { applyManifest, type RewindManifest } from '../src/core/rewind.ts';
+import { approvals, devices, memories, outbox, rules, usage } from '../src/db/schema.ts';
+import { nextRun } from '../src/modules/routines/schedule.ts';
+import { modelCostMicros, overLimit, setMonthlyLimit } from '../src/modules/usage/usage.ts';
+import { freezeClock, setup } from './helpers.ts';
+
+const LAGOS = 'Africa/Lagos';
+// Wednesday 2026-11-25 10:00 in Lagos (UTC+1).
+const WED_10_LAGOS = Date.UTC(2026, 10, 25, 9, 0, 0);
+
+test('routine schedules land on the owner’s wall clock', () => {
+  assert.equal(
+    new Date(nextRun({ type: 'daily', time: '08:00' }, LAGOS, WED_10_LAGOS)).toISOString(),
+    '2026-11-26T07:00:00.000Z',
+  );
+  // Friday and Monday at 17:00: from Wednesday morning the next one is Friday.
+  assert.equal(
+    new Date(
+      nextRun({ type: 'weekly', days: [5, 1], time: '17:00' }, LAGOS, WED_10_LAGOS),
+    ).toISOString(),
+    '2026-11-27T16:00:00.000Z',
+  );
+  // Today at 17:00 is still ahead.
+  assert.equal(
+    new Date(
+      nextRun({ type: 'weekly', days: [3], time: '17:00' }, LAGOS, WED_10_LAGOS),
+    ).toISOString(),
+    '2026-11-25T16:00:00.000Z',
+  );
+  assert.equal(
+    nextRun({ type: 'every', minutes: 30 }, LAGOS, WED_10_LAGOS),
+    WED_10_LAGOS + 1_800_000,
+  );
+});
+
+test('quiet hours hold across midnight and end at the owner’s time', () => {
+  const { db } = setup();
+  setFallbackZone(LAGOS);
+  setQuietHours(db, { enabled: true, start: '22:00', end: '07:00' });
+  assert.equal(quietUntil(db, WED_10_LAGOS), null);
+  const late = Date.UTC(2026, 10, 25, 22, 30); // 23:30 Lagos
+  assert.equal(new Date(quietUntil(db, late) ?? 0).toISOString(), '2026-11-26T06:00:00.000Z');
+  const early = Date.UTC(2026, 10, 26, 4, 0); // 05:00 Lagos
+  assert.equal(new Date(quietUntil(db, early) ?? 0).toISOString(), '2026-11-26T06:00:00.000Z');
+  setQuietHours(db, { enabled: false, start: '22:00', end: '07:00' });
+  assert.equal(quietUntil(db, late), null);
+});
+
+test('usage: model cost from published prices, and the monthly limit', () => {
+  // 1M fresh input + 1M output on gpt-5.5 = $5 + $30.
+  assert.equal(modelCostMicros('gpt-5.5', { inputTokens: 1e6, outputTokens: 1e6 }), 35_000_000);
+  // Cached input is billed at the cached price.
+  assert.equal(modelCostMicros('gpt-5.5', { inputTokens: 1e6, cachedInputTokens: 1e6 }), 500_000);
+  assert.equal(modelCostMicros('unknown-model', { inputTokens: 1e6 }), 0);
+  const { db } = setup();
+  const clock = freezeClock(WED_10_LAGOS);
+  try {
+    assert.equal(overLimit(db), false);
+    setMonthlyLimit(db, 1);
+    db.insert(usage)
+      .values({
+        service: 'openai',
+        unit: 'tokens',
+        units: 1,
+        costMicros: 999_999,
+        at: WED_10_LAGOS,
+      })
+      .run();
+    assert.equal(overLimit(db), false);
+    db.insert(usage)
+      .values({ service: 'openai', unit: 'tokens', units: 1, costMicros: 1, at: WED_10_LAGOS })
+      .run();
+    assert.equal(overLimit(db), true);
+    // Last month's spend doesn't count.
+    setMonthlyLimit(db, 1);
+    clock.set(Date.UTC(2026, 11, 2));
+    assert.equal(overLimit(db), false);
+  } finally {
+    clock.restore();
+  }
+});
+
+test('rewind: revoked stays revoked, sent never resends, open cards expire, forgotten stays gone', () => {
+  const { db } = setup();
+  const now = Date.now();
+  // The state as the checkpoint had it.
+  db.insert(devices)
+    .values({ id: 'd1', name: 'old phone', platform: 'ios', role: 'owner', tokenHash: 'h1' })
+    .run();
+  db.insert(approvals)
+    .values([
+      {
+        id: 'a-open',
+        kind: 'email.send',
+        action: {},
+        payload: {},
+        actionHash: 'x1',
+        equivalenceHash: 'e1',
+        preview: {},
+        status: 'pending',
+        remindAt: now,
+        expiresAt: now + 1e9,
+        createdAt: now,
+      },
+      {
+        id: 'a-sent',
+        kind: 'email.send',
+        action: {},
+        payload: {},
+        actionHash: 'x2',
+        equivalenceHash: 'e2',
+        preview: {},
+        status: 'approved',
+        remindAt: now,
+        expiresAt: now + 1e9,
+        createdAt: now,
+      },
+    ])
+    .run();
+  db.insert(outbox)
+    .values({
+      approvalId: 'a-sent',
+      kind: 'email.send',
+      payload: {},
+      idempotencyKey: 'k-sent',
+      notBefore: now,
+    })
+    .run();
+  db.insert(rules)
+    .values({ scope: 'global', kind: 'email.send', target: 'x@y.z', effect: 'allow' })
+    .run();
+  db.insert(memories)
+    .values([
+      { source: 'slack', fact: 'kept' },
+      { source: 'slack', fact: 'forgotten since' },
+    ])
+    .run();
+  const [kept] = db.select().from(memories).where(eq(memories.fact, 'kept')).all();
+
+  const manifest: RewindManifest = {
+    id: 'rw-1-aa',
+    checkpointId: 'v1',
+    writtenAt: now,
+    revokedDevices: ['d1'],
+    revokedRules: [1],
+    strictRules: [
+      {
+        kind: 'email.*',
+        target: 'spam@x.y',
+        effect: 'deny',
+        scope: 'global',
+        conversationId: null,
+      },
+    ],
+    sent: ['k-sent'],
+    ran: ['a-sent'],
+    liveMemoryIds: [kept?.id ?? -1],
+    revokedShares: [],
+    sourcesOff: ['slack'],
+  };
+  const counts = applyManifest(db, manifest);
+
+  assert.ok(db.select().from(devices).where(eq(devices.id, 'd1')).get()?.revokedAt);
+  assert.equal(
+    db.select().from(outbox).where(eq(outbox.idempotencyKey, 'k-sent')).get()?.status,
+    'sent',
+  );
+  assert.equal(db.select().from(approvals).where(eq(approvals.id, 'a-sent')).get()?.status, 'done');
+  assert.equal(
+    db.select().from(approvals).where(eq(approvals.id, 'a-open')).get()?.status,
+    'expired',
+  );
+  assert.ok(
+    db.select().from(rules).where(eq(rules.id, 1)).get()?.revokedAt,
+    'revoked rule stays revoked',
+  );
+  assert.ok(
+    db
+      .select()
+      .from(rules)
+      .all()
+      .some((r) => r.effect === 'deny' && r.target === 'spam@x.y' && !r.revokedAt),
+    'a stricter rule added since comes back',
+  );
+  assert.deepEqual(
+    db
+      .select()
+      .from(memories)
+      .all()
+      .map((m) => m.fact),
+    ['kept'],
+  );
+  assert.equal(counts.expired, 1);
+  assert.equal(counts.sent, 1);
+});
+
+test('add a device: only another paired device can approve; the code shows once approved', () => {
+  const { db } = setup();
+  db.insert(devices)
+    .values([
+      { id: 'web', name: 'web', platform: 'web', role: 'owner', tokenHash: 't-web' },
+      { id: 'phone', name: 'phone', platform: 'ios', role: 'owner', tokenHash: 't-phone' },
+    ])
+    .run();
+  const card = proposeDeviceCard(db, { requestedByDeviceId: 'web', label: 'iPad' });
+  assert.equal(card.kind, DEVICE_ADD);
+  const same = decide(db, card.id, 'once', 'web');
+  assert.equal(same.ok, false);
+  assert.equal(issuedCode(card.id), null);
+  const other = decide(db, card.id, 'once', 'phone');
+  assert.equal(other.ok, true);
+  const issued = issuedCode(card.id);
+  assert.ok(issued && /^\d{6}$/.test(issued.code));
+  const r = redeemPairingCode(db, { code: issued.code, name: 'iPad', platform: 'ios' });
+  assert.equal(r.ok, true);
+  // A viewer code needs no card (read-only).
+  assert.ok(createPairingCode(db, { role: 'viewer' }).code);
+});

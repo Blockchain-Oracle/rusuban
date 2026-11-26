@@ -204,3 +204,45 @@ export const CODE = {
   /** Rows a mini-app's data snapshot may carry per dataset. */
   appRowLimit: 500,
 } as const;
+
+/**
+ * Usage (PLAN C14). Model spend is an estimate from the provider's published standard prices
+ * (USD per million tokens, checked 2026-11-26 on openai.com/api/pricing); models without a price
+ * here are counted in tokens only. Every other service is counted in its own units.
+ */
+export const USAGE = {
+  pricesPerMTok: {
+    'gpt-5.5': { input: 5, cachedInput: 0.5, output: 30 },
+    'gpt-5.4-mini': { input: 0.75, cachedInput: 0.075, output: 4.5 },
+  } as Record<string, { input: number; cachedInput: number; output: number }>,
+  /** Background work skipped at the limit tries again after this long. */
+  pausedRetryMs: MS.hour,
+} as const;
+
+/** Routines (PLAN C13). */
+export const ROUTINES = {
+  /** Owner-set check intervals stay inside these bounds. */
+  minEveryMinutes: 5,
+  maxEveryMinutes: 24 * 60,
+  /** History rows kept per routine. */
+  historyKept: 30,
+  /** A switched-off check looks again this often (switching it on runs it at once). */
+  offRetryMs: 6 * MS.hour,
+  maxTitle: 80,
+  maxPrompt: 1_000,
+  /** Held pushes released at the end of quiet hours (more than this become one summary). */
+  heldPushesShown: 3,
+  heldPushesKept: 30,
+} as const;
+
+/** Rewind (PLAN C19, §2.8.1). */
+export const REWIND = {
+  /** Box folder holding rewind manifests. */
+  folder: 'Rewind',
+  /** Checkpoints shown on the Agent page. */
+  shown: 5,
+  /** The answer goes back to the app before the restore restarts the Sprite. */
+  restoreDelayMs: 1_500,
+  /** At boot, how long sends wait for the manifest check before overdue ones are held. */
+  bootCheckTimeoutMs: 30_000,
+} as const;

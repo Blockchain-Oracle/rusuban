@@ -462,6 +462,8 @@ export const memories = sqliteTable(
       .default({}),
     pineconeId: text('pinecone_id'),
     createdAt: createdAt(),
+    /** Switched off (S09): kept and shown, never recalled. */
+    offAt: integer('off_at'),
     deletedAt: integer('deleted_at'),
   },
   (t) => [index('memories_source_idx').on(t.source, t.deletedAt)],
@@ -838,4 +840,54 @@ export const shareLinks = sqliteTable(
     revokedAt: integer('revoked_at'),
   },
   (t) => [index('share_links_app_idx').on(t.appId)],
+);
+
+// ── S09: routines, their run history, the rewind manifest (PLAN C13, C19) ────
+
+/**
+ * When a routine runs: every day at a local time, on chosen weekdays at a local time, or every N
+ * minutes. Times are the owner's timezone (`settings.timezone`).
+ */
+export type RoutineSchedule =
+  | { type: 'daily'; time: string }
+  | { type: 'weekly'; days: number[]; time: string }
+  | { type: 'every'; minutes: number };
+
+export interface RoutineDefinition {
+  title: string;
+  /** The owner's own words: what to do each time. */
+  prompt: string;
+  schedule: RoutineSchedule;
+  /** `tell`: read and report only. `act`: may propose actions (each still asks, R2). */
+  does: 'tell' | 'act';
+  /** Stops after this time (epoch ms); null = until switched off. */
+  until: number | null;
+}
+
+/** Routines the owner wrote (C13). The brief, checks and watchers are listed beside them. */
+export const routines = sqliteTable('routines', {
+  id: text('id').primaryKey(),
+  definition: text('definition', { mode: 'json' }).$type<RoutineDefinition>().notNull(),
+  /** The definition before the last edit, for Edit with Undo. */
+  previous: text('previous', { mode: 'json' }).$type<RoutineDefinition>(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  conversationId: text('conversation_id').notNull(),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(nowMs),
+  deletedAt: integer('deleted_at'),
+});
+
+/** One row per timer run (routines, checks, watchers, follow-ups): the Routines history. */
+export const routineRuns = sqliteTable(
+  'routine_runs',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    /** `kind` or `kind:ref` of the timer that ran. */
+    key: text('key').notNull(),
+    at: integer('at').notNull().default(nowMs),
+    ms: integer('ms').notNull().default(0),
+    outcome: text('outcome').$type<'ok' | 'failed' | 'skipped'>().notNull(),
+    note: text('note'),
+  },
+  (t) => [index('routine_runs_key_at_idx').on(t.key, t.at)],
 );

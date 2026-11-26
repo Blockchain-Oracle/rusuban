@@ -1,5 +1,6 @@
 import type { GatewayClient } from '@rusuban/sprites';
 import type { Config } from '../config.ts';
+import { offNow } from '../core/sources.ts';
 
 /**
  * Composio tool execution through the gateway (PLAN §11b: Custom API connector "composio",
@@ -34,11 +35,21 @@ export interface ComposioCall {
   retries: 0 | 1;
 }
 
+/** The Rusuban source each toolkit belongs to (Connections can switch one off). */
+const TOOLKIT_SOURCE: Record<ComposioToolkit, string> = {
+  gmail: 'gmail',
+  googlecalendar: 'calendar',
+  googledrive: 'drive',
+};
+
 export async function composioExecute<T = unknown>(
   gw: GatewayClient,
   config: Config,
   call: ComposioCall,
 ): Promise<T> {
+  const source = TOOLKIT_SOURCE[call.toolkit];
+  if (offNow(source))
+    throw new ComposioError(call.slug, `${source} is disconnected in Rusuban (Connections)`);
   const account = config.COMPOSIO_ACCOUNTS[call.toolkit];
   if (!account) throw new ComposioError(call.slug, `no ${call.toolkit} account connected`);
   const res = await gw.json<ComposioResult<T>>('composio', `/api/v3.1/tools/execute/${call.slug}`, {

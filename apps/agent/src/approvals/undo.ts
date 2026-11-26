@@ -6,7 +6,7 @@ import type { Db } from '../db/client.ts';
 import { approvals, outbox } from '../db/schema.ts';
 import { hashOf } from './canonical.ts';
 import { UNDO_KIND } from './executor.ts';
-import { actionKind } from './kinds.ts';
+import { ACTION_KINDS } from './kinds.ts';
 import type { Approval } from './store.ts';
 
 /**
@@ -54,7 +54,10 @@ export function undo(db: Db, id: string, deviceId: string): UndoResult {
       }
 
       if (a.status !== 'done') return { result: 'not_possible', reason: `It is ${a.status}.` };
-      const spec = actionKind(a.kind);
+      // Rule and device cards aren't actions: remove a rule or a device on their own screens.
+      const spec = ACTION_KINDS.get(a.kind);
+      if (!spec)
+        return { result: 'not_possible', reason: 'Remove it on the Rules or Devices screen.' };
       const info = a.undo as Record<string, unknown> | null;
       if (!spec.compensate || !info) {
         return { result: 'not_possible', reason: spec.irreversible ?? "This can't be undone." };

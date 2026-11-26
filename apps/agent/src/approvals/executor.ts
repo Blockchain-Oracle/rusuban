@@ -5,6 +5,7 @@ import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
 import { gateway } from '../core/gateway.ts';
+import { sendsHeld } from '../core/hold.ts';
 import type { Db } from '../db/client.ts';
 import { approvals, outbox, sideEffects } from '../db/schema.ts';
 import { ComposioError } from '../integrations/composio.ts';
@@ -219,6 +220,8 @@ export async function processOutbox(
   /** Tests pass a gateway; on the Sprite it is discovered. */
   gwOverride?: GatewayClient | null,
 ): Promise<number> {
+  // Right after a cold start, nothing leaves until the Rewind check has run (§2.8.1).
+  if (sendsHeld()) return 0;
   const due = deps.db
     .select()
     .from(outbox)

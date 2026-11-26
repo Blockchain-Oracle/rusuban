@@ -1,6 +1,8 @@
 import { MS } from '@rusuban/shared';
+import { eq } from 'drizzle-orm';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
+import { localDayEnd, localParts, nextLocalTime } from '../../core/localtime.ts';
 import { sendPush } from '../../core/push.ts';
 import { getSetting } from '../../core/settings.ts';
 import { ensureTimer } from '../../core/timers.ts';
@@ -25,6 +27,8 @@ function moneyLine(open: Record<string, number>): string {
  * time in the owner's timezone, with a push. Honest: a source that failed to poll is named.
  */
 
+export { localDayEnd, nextLocalTime };
+
 export const DEFAULT_BRIEF_TIME = '08:00';
 const STALE_POLL_MS = 3 * MS.hour;
 const SOURCES: Record<string, string> = {
@@ -35,56 +39,6 @@ const SOURCES: Record<string, string> = {
   slack: 'Slack',
   box: 'Box',
 };
-
-/** The local date ("YYYY-MM-DD") and the zone's UTC offset at an instant. */
-function localParts(at: number, tz: string): { day: string; offsetMs: number } {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(at));
-  const get = (type: string) => parts.find((x) => x.type === type)?.value ?? '0';
-  const n = (type: string) => Number(get(type));
-  const asUtc = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
-  return {
-    day: `${get('year')}-${get('month')}-${get('day')}`,
-    offsetMs: asUtc - Math.floor(at / 1000) * 1000,
-  };
-}
-
-/**
- * The instant a wall-clock time (expressed as if it were UTC) happens in `tz`. The zone's offset
- * is taken at the target itself, not at "now", so a brief across a DST change still lands at the
- * owner's 08:00 (Codex S04 #13). Two passes settle the offset next to a transition.
- */
-function wallToInstant(wallMs: number, tz: string): number {
-  const first = wallMs - localParts(wallMs, tz).offsetMs;
-  return wallMs - localParts(first, tz).offsetMs;
-}
-
-/** Midnight that starts the owner's local day containing `now`, as wall-clock ms. */
-function localMidnightWall(now: number, tz: string): number {
-  const localNow = now + localParts(now, tz).offsetMs;
-  return localNow - (localNow % MS.day);
-}
-
-/** The next instant the wall clock in `tz` shows `hhmm`. */
-export function nextLocalTime(hhmm: string, tz: string, now = clock.now()): number {
-  const [h = 8, m = 0] = hhmm.split(':').map(Number);
-  const wall = localMidnightWall(now, tz) + (h * 60 + m) * MS.minute;
-  const at = wallToInstant(wall, tz);
-  return at > now ? at : wallToInstant(wall + MS.day, tz);
-}
-
-/** When the owner's local day that contains `now` ends. */
-export function localDayEnd(now: number, tz: string): number {
-  return wallToInstant(localMidnightWall(now, tz) + MS.day, tz);
-}
 
 export interface BriefBody {
   needsYou: string[];
@@ -176,9 +130,10 @@ onTimer('brief.daily', async (_t, { db, config }) => {
           .join(' · '),
         url: '/',
       },
-      { publicUrl: config.PUBLIC_URL },
+      // The owner picked this time, so it arrives even in quiet hours.
+      { publicUrl: config.PUBLIC_URL, scheduled: true },
     );
-    db.update(briefs).set({ pushedAt: clock.now() }).run();
+    db.update(briefs).set({ pushedAt: clock.now() }).where(eq(briefs.id, row.id)).run();
   }
   return nextLocalTime(time, tz);
 });

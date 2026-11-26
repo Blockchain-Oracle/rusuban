@@ -117,9 +117,18 @@ export interface GatewayClient {
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 
+/** Told about every finished gateway request (after retries), e.g. to count usage per service. */
+export type GatewayObserver = (call: {
+  provider: string;
+  path: string;
+  ok: boolean;
+  status: number | undefined;
+}) => void;
+
 export function createGatewayClient(
   list: GatewayList,
   fetchImpl: typeof fetch = fetch,
+  observe?: GatewayObserver,
 ): GatewayClient {
   const byProvider = new Map<string, GatewayConnection>();
   for (const c of list.connections) if (!byProvider.has(c.provider)) byProvider.set(c.provider, c);
@@ -147,6 +156,23 @@ export function createGatewayClient(
     provider: string,
     path: string,
     init: GatewayRequestInit = {},
+  ): Promise<Response> => {
+    try {
+      const res = await fetchOnce(provider, path, init);
+      observe?.({ provider, path, ok: true, status: res.status });
+      return res;
+    } catch (err) {
+      const status = err instanceof GatewayError ? err.status : undefined;
+      if (!(err instanceof GatewayError && err.kind === 'not_connected'))
+        observe?.({ provider, path, ok: false, status });
+      throw err;
+    }
+  };
+
+  const fetchOnce = async (
+    provider: string,
+    path: string,
+    init: GatewayRequestInit,
   ): Promise<Response> => {
     const { timeoutMs = GATEWAY.timeoutMs, retries = GATEWAY.readRetries, signal, ...rest } = init;
     const url = `${baseUrl(provider)}${path.startsWith('/') ? path : `/${path}`}`;

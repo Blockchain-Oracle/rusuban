@@ -1,6 +1,6 @@
 import { PINECONE } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import type { Db } from '../../db/client.ts';
@@ -121,17 +121,18 @@ export async function recall(
     const rows = db.$client
       .prepare(
         `select m.id, m.source, m.fact from memories_fts f join memories m on m.id = f.rowid
-         where memories_fts match ? and m.deleted_at is null order by rank limit ?`,
+         where memories_fts match ? and m.deleted_at is null and m.off_at is null
+         order by rank limit ?`,
       )
       .all(terms, k) as { id: number; source: string; fact: string }[];
     for (const r of rows) if (!out.has(r.id)) out.set(r.id, { ...r });
   }
-  // Drop anything forgotten since Pinecone last saw it.
+  // Drop anything forgotten or switched off since Pinecone last saw it.
   const live = new Set(
     db
       .select({ id: memories.id })
       .from(memories)
-      .where(isNull(memories.deletedAt))
+      .where(and(isNull(memories.deletedAt), isNull(memories.offAt)))
       .all()
       .map((r) => r.id),
   );
@@ -150,33 +151,154 @@ export function knownSources(db: Db): string[] {
     .map((r) => r.source);
 }
 
-/** Forget a whole source (C11): Pinecone namespace cleared (deleteAll, D25) and rows marked deleted. */
+/** Removes Pinecone records: some ids in a namespace, or the whole namespace (D25). */
+async function deleteVectors(
+  gw: GatewayClient | null,
+  namespace: string,
+  ids: string[] | 'all',
+): Promise<void> {
+  if (!gw?.has('pinecone')) return;
+  if (ids !== 'all' && ids.length === 0) return;
+  await gw.fetch('pinecone', `${base}/vectors/delete`, {
+    method: 'POST',
+    headers: { ...HEADERS, 'content-type': 'application/json' },
+    body: JSON.stringify(ids === 'all' ? { deleteAll: true, namespace } : { ids, namespace }),
+    retries: 0,
+  });
+}
+
+/**
+ * Forget a whole source (C11, R6): its Pinecone namespace cleared and its rows deleted here (the
+ * FTS index drops them through its triggers). Irreversible, and the card says so.
+ */
 export async function forgetSource(
   db: Db,
   gw: GatewayClient | null,
   source: string,
+  startedBy: 'you' | 'system' = 'you',
 ): Promise<number> {
-  if (gw?.has('pinecone')) {
-    await gw.fetch('pinecone', `${base}/vectors/delete`, {
-      method: 'POST',
-      headers: { ...HEADERS, 'content-type': 'application/json' },
-      body: JSON.stringify({ deleteAll: true, namespace: source }),
-      retries: 0,
-    });
-  }
-  const n = db
-    .update(memories)
-    .set({ deletedAt: clock.now() })
-    .where(and(eq(memories.source, source), isNull(memories.deletedAt)))
-    .run().changes;
+  await deleteVectors(gw, source, 'all');
+  const n = db.delete(memories).where(eq(memories.source, source)).run().changes;
   recordActivity(db, {
     kind: 'memory_forgotten',
     title: `Forgot everything from ${source} (${n} fact${n === 1 ? '' : 's'})`,
-    startedBy: 'you',
+    startedBy,
     outcome: 'done',
+    source,
     detail: { source, count: n },
   });
   return n;
+}
+
+export type MemoryRow = typeof memories.$inferSelect;
+
+/** The Memory screen: live facts, newest first, by source and words. */
+export function listMemories(
+  db: Db,
+  opts: { source?: string; q?: string; limit?: number } = {},
+): MemoryRow[] {
+  const words =
+    (opts.q ?? '')
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]{2,}/gu)
+      ?.slice(0, 6) ?? [];
+  return db
+    .select()
+    .from(memories)
+    .where(
+      and(
+        isNull(memories.deletedAt),
+        opts.source ? eq(memories.source, opts.source) : undefined,
+        ...words.map((w) => sql`lower(${memories.fact}) like ${`%${w}%`}`),
+      ),
+    )
+    .orderBy(desc(memories.id))
+    .limit(opts.limit ?? 200)
+    .all();
+}
+
+export function memorySources(db: Db): { source: string; count: number; off: number }[] {
+  return db
+    .select({
+      source: memories.source,
+      count: sql<number>`count(*)`,
+      off: sql<number>`sum(case when ${memories.offAt} is not null then 1 else 0 end)`,
+    })
+    .from(memories)
+    .where(isNull(memories.deletedAt))
+    .groupBy(memories.source)
+    .all();
+}
+
+function getMemory(db: Db, id: number): MemoryRow | undefined {
+  return db
+    .select()
+    .from(memories)
+    .where(and(eq(memories.id, id), isNull(memories.deletedAt)))
+    .get();
+}
+
+/** Edit a fact: the text here and in Pinecone (same record id, re-embedded). */
+export async function editMemory(
+  db: Db,
+  gw: GatewayClient | null,
+  id: number,
+  fact: string,
+): Promise<MemoryRow | null> {
+  const cur = getMemory(db, id);
+  if (!cur) return null;
+  const text = fact.trim().slice(0, 600);
+  const row = db
+    .update(memories)
+    .set({ fact: text, provenance: { ...cur.provenance, editedByOwner: clock.now() } })
+    .where(eq(memories.id, id))
+    .returning()
+    .get();
+  if (gw?.has('pinecone') && cur.pineconeId) {
+    try {
+      await gw.fetch(
+        'pinecone',
+        `${base}/records/namespaces/${encodeURIComponent(cur.source)}/upsert`,
+        {
+          method: 'POST',
+          headers: { ...HEADERS, 'content-type': 'application/x-ndjson' },
+          body: `${JSON.stringify({ _id: cur.pineconeId, [PINECONE.textField]: text, source: cur.source })}\n`,
+          retries: 1,
+        },
+      );
+    } catch {
+      // The local text is the truth; recall filters by it.
+    }
+  }
+  return row;
+}
+
+/** In use / Off: an off fact is kept and shown, never recalled. */
+export function setMemoryOff(db: Db, id: number, off: boolean): MemoryRow | null {
+  if (!getMemory(db, id)) return null;
+  return db
+    .update(memories)
+    .set({ offAt: off ? clock.now() : null })
+    .where(eq(memories.id, id))
+    .returning()
+    .get();
+}
+
+/** Forget one fact, here and in Pinecone. */
+export async function forgetMemory(db: Db, gw: GatewayClient | null, id: number): Promise<boolean> {
+  const cur = getMemory(db, id);
+  if (!cur) return false;
+  if (cur.pineconeId) await deleteVectors(gw, cur.source, [cur.pineconeId]);
+  db.delete(memories).where(eq(memories.id, id)).run();
+  recordActivity(db, {
+    kind: 'memory_forgotten',
+    title: 'Forgot a fact',
+    startedBy: 'you',
+    outcome: 'done',
+    source: cur.source,
+    detail: { memoryId: id },
+  });
+  return true;
 }
 
 export const memoryCount = (db: Db) =>

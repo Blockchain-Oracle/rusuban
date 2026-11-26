@@ -2,6 +2,7 @@ import { POLL_MINUTES } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { clock } from '../../core/clock.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
+import { offNow } from '../../core/sources.ts';
 import { onTimer, type WorkerContext } from '../../core/worker.ts';
 import { clip, minutes, toMs, withPoll } from './sources.ts';
 import { upsertItem } from './store.ts';
@@ -27,6 +28,7 @@ interface SlackMatch {
 }
 
 async function slack<T>(gw: GatewayClient, method: string, params: Record<string, string>) {
+  if (offNow('slack')) throw new Error('Slack is disconnected in Rusuban (Connections)');
   const res = await gw.json<T & { ok: boolean; error?: string }>(
     'slack',
     `/${method}?${new URLSearchParams(params)}`,

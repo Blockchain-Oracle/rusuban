@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { APPROVAL } from '@rusuban/shared';
 import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { createPairingCode } from '../auth/pairing.ts';
 import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
@@ -23,6 +24,63 @@ export type Approval = typeof approvals.$inferSelect;
 
 /** Kind of the card that turns an "Always allow" into a rule; decided from another device. */
 export const RULE_ADD = 'rule.add';
+/** Kind of the card that adds an owner device; decided from another device (§2.8.12). */
+export const DEVICE_ADD = 'device.add';
+/** Cards the requesting device can't approve itself. */
+const OTHER_DEVICE = new Set([RULE_ADD, DEVICE_ADD]);
+
+/**
+ * Pairing codes issued by approved "Add a device" cards, kept in memory only for their ten
+ * minutes (the database holds only the code's hash). A restart loses them: ask again.
+ */
+const issuedCodes = new Map<string, { code: string; expiresAt: number }>();
+
+export function issuedCode(approvalId: string): { code: string; expiresAt: number } | null {
+  const c = issuedCodes.get(approvalId);
+  if (!c) return null;
+  if (c.expiresAt <= clock.now()) {
+    issuedCodes.delete(approvalId);
+    return null;
+  }
+  return c;
+}
+
+export function proposeDeviceCard(
+  db: Db,
+  input: { requestedByDeviceId: string; label: string },
+): Approval {
+  const now = clock.now();
+  const card = db
+    .insert(approvals)
+    .values({
+      id: randomUUID(),
+      conversationId: null,
+      kind: DEVICE_ADD,
+      action: { role: 'owner', label: input.label, requestedByDeviceId: input.requestedByDeviceId },
+      payload: { role: 'owner', label: input.label },
+      actionHash: hashOf({ kind: DEVICE_ADD, label: input.label, at: now }),
+      equivalenceHash: hashOf({ kind: DEVICE_ADD, label: input.label, at: now }),
+      preview: {
+        title: 'Add a device that can act for you',
+        fields: [
+          { label: 'Device', value: input.label },
+          { label: 'Can', value: 'Approve cards, chat, change settings' },
+        ],
+        reasons: ['Confirm on a different paired device. The code shows on the device that asked.'],
+        undoWindowMs: 0,
+        irreversible: null,
+      },
+      basis: null,
+      remindAt: now + APPROVAL.remindAfterMs,
+      expiresAt: now + APPROVAL.expireAfterMs,
+      createdAt: now,
+    })
+    .returning()
+    .get();
+  scheduleApprovalTimers(db, card);
+  announce(db, card);
+  return card;
+}
 
 export interface ProposeInput {
   runId: string | null;
@@ -140,6 +198,9 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
         announce(tx as unknown as Db, old);
       }
       const auto = input.gate.verdict === 'run';
+      // An auto-run rests on the owner's earlier decision: the rule's own basis (§2.8.7, S09).
+      const basis =
+        auto && input.gate.ruleId ? ruleBasis(tx as unknown as Db, input.gate.ruleId) : null;
       const row = tx
         .insert(approvals)
         .values({
@@ -155,7 +216,7 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
           actionHash,
           equivalenceHash,
           preview: previewFor(spec, args, input.gate, input.resolved),
-          basis: input.basis,
+          basis: basis ?? input.basis,
           status: auto ? 'approved' : 'pending',
           decision: auto ? 'auto' : null,
           ruleId: input.gate.ruleId ?? null,
@@ -200,6 +261,63 @@ function enqueueSend(db: Db, approval: Approval, spec: ActionKind): number {
   return notBefore;
 }
 
+/** "Always allowed on 26 Nov: 'reply to Dana…'" — the decision a rule came from. */
+export function ruleBasis(db: Db, ruleId: number): string | null {
+  const rule = db.select().from(rules).where(eq(rules.id, ruleId)).get();
+  if (!rule) return null;
+  const origin = rule.originApprovalId ? getApproval(db, rule.originApprovalId) : undefined;
+  const when = new Date(rule.createdAt).toISOString().slice(0, 10);
+  const said = origin?.basis ? `: "${origin.basis.slice(0, 200)}"` : '';
+  return `Your rule from ${when} (${rule.scope === 'global' ? 'Always allow' : 'this conversation'})${said}`;
+}
+
+/**
+ * A rule the owner adds from the Rules screen that allows something without asking: like an
+ * "Always allow", it is a card only a different paired device can confirm (§2.8.12).
+ */
+export function proposeRuleCard(
+  db: Db,
+  input: { kind: string; target: string; requestedByDeviceId: string; note?: string },
+): Approval {
+  const spec = actionKind(input.kind);
+  const now = clock.now();
+  const card = db
+    .insert(approvals)
+    .values({
+      id: randomUUID(),
+      conversationId: null,
+      kind: RULE_ADD,
+      action: {
+        kind: input.kind,
+        target: input.target,
+        originApprovalId: null,
+        requestedByDeviceId: input.requestedByDeviceId,
+      },
+      payload: { kind: input.kind, target: input.target, effect: 'allow' },
+      actionHash: hashOf({ kind: RULE_ADD, kind2: input.kind, target: input.target, at: now }),
+      equivalenceHash: hashOf({ kind: RULE_ADD, kind2: input.kind, target: input.target }),
+      preview: {
+        title: 'Always allow this without asking',
+        fields: [
+          { label: 'Action', value: spec.title },
+          { label: 'For', value: input.target },
+        ],
+        reasons: ['Added on the Rules screen. Confirm on a different paired device.'],
+        undoWindowMs: 0,
+        irreversible: null,
+      },
+      basis: input.note ?? null,
+      remindAt: now + APPROVAL.remindAfterMs,
+      expiresAt: now + APPROVAL.expireAfterMs,
+      createdAt: now,
+    })
+    .returning()
+    .get();
+  scheduleApprovalTimers(db, card);
+  announce(db, card);
+  return card;
+}
+
 export type DecideResult =
   | { ok: true; approval: Approval; sendAt?: number; ruleCard?: Approval }
   | { ok: false; reason: 'not_found' | 'not_pending' | 'expired' | 'same_device' };
@@ -222,7 +340,7 @@ export function decide(
       if (current.status !== 'pending') return { ok: false, reason: 'not_pending' };
       if (current.expiresAt <= now) return { ok: false, reason: 'expired' };
 
-      if (current.kind === RULE_ADD) {
+      if (OTHER_DEVICE.has(current.kind)) {
         const requestedBy = (current.action as { requestedByDeviceId?: string })
           .requestedByDeviceId;
         if (decision !== 'deny' && decision !== 'handled' && requestedBy === deviceId)
@@ -240,6 +358,20 @@ export function decide(
       if (!updated) return { ok: false, reason: 'not_pending' };
       announce(tx as unknown as Db, updated);
       if (status !== 'approved') return { ok: true, approval: updated };
+
+      if (updated.kind === DEVICE_ADD) {
+        const a = updated.action as { label: string };
+        const issued = createPairingCode(tx as unknown as Db, { role: 'owner', label: a.label });
+        issuedCodes.set(updated.id, issued);
+        const done = tx
+          .update(approvals)
+          .set({ status: 'done', result: { codeIssued: true, expiresAt: issued.expiresAt } })
+          .where(eq(approvals.id, id))
+          .returning()
+          .get();
+        if (done) announce(tx as unknown as Db, done);
+        return { ok: true, approval: done ?? updated };
+      }
 
       if (updated.kind === RULE_ADD) {
         const r = updated.action as { kind: string; target: string; originApprovalId: string };
@@ -330,7 +462,8 @@ export async function edit(
   ctx: ExecContext | null,
 ): Promise<ProposeResult | { status: 'not_pending' } | { status: 'target_gone' }> {
   const current = getApproval(db, id);
-  if (current?.status !== 'pending' || current.kind === RULE_ADD) return { status: 'not_pending' };
+  if (current?.status !== 'pending' || OTHER_DEVICE.has(current.kind))
+    return { status: 'not_pending' };
   const spec = actionKind(current.kind);
   const nextArgs = spec.schema.parse({ ...current.action, ...args }) as Record<string, unknown>;
   let resolved: Resolved | null = null;

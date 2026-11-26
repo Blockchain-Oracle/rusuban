@@ -5,7 +5,10 @@ import { runCli } from './cli.ts';
 import { loadConfig } from './config.ts';
 import { recordActivity } from './core/activity.ts';
 import { gateway } from './core/gateway.ts';
+import { setFallbackZone } from './core/localtime.ts';
 import { vapidKeys } from './core/push.ts';
+import { reconcileAtBoot } from './core/rewind.ts';
+import { loadSourcesOff } from './core/sources.ts';
 import { closeAllStreams } from './core/streams.ts';
 import { ensureSystemTimers } from './core/system.ts';
 import { createWorker, recoverAtBoot } from './core/worker.ts';
@@ -18,10 +21,13 @@ import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
 import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.ts';
 import { ensureMoneyTimers } from './modules/money/scan.ts';
+import { installRoutinePolicy } from './modules/routines/routines.ts';
 
 const config = loadConfig();
 const db = openDb(dbFile(config.DATA_DIR));
 const log = (msg: string) => console.log(msg);
+setFallbackZone(config.OWNER_TIMEZONE);
+loadSourcesOff(db);
 
 const command = process.argv[2];
 if (command) process.exit(await runCli(db, config, process.argv.slice(2)));
@@ -51,7 +57,11 @@ recordActivity(db, {
   },
 });
 
+// Nothing is sent until the Rewind check has read the newest manifest from Box (§2.8.1).
+const rewound = reconcileAtBoot(db, log);
+installRoutinePolicy(config);
 const worker = createWorker({ db, config, log });
+void rewound.then(() => worker.kick('rewind-check')).catch(() => {});
 wireCalls(db, config, log);
 wireErrands(db, config, log);
 wireCode(db, config, () => gateway(db, log), log);

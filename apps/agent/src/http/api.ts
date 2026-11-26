@@ -1,5 +1,5 @@
 import { STREAM } from '@rusuban/shared';
-import { desc, eq, lt } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
@@ -8,7 +8,7 @@ import { recordActivity } from '../core/activity.ts';
 import { follow, GLOBAL_STREAM, latestSeq } from '../core/events.ts';
 import { sendPush, vapidKeys } from '../core/push.ts';
 import { closeDeviceStreams, trackStream } from '../core/streams.ts';
-import { activity, pushReceipts, pushTokens } from '../db/schema.ts';
+import { pushReceipts, pushTokens } from '../db/schema.ts';
 import { approvalRoutes } from './approvals.ts';
 import { callRoutes } from './calls.ts';
 import { chatRoutes } from './chat.ts';
@@ -19,6 +19,7 @@ import { itemRoutes } from './items.ts';
 import { moneyRoutes } from './money.ts';
 import { deviceView } from './pair.ts';
 import { watcherRoutes } from './watchers.ts';
+import { youRoutes } from './you.ts';
 
 /** Bearer device token on every /api route (PLAN §2.7). */
 const auth =
@@ -47,8 +48,6 @@ const pushTokenBody = z.discriminatedUnion('kind', [
     }),
   }),
 ]);
-
-const ACTIVITY_PAGE_MAX = 100;
 
 export function apiRoutes(deps: Deps) {
   const { db, config } = deps;
@@ -108,19 +107,6 @@ export function apiRoutes(deps: Deps) {
         untrack();
       }
     });
-  });
-
-  app.get('/activity', (c) => {
-    const before = Number(c.req.query('before') ?? 0);
-    const limit = Math.min(Number(c.req.query('limit') ?? 50) || 50, ACTIVITY_PAGE_MAX);
-    const rows = db
-      .select()
-      .from(activity)
-      .where(before > 0 ? lt(activity.id, before) : undefined)
-      .orderBy(desc(activity.id))
-      .limit(limit)
-      .all();
-    return c.json({ items: rows, nextBefore: rows.length === limit ? rows.at(-1)?.id : null });
   });
 
   app.get('/devices', (c) => c.json({ items: listDevices(db).map(deviceView) }));
@@ -198,6 +184,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', watcherRoutes(deps));
   app.route('/', errandRoutes(deps));
   app.route('/', codeRoutes(deps));
+  app.route('/', youRoutes(deps));
 
   return app;
 }
