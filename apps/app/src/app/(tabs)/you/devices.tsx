@@ -107,7 +107,7 @@ function AddDevice() {
         <Field
           value={label}
           onChangeText={setLabel}
-          placeholder="Name it: Abu's iPad"
+          placeholder="Name it: Kitchen iPad"
           className="flex-1"
         />
         <Pill
