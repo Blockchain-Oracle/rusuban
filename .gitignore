@@ -31,3 +31,7 @@ apps/site/public/install.sh
 
 # Owner notes, kept local
 SETUP.md
+
+# Mac app build output
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { markAlive, openStream } from './api';
+import { desktopEvent } from './desktop';
 import { queryClient } from './query';
 import { useSession } from './session';
 
@@ -33,6 +34,8 @@ export function parseBlock(block: string): SseEvent | null {
 type Row = { id: string; [k: string]: unknown };
 
 function apply(event: string, payload: unknown) {
+  // Inside the Mac app: notes and cards become native notifications (lib/desktop.ts).
+  desktopEvent(event, payload);
   switch (event) {
     case 'approval': {
       const a = payload as Row & { status: string };

@@ -97,7 +97,10 @@ export function chatRoutes({ db, worker }: Deps) {
     const id = c.req.param('id');
     if (!db.select().from(conversations).where(eq(conversations.id, id)).get())
       return c.json({ error: 'not_found' }, 404);
-    return c.json({ items: conversationMessages(db, id) });
+    // `?last=N`: only the newest N (the Mac app reads the note it is about to show).
+    const last = Number(c.req.query('last'));
+    const items = conversationMessages(db, id);
+    return c.json({ items: last > 0 && last < 100 ? items.slice(-last) : items });
   });
 
   return app;

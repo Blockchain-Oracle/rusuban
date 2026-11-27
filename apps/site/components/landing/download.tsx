@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { APK_URL, APP_URL, TESTFLIGHT_URL } from '@/lib/site';
+import { APK_URL, APP_URL, MAC_DMG_URL, TESTFLIGHT_URL } from '@/lib/site';
 import { Logo, Mark } from './ui';
 
 type Platform = 'iphone' | 'android' | 'web' | 'mac';
@@ -15,6 +15,8 @@ interface Card {
   cta: string;
   /** What to say when there is nothing to install yet. */
   wait?: string;
+  /** A short how-to under the button. */
+  note?: string;
 }
 
 const CARDS: Card[] = [
@@ -47,10 +49,10 @@ const CARDS: Card[] = [
     id: 'mac',
     title: 'Mac',
     logo: 'apple',
-    line: 'A menu-bar app with native notifications.',
-    href: null,
-    cta: '',
-    wait: 'Coming soon. The web app works on your Mac today.',
+    line: 'For Apple silicon Macs (M1 or later), macOS 13 or newer. What needs you sits in the menu bar, with native notifications.',
+    href: MAC_DMG_URL,
+    cta: 'Download for Mac',
+    note: 'First open: right-click Rusuban in Applications and choose Open (it isn’t notarized by Apple yet).',
   },
 ];
 
@@ -95,12 +97,15 @@ export function DownloadCards() {
             </div>
           </div>
           {c.href ? (
-            <a
-              href={c.href}
-              className="rounded-xl bg-primary px-4 py-2.5 text-center text-[15px] font-medium text-white transition hover:brightness-110"
-            >
-              {c.cta}
-            </a>
+            <div className="flex flex-col gap-2">
+              <a
+                href={c.href}
+                className="rounded-xl bg-primary px-4 py-2.5 text-center text-[15px] font-medium text-white transition hover:brightness-110"
+              >
+                {c.cta}
+              </a>
+              {c.note ? <p className="text-[12px] leading-5 text-muted">{c.note}</p> : null}
+            </div>
           ) : (
             <p className="rounded-xl bg-tab px-4 py-2.5 text-center text-[14px] text-muted">
               {c.wait}

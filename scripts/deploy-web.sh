@@ -13,6 +13,9 @@ ROOT=/data/rusuban
 RUSUBAN_SITE="$SITE" RUSUBAN_APP="$APP" pnpm release
 (cd apps/site && rm -rf out && NEXT_PUBLIC_SITE_URL="$SITE" NEXT_PUBLIC_APP_URL="$APP" pnpm build)
 (cd apps/app && rm -rf dist-web && pnpm export:web)
+# The Mac app's disk image (built with `pnpm --filter @rusuban/desktop build`) ships with the site.
+DMG=$(ls -t apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg 2>/dev/null | head -1 || true)
+if [ -n "$DMG" ]; then mkdir -p apps/site/out/releases && cp "$DMG" apps/site/out/releases/Rusuban-mac-arm64.dmg; fi
 
 ssh "$HOST" "mkdir -p $ROOT/site $ROOT/app"
 # No --delete: a tab opened before this deploy still finds the hashed chunks it was built with, and

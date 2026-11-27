@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "rusuban-web",
+  "description": "What the Rusuban web app may ask of the Mac: the menu-bar count and notifications. Nothing else (no files, no shell).",
+  "windows": ["main"],
+  "remote": { "urls": ["https://app.rusuban.xyz/*"] },
+  "permissions": ["core:default", "allow-set-needs-you", "allow-notify"]
+}

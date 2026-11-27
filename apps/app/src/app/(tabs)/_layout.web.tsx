@@ -21,6 +21,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
+import { DesktopBridge } from '@/components/desktop-bridge';
 import { GetAppNudge } from '@/components/get-app';
 import { LogoTile } from '@/components/logo-tile';
 import { TrialGate, TrialPill } from '@/components/trial';
@@ -54,6 +55,7 @@ export default function WebTabsLayout() {
   if (role === 'viewer') return <Redirect href="/viewer" />;
   return (
     <TrialGate>
+      <DesktopBridge />
       <Shell />
     </TrialGate>
   );
