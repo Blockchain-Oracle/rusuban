@@ -4,6 +4,7 @@ import { markAlive, openStream } from './api';
 import { desktopEvent } from './desktop';
 import { queryClient } from './query';
 import { useSession } from './session';
+import { play } from './sounds';
 
 /**
  * The global live feed: one SSE connection while the app is in the foreground,
@@ -33,6 +34,17 @@ export function parseBlock(block: string): SseEvent | null {
 
 type Row = { id: string; [k: string]: unknown };
 
+/**
+ * One chime per new card that needs you, only for one that just arrived (the feed also replays
+ * older events after a reconnect, and those stay silent).
+ */
+const chimed = new Set<string>();
+function chimeIfNew(id: string, createdAt: unknown) {
+  if (chimed.has(id)) return;
+  chimed.add(id);
+  if (typeof createdAt === 'number' && Date.now() - createdAt < 30_000) play('notify');
+}
+
 function apply(event: string, payload: unknown) {
   // Inside the Mac app: notes and cards become native notifications (lib/desktop.ts).
   desktopEvent(event, payload);
@@ -40,6 +52,7 @@ function apply(event: string, payload: unknown) {
     case 'approval': {
       const a = payload as Row & { status: string };
       queryClient.setQueryData(['approval', a.id], a);
+      if (a.status === 'pending') chimeIfNew(a.id, a.createdAt);
       void queryClient.invalidateQueries({ queryKey: ['case'] });
       void queryClient.invalidateQueries({ queryKey: ['errand'] });
       void queryClient.invalidateQueries({ queryKey: ['call'] });

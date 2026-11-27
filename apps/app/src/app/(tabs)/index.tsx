@@ -15,6 +15,7 @@ import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
 import { starterText, Thread, toUi, useHistory, useStarters } from '@/components/thread/thread';
+import { Tour } from '@/components/tour';
 import { TrialPill, TryInboxCard } from '@/components/trial';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
@@ -76,6 +77,7 @@ export default function Home() {
           </View>
           {wide ? <Rail /> : null}
         </View>
+        {history.data ? <Tour /> : null}
       </SafeAreaView>
     </DottedCanvas>
   );

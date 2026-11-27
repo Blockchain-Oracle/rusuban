@@ -19,19 +19,22 @@ import {
   Search,
   Sun,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Mark } from '@/components/brand/mark';
 import { BrandLogo } from '@/components/brand-logo';
 import { LogoTile } from '@/components/logo-tile';
 import { StepsSection } from '@/components/thread/steps-section';
+import { TypedText } from '@/components/typewriter';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { brandFromDomain, brandOf } from '@/lib/brands';
 import { cn } from '@/lib/cn';
+import { claimTyping, useFirstRun } from '@/lib/first-run';
 import { timeAgo } from '@/lib/format';
 import { type Item, SOURCE_LOGO, useItemAction, usePreparing } from '@/lib/items';
 import { useAgent } from '@/lib/session';
+import { play } from '@/lib/sounds';
 
 /** What the agent offers next on a note (the agent's fixed words, see NOTE_ACTIONS). */
 export type NoteAction =
@@ -144,6 +147,12 @@ export function NoteCard({
   const act = useItemAction();
   const preparing = usePreparing();
   const [settled, setSettled] = useState<string | null>(null);
+  // A note that just arrived types itself in (once); the tour, when open, holds it back.
+  const [fresh] = useState(() => (note ? claimTyping(message.id, note.at ?? at) : false));
+  const { tourOpen } = useFirstRun();
+  useEffect(() => {
+    if (fresh) play('receive');
+  }, [fresh]);
   if (!note) return null;
   const text = message.parts
     .filter((p) => p.type === 'text')
@@ -216,9 +225,12 @@ export function NoteCard({
             href ? 'active:opacity-80' : '',
           )}
         >
-          <Text selectable className="text-[15.5px] leading-[23px] text-ink">
-            {text}
-          </Text>
+          <TypedText
+            text={text}
+            active={fresh}
+            paused={tourOpen}
+            className="text-[15.5px] leading-[23px] text-ink"
+          />
         </Pressable>
         {note.related?.length ? <Related ids={note.related} /> : null}
         {note.itemId && preparing.data?.has(note.itemId) ? (

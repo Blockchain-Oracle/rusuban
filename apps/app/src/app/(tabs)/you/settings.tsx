@@ -5,8 +5,10 @@ import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill, Segmented, SwitchRow } from '@/components/you-ui';
 import { type Appearance, setAppearance, useAppearance } from '@/lib/appearance';
+import { setSounds, useFirstRun } from '@/lib/first-run';
 import { enablePush } from '@/lib/push';
 import { useAgent } from '@/lib/session';
+import { play } from '@/lib/sounds';
 import { useNotificationsOff, useSaveSettings, useSettings } from '@/lib/you';
 
 const PROVIDER_NAME: Record<string, string> = {
@@ -24,6 +26,7 @@ export default function SettingsScreen() {
   const save = useSaveSettings();
   const pushOff = useNotificationsOff();
   const appearance = useAppearance();
+  const firstRun = useFirstRun();
   const s = q.data;
   const [name, setName] = useState('');
   const [tz, setTz] = useState('');
@@ -157,6 +160,15 @@ export default function SettingsScreen() {
               />
               {pushNote ? <Text className="text-[13px] text-muted">{pushNote}</Text> : null}
             </View>
+            <SwitchRow
+              label="Sounds"
+              hint="A soft sound when you send, when your agent answers, and when a card needs you."
+              value={firstRun.prefs.sounds}
+              onChange={(on) => {
+                setSounds(on);
+                if (on) play('receive');
+              }}
+            />
           </Card>
 
           <Card title="Models">

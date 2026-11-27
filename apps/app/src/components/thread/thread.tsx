@@ -39,6 +39,7 @@ import { LogoTile } from '@/components/logo-tile';
 import { Markdown } from '@/components/markdown';
 import { NoteCard, noteOf } from '@/components/thread/note-card';
 import { StepsSection } from '@/components/thread/steps-section';
+import { Suggestions } from '@/components/thread/suggestions';
 import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
 import { APP_NAMES } from '@/lib/app-logos';
@@ -46,8 +47,10 @@ import { useApproval } from '@/lib/approvals';
 import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
 import { workspaceIdOf } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
+import { useFirstRun } from '@/lib/first-run';
 import { streamingFetch } from '@/lib/net';
 import { useAgent, useSession } from '@/lib/session';
+import { play } from '@/lib/sounds';
 
 export interface Row {
   id: string;
@@ -423,9 +426,24 @@ export function Thread({
     const t = text.trim();
     if (!t || busy) return;
     setText('');
+    play('send');
     void chat.sendMessage({ text: t, ...(attached ? { metadata: { itemId: attached } } : {}) });
     setAttached(undefined);
   };
+  /** A suggested task runs as written, the way the owner would have typed it. */
+  const sendNow = (t: string) => {
+    if (busy) return;
+    play('send');
+    void chat.sendMessage({ text: t });
+  };
+  // The answer finished arriving: one soft chime.
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busy && !chat.error) play('receive');
+    wasBusy.current = busy;
+  }, [busy, chat.error]);
+  const { prefs } = useFirstRun();
+  const suggest = starters && !talked && !prefs.suggestionsHidden;
 
   const now = Date.now();
   // Wide enough for the starters to wrap into rows instead of scrolling sideways.
@@ -446,7 +464,7 @@ export function Thread({
         contentContainerStyle={{ maxWidth: width }}
       >
         {header}
-        {visible.length === 0 ? empty : null}
+        {visible.length === 0 && !suggest ? empty : null}
         {visible.map((m) => {
           const at = times[m.id] ?? now;
           const day = dayLabel(at);
@@ -463,6 +481,7 @@ export function Thread({
             </View>
           );
         })}
+        {suggest ? <Suggestions onSend={sendNow} onFill={(t) => ask(t)} /> : null}
         {busy ? (
           <View className="flex-row items-center gap-2 self-start rounded-full bg-tab-card px-3 py-1.5">
             <View className="h-1.5 w-1.5 rounded-full bg-primary" />
@@ -497,7 +516,7 @@ export function Thread({
             })}
           </View>
         ) : null}
-        {starters && !talked && !text ? (
+        {starters && !talked && !text && !suggest ? (
           <ScrollView
             horizontal={!roomy}
             scrollEnabled={!roomy}
