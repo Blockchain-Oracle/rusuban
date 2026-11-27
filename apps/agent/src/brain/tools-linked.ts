@@ -111,7 +111,7 @@ export function linkedTools(s: RunScope) {
       inputSchema: z.object({ app: appSlug, request: z.string().trim().min(1).max(200) }),
       execute: async ({ app, request }) => {
         const row = activeApp(s.db, app);
-        if (!row) return { error: notConnected(s, app) };
+        if (!row) return { error: notConnected(s, app), connect: { slug: app } };
         const tools = await findTools(s.gw, { toolkit: app, query: request });
         if (!tools.length)
           return {
@@ -139,7 +139,7 @@ export function linkedTools(s: RunScope) {
       }),
       execute: async ({ app, tool: slug, arguments: args }) => {
         const row = activeApp(s.db, app);
-        if (!row) return { error: notConnected(s, app) };
+        if (!row) return { error: notConnected(s, app), connect: { slug: app } };
         const checked = await checkedTool(s, app, slug, args);
         if ('error' in checked) return { error: checked.error };
         if (toolEffect(app, checked.tool) !== 'read')
@@ -180,7 +180,7 @@ export function linkedTools(s: RunScope) {
       }),
       execute: async ({ app, tool: slug, arguments: args, why }, { toolCallId }) => {
         const row = activeApp(s.db, app);
-        if (!row) return { error: notConnected(s, app) };
+        if (!row) return { error: notConnected(s, app), connect: { slug: app } };
         const checked = await checkedTool(s, app, slug, args);
         if ('error' in checked) return { error: checked.error };
         const effect = toolEffect(app, checked.tool);

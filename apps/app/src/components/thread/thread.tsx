@@ -39,6 +39,7 @@ import { NoteCard, noteOf } from '@/components/thread/note-card';
 import { StepsSection } from '@/components/thread/steps-section';
 import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
+import { APP_NAMES } from '@/lib/app-logos';
 import { useApproval } from '@/lib/approvals';
 import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
 import { cn } from '@/lib/cn';
@@ -113,6 +114,14 @@ const READ_LABEL: Record<string, string> = {
   build_mini_app: 'Started building a live page',
   memory_search: 'Checked what it remembers',
   remember: 'Remembered that',
+  find_app_tool: 'Looked for the right tool',
+  read_app: 'Read from an app',
+};
+
+/** A connected app's name from its slug (the Apps list knows it; otherwise the slug, capitalised). */
+const appName = (i: Record<string, unknown>) => {
+  const slug = typeof i.app === 'string' ? i.app : '';
+  return APP_NAMES.get(slug) ?? (slug ? slug.charAt(0).toUpperCase() + slug.slice(1) : 'An app');
 };
 
 interface ToolStep {
@@ -207,8 +216,31 @@ const TOOL_LOOK: Record<
   },
 };
 
-function ToolIcon({ name, size }: { name: string; size: number }) {
-  const look = TOOL_LOOK[name];
+/** Tools on a connected app take that app's logo and name from their input. */
+function lookOf(name: string, input: Record<string, unknown> = {}) {
+  if (name === 'find_app_tool' || name === 'read_app')
+    return {
+      service: appName(input),
+      slug: typeof input.app === 'string' ? input.app : undefined,
+      icon: undefined,
+      title: () =>
+        name === 'read_app'
+          ? `Read from ${appName(input)}`
+          : `Looked for how to ${quoted(input.request) ?? 'do it'} in ${appName(input)}`,
+    };
+  return TOOL_LOOK[name];
+}
+
+function ToolIcon({
+  name,
+  size,
+  input,
+}: {
+  name: string;
+  size: number;
+  input?: Record<string, unknown>;
+}) {
+  const look = lookOf(name, input);
   if (look?.slug) return <LogoTile slug={look.slug} name={look.service} size={size} />;
   const Icon = look?.icon ?? Search;
   return (
@@ -228,7 +260,7 @@ function ToolIcon({ name, size }: { name: string; size: number }) {
 function ToolSteps({ steps }: { steps: ToolStep[] }) {
   const live = steps.find((s) => !s.done);
   const titleOf = (s: ToolStep) =>
-    TOOL_LOOK[s.name]?.title(s.input ?? {}) ?? READ_LABEL[s.name] ?? 'Working';
+    lookOf(s.name, s.input)?.title(s.input ?? {}) ?? READ_LABEL[s.name] ?? 'Working';
   const label = live
     ? `${READ_LABEL[live.name] ?? 'Working'}…`
     : steps.length === 1
@@ -239,10 +271,10 @@ function ToolSteps({ steps }: { steps: ToolStep[] }) {
       label={label}
       rows={steps.map((s, i) => ({
         key: `${s.name}-${i}`,
-        group: TOOL_LOOK[s.name]?.service ?? s.name,
-        icon: (size) => <ToolIcon name={s.name} size={size} />,
+        group: lookOf(s.name, s.input)?.service ?? s.name,
+        icon: (size) => <ToolIcon name={s.name} size={size} input={s.input} />,
         title: titleOf(s),
-        subtitle: TOOL_LOOK[s.name]?.service,
+        subtitle: lookOf(s.name, s.input)?.service,
         live: !s.done,
       }))}
     />
@@ -549,6 +581,12 @@ function Message({ message: m }: { message: UIMessage }) {
       );
       return;
     }
+    const connect = (part.output as { connect?: { slug?: unknown } } | undefined)?.connect?.slug;
+    if (typeof connect === 'string' && /^[a-z0-9_]{2,60}$/.test(connect)) {
+      flush(key);
+      blocks.push(<ConnectChip key={key} slug={connect} />);
+      return;
+    }
     const link = (part.output as { link?: unknown } | undefined)?.link;
     if (typeof link === 'string' && LINK.test(link)) {
       flush(key);
@@ -586,6 +624,23 @@ function LinkChip({ link, name }: { link: string; name: string }) {
     >
       <ArrowUpRight size={13} color="#097BFF" />
       <Text className="text-[13px] text-ink">{LINK_LABEL[name] ?? 'Open'}</Text>
+    </Pressable>
+  );
+}
+
+/** The agent needs an app that isn't connected: one tap to Apps, already searched for it. */
+function ConnectChip({ slug }: { slug: string }) {
+  const name = APP_NAMES.get(slug) ?? slug.charAt(0).toUpperCase() + slug.slice(1);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/you/apps', params: { q: slug } })}
+      accessibilityRole="link"
+      className="flex-row items-center gap-2.5 self-start rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-3.5 active:opacity-80"
+    >
+      <LogoTile slug={slug} name={name} size={24} />
+      <Text className="text-[13px] text-ink">
+        Connect <Text className="font-sans-medium text-[13px] text-primary">{name}</Text>
+      </Text>
     </Pressable>
   );
 }

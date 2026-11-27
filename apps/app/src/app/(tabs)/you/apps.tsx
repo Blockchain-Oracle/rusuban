@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import {
   Check,
   ExternalLink,
@@ -36,7 +37,9 @@ import { timeAgo } from '@/lib/format';
  */
 export default function AppsScreen() {
   const mine = useApps();
-  const [query, setQuery] = useState('');
+  // Opened from a "Connect Notion" chip in chat: already searched for it.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(typeof q === 'string' ? q : '');
   const search = useDebounced(query.trim(), 300);
   const [category, setCategory] = useState<string | null>(null);
   const catalog = useCatalog(search, search ? null : category);
