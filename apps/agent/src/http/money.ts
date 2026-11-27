@@ -17,6 +17,7 @@ import {
   resolveCase,
   setCaseStage,
 } from '../modules/money/cases.ts';
+import { listPayments, subscriptions } from '../modules/money/payments.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const resolveBody = z.object({ amount: z.string().trim().max(40).optional() });
@@ -31,6 +32,16 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
       ...moneySummary(db),
       lastScanAt: getSetting<number>(db, 'money.scan.lastAt'),
       scanning: Boolean(getSetting(db, 'money.scan.resume')),
+    }),
+  );
+
+  // Payments: every charge, failure, refund and renewal found in Gmail, and what keeps charging.
+  app.get('/payments', (c) =>
+    c.json({
+      items: listPayments(db),
+      subscriptions: subscriptions(db),
+      lastScanAt: getSetting<number>(db, 'payments.scan.lastAt'),
+      scanning: Boolean(getSetting(db, 'payments.scan.resume')),
     }),
   );
 
@@ -100,6 +111,7 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
   /** "Scan my inbox": the scanner runs on the next drain, which this request starts. */
   app.post('/money/scan', async (c) => {
     scheduleTimer(db, { kind: 'money.scan', dueAt: clock.now() });
+    scheduleTimer(db, { kind: 'payments.scan', dueAt: clock.now() });
     void worker.kick('money.scan');
     return c.json({ ok: true }, 202);
   });

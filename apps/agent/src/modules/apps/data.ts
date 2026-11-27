@@ -1,7 +1,8 @@
 import { CODE } from '@rusuban/shared';
 import { and, desc, eq } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
-import { activity, calls, cases, codeTasks, items, watchers } from '../../db/schema.ts';
+import { activity, calls, cases, codeTasks, items, payments, watchers } from '../../db/schema.ts';
+import { subscriptions } from '../money/payments.ts';
 
 /**
  * What a mini-app may see. Each dataset is a fixed, read-only projection of
@@ -311,6 +312,92 @@ export const DATASETS = {
           prUrl: t.prUrl,
           createdAt: t.createdAt,
         })),
+  },
+  payments: {
+    label: 'Payments: merchants, amounts, dates, card last 4 and status',
+    schema: {
+      merchant: 'string',
+      product: 'string | null — plan or product',
+      amountMinor: 'number — minor units (cents)',
+      currency: 'string — ISO code',
+      status: 'string — paid | failed | refunded | upcoming',
+      recurring: 'boolean',
+      period: 'string | null — week | month | year',
+      cardLast4: 'string | null',
+      at: 'number — epoch ms',
+      paidLater: 'boolean — a failed payment that went through later',
+    },
+    sample: () => [
+      {
+        merchant: 'Sample Streaming',
+        product: 'Premium',
+        amountMinor: 1299,
+        currency: 'USD',
+        status: 'paid',
+        recurring: true,
+        period: 'month',
+        cardLast4: '4242',
+        at: t0,
+        paidLater: false,
+      },
+      {
+        merchant: 'Demo Cloud',
+        product: null,
+        amountMinor: 500,
+        currency: 'USD',
+        status: 'failed',
+        recurring: true,
+        period: 'month',
+        cardLast4: '4242',
+        at: t0 + 3 * DAY,
+        paidLater: true,
+      },
+    ],
+    read: (db) =>
+      db
+        .select()
+        .from(payments)
+        .orderBy(desc(payments.occurredAt))
+        .limit(CODE.appRowLimit)
+        .all()
+        .map((p) => ({
+          merchant: p.merchant,
+          product: p.product,
+          amountMinor: p.amountMinor,
+          currency: p.currency,
+          status: p.status,
+          recurring: p.recurring,
+          period: p.period,
+          cardLast4: p.cardLast4,
+          at: p.occurredAt,
+          paidLater: Boolean(p.paidLaterBy),
+        })),
+  },
+  subscriptions: {
+    label: 'Subscriptions: what keeps charging, how much and when next',
+    schema: {
+      merchant: 'string',
+      product: 'string | null',
+      amountMinor: 'number — minor units (cents)',
+      currency: 'string — ISO code',
+      period: 'string | null — week | month | year',
+      lastPaidAt: 'number | null — epoch ms',
+      nextAt: 'number | null — epoch ms, the next expected charge',
+      payments: 'number — charges seen',
+    },
+    sample: () => [
+      {
+        merchant: 'Sample Streaming',
+        product: 'Premium',
+        amountMinor: 1299,
+        currency: 'USD',
+        period: 'month',
+        lastPaidAt: t0,
+        nextAt: t0 + 30 * DAY,
+        payments: 3,
+      },
+    ],
+    read: (db) => subscriptions(db).map((s) => ({ ...s, merchantDomain: undefined })),
   },
 } satisfies Record<string, Dataset>;
 

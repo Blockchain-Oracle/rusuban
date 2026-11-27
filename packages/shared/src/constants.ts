@@ -102,6 +102,25 @@ export const APPS = {
   maxConnected: { trial: 3, kept: 15, own: 50 },
 } as const;
 
+/**
+ * Payments (R4b): every charge, failed payment, refund and renewal found in Gmail, as one row
+ * each even when two senders report it (a merchant receipt and a bank alert).
+ */
+export const PAYMENTS = {
+  firstScanDays: 90,
+  /** Emails read per scan page (each is one model call). */
+  page: 40,
+  concurrency: 3,
+  scanEveryHours: 6,
+  /** Two reports of the same amount, currency and card this close together are one payment. */
+  twinWindowMs: 2 * MS.day,
+  /** A failed payment followed by a paid one of the same amount this soon was paid after all. */
+  paidLaterWindowMs: 10 * MS.day,
+  /** Characters of an email the model reads. */
+  textChars: 4_000,
+  listMax: 200,
+} as const;
+
 export const WATCHER_MIN_CADENCE_MINUTES = 15;
 export const ITEM_HIDE_DAYS = 30;
 

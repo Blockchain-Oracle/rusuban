@@ -178,7 +178,7 @@ export function publicRoutes({ db, config }: Deps) {
           .slice(0, WAITING_SHOWN)
           .map((p) => ({ ask: ASK_VERB[p.kind] ?? 'do something', at: p.at })),
       },
-      money: { openCount: m.openCount, owed: fmt(m.open), recovered: fmt(m.recovered) },
+      money: { openCount: m.owedCount, owed: fmt(m.open), recovered: fmt(m.recovered) },
       jobs: {
         watchers: n(
           db.select({ n: count() }).from(watchers).where(eq(watchers.status, 'active')).get(),

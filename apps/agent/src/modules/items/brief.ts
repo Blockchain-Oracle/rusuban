@@ -72,7 +72,8 @@ export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
       source: label,
       reason: status[key]?.ok ? 'not checked in the last 3 hours' : 'it failed when last checked',
     }));
-  const { openCount, open } = moneySummary(db);
+  // The brief's money line is what's owed back; charges coming show on the Money card.
+  const { owedCount: openCount, open } = moneySummary(db);
   return {
     needsYou: needs.map((i) => i.id),
     canWait,

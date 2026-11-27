@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { MONEY, MS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { generateText, type LanguageModel, Output } from 'ai';
-import { desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
@@ -95,32 +95,75 @@ export function caseTimeline(db: Db, id: string): CaseEvent[] {
 }
 
 /** Totals for the Money card: open amounts and recovered amounts, per currency. */
+/** Money owed back to the owner; a price rise or a trial is a charge coming, never "owed". */
+export const OWED_KINDS: readonly CaseKind[] = ['refund_owed', 'duplicate_charge', 'delay_claim'];
+const COMING_KINDS: readonly CaseKind[] = ['bill_increase', 'trial_converting'];
+const COMING_SHOWN = 5;
+
+/**
+ * The Money headline. `open` is only what is owed back (refunds, double charges, delay claims),
+ * so a price rise can never inflate it; price rises and trials about to bill come as `coming`,
+ * each with its merchant and amount; warranties are counted on their own.
+ */
 export function moneySummary(db: Db) {
   const rows = db
     .select({
       stage: cases.stage,
+      kind: cases.kind,
       currency: cases.currency,
       amount: sql<number>`coalesce(sum(${cases.amountMinor}), 0)`,
       recovered: sql<number>`coalesce(sum(${cases.recoveredMinor}), 0)`,
       n: sql<number>`count(*)`,
     })
     .from(cases)
-    .groupBy(cases.stage, cases.currency)
+    .groupBy(cases.stage, cases.kind, cases.currency)
     .all();
   const open: Record<string, number> = {};
   const recovered: Record<string, number> = {};
   let openCount = 0;
+  let owedCount = 0;
   let unknownAmounts = 0;
+  let warranties = 0;
   for (const r of rows) {
     if (OPEN.includes(r.stage)) {
       openCount += r.n;
-      if (r.currency) open[r.currency] = (open[r.currency] ?? 0) + r.amount;
-      else unknownAmounts += r.n;
+      if (OWED_KINDS.includes(r.kind)) {
+        owedCount += r.n;
+        if (r.currency) open[r.currency] = (open[r.currency] ?? 0) + r.amount;
+        else unknownAmounts += r.n;
+      } else if (r.kind === 'warranty') warranties += r.n;
     }
     if (r.stage === 'resolved' && r.currency)
       recovered[r.currency] = (recovered[r.currency] ?? 0) + r.recovered;
   }
-  return { open, recovered, openCount, unknownAmounts };
+  const coming = db
+    .select({
+      id: cases.id,
+      kind: cases.kind,
+      merchant: cases.merchant,
+      merchantDomain: cases.merchantDomain,
+      amountMinor: cases.amountMinor,
+      currency: cases.currency,
+      deadline: cases.deadline,
+      summary: cases.summary,
+    })
+    .from(cases)
+    .where(and(inArray(cases.stage, [...OPEN]), inArray(cases.kind, [...COMING_KINDS])))
+    .orderBy(desc(cases.updatedAt))
+    .all();
+  return {
+    /** Owed back to you, by currency (refunds, double charges, delay claims). */
+    open,
+    owedCount,
+    recovered,
+    /** Every open case, of any kind. */
+    openCount,
+    unknownAmounts,
+    warranties,
+    /** Charges coming: price rises and trials about to bill. */
+    coming: coming.slice(0, COMING_SHOWN),
+    comingCount: coming.length,
+  };
 }
 
 export function addCaseEvent(

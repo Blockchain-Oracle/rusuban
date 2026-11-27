@@ -31,6 +31,7 @@ import { driveQuote } from '../modules/items/prep.ts';
 import { recall, remember } from '../modules/memory/memory.ts';
 import { formatMoney } from '../modules/money/amount.ts';
 import { listCases } from '../modules/money/cases.ts';
+import { listPayments, subscriptions } from '../modules/money/payments.ts';
 import { createRoutine } from '../modules/routines/routines.ts';
 import { scheduleSchema, scheduleText } from '../modules/routines/schedule.ts';
 import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
@@ -67,6 +68,7 @@ export const READ_TOOLS = [
   'drive_search',
   'memory_search',
   'money_cases',
+  'payments',
   'inbox_items',
   'web_search',
   'web_read',
@@ -221,6 +223,47 @@ function readTools(s: RunScope) {
         }));
         // Merchant names and summaries came from emails: data, like any read.
         return untrusted('money', `cases:${which}`, rows);
+      },
+    }),
+    payments: tool({
+      description:
+        "The owner's payments found in Gmail (receipts, charges, failed payments, refunds, renewals): merchant, product, amount, date, card last 4, status; plus what keeps charging (subscriptions with their next charge). Filter by merchant words or days back.",
+      inputSchema: z.object({
+        merchant: z.string().trim().max(60).optional(),
+        days: z.number().int().min(1).max(365).default(90),
+        subscriptionsOnly: z.boolean().default(false),
+      }),
+      execute: async ({ merchant, days, subscriptionsOnly }) => {
+        const since = Date.now() - days * 86_400_000;
+        const match = (m: string) => !merchant || m.toLowerCase().includes(merchant.toLowerCase());
+        const subs = subscriptions(s.db)
+          .filter((x) => match(x.merchant))
+          .map((x) => ({
+            merchant: x.merchant,
+            product: x.product,
+            amount: formatMoney({ minor: x.amountMinor, currency: x.currency }),
+            period: x.period,
+            lastPaid: x.lastPaidAt ? new Date(x.lastPaidAt).toISOString().slice(0, 10) : null,
+            next: x.nextAt ? new Date(x.nextAt).toISOString().slice(0, 10) : null,
+          }));
+        const rows = subscriptionsOnly
+          ? []
+          : listPayments(s.db)
+              .filter((p) => p.occurredAt >= since && match(p.merchant))
+              .slice(0, 40)
+              .map((p) => ({
+                merchant: p.merchant,
+                product: p.product,
+                amount: formatMoney({ minor: p.amountMinor, currency: p.currency }),
+                status: p.status + (p.paidLaterBy ? ' (paid later)' : ''),
+                date: new Date(p.occurredAt).toISOString().slice(0, 10),
+                card: p.cardLast4 ? `•••• ${p.cardLast4}` : null,
+              }));
+        // Merchant names came from emails: data, like any read.
+        return untrusted('money', `payments:${merchant ?? 'all'}`, {
+          payments: rows,
+          subscriptions: subs,
+        });
       },
     }),
     inbox_items: tool({

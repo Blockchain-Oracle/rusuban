@@ -941,3 +941,49 @@ export const linkedApps = sqliteTable('linked_apps', {
   connectedAt: integer('connected_at'),
   updatedAt: integer('updated_at').notNull().default(nowMs),
 });
+
+// ── R4b: payments ───────────────────────────────────────────────
+
+export type PaymentStatus = 'paid' | 'failed' | 'refunded' | 'upcoming';
+export type PaymentPeriod = 'week' | 'month' | 'year';
+
+/**
+ * One row per payment found in Gmail: a receipt, a charge, a failed payment, a refund, a renewal
+ * notice. The amount and card are kept only when code found them in the email itself. A second
+ * email about the same payment (a bank alert beside the merchant's receipt) joins `sources`.
+ */
+export const payments = sqliteTable(
+  'payments',
+  {
+    id: text('id').primaryKey(),
+    merchant: text('merchant').notNull(),
+    merchantDomain: text('merchant_domain'),
+    product: text('product'),
+    amountMinor: integer('amount_minor').notNull(),
+    currency: text('currency').notNull(),
+    status: text('status').$type<PaymentStatus>().notNull(),
+    recurring: integer('recurring', { mode: 'boolean' }).notNull().default(false),
+    period: text('period').$type<PaymentPeriod>(),
+    cardLast4: text('card_last4'),
+    occurredAt: integer('occurred_at').notNull(),
+    messageId: text('message_id').notNull(),
+    threadId: text('thread_id'),
+    /** Every email that reported this payment (message ids). */
+    sources: text('sources', { mode: 'json' }).$type<string[]>().notNull().default([]),
+    /** A failed payment that went through later: the paid one's id. */
+    paidLaterBy: text('paid_later_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('payments_at_idx').on(t.occurredAt),
+    index('payments_amount_idx').on(t.currency, t.amountMinor, t.occurredAt),
+  ],
+);
+
+/** Emails the payment scanner already read, and what it decided. */
+export const paymentChecks = sqliteTable('payment_checks', {
+  messageId: text('message_id').primaryKey(),
+  verdict: text('verdict').notNull(),
+  paymentId: text('payment_id'),
+  at: integer('at').notNull().default(nowMs),
+});
