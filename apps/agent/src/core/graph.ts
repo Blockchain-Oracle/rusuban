@@ -12,7 +12,7 @@ import { isCloud } from './mode.ts';
  * renders the active ones where they matter instead of hiding things silently.
  */
 
-export type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work';
+export type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work' | 'routines';
 
 export interface Condition {
   id: string;
@@ -47,7 +47,21 @@ export const CONDITIONS = {
     copy: "This month's limit is reached; checks, notes and routines are paused",
     fix: 'place:/you/usage',
     fixCopy: 'Raise the limit',
-    where: ['home', 'inbox'],
+    where: ['home', 'inbox', 'routines'],
+    level: 'warning',
+  },
+  'trial-allowance': {
+    copy: "This trial's AI allowance is used up, so chat, notes and checks have stopped",
+    fix: 'place:/keep',
+    fixCopy: 'Keep it with your email',
+    where: ['home', 'inbox', 'routines'],
+    level: 'warning',
+  },
+  'cloud-allowance': {
+    copy: "This month's AI allowance for your agent is used up, so chat, notes and checks have stopped until next month",
+    fix: 'site:/docs/self-hosting',
+    fixCopy: 'Set up your own',
+    where: ['home', 'inbox', 'routines'],
     level: 'warning',
   },
   'prep-off': {
@@ -90,7 +104,15 @@ export async function activeConditions(
   if (!gw || !gw.has('typesafe')) ids.push('no-jev');
   if (!gw || !['openai', 'anthropic', 'ollama', 'gemini'].some((p) => gw.has(p)))
     ids.push('no-brain');
-  if (overLimit(db)) ids.push('monthly-limit');
+  // On Rusuban Cloud the limit is the shared allowance, not one the owner set and can raise.
+  if (overLimit(db))
+    ids.push(
+      !isCloud()
+        ? 'monthly-limit'
+        : _config.WORKSPACE_KIND === 'kept'
+          ? 'cloud-allowance'
+          : 'trial-allowance',
+    );
   if (!prepEnabled(db)) ids.push('prep-off');
   if (gw && !gw.has('ollama') && !isCloud()) ids.push('ollama-off');
   if (gw && !gw.has('elevenlabs')) ids.push('no-calls');

@@ -13,7 +13,7 @@ const MONO = Platform.select({
   default: 'ui-monospace, Menlo, monospace',
 });
 
-type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work';
+type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work' | 'routines';
 
 interface Condition {
   id: string;

@@ -42,8 +42,9 @@ export const CLOUD = {
   trialsPerIpPerDay: 10,
   liveTrialsMax: 40,
   /** AI spend each workspace may use in a month (USD). */
-  trialCapUsd: 0.25,
-  keptCapUsd: 1,
+  /** AI spend a trial may use (about 50 chat turns on the fast model). */
+  trialCapUsd: 2,
+  keptCapUsd: 5,
   /** A workspace process stops after this long without a request (it starts again on the next). */
   idleStopMs: 20 * 60_000,
   /** Workspaces that get the tick while their owner is away (and how many may be started for it). */

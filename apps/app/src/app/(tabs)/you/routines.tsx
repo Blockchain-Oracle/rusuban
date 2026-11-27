@@ -2,6 +2,7 @@ import { type Href, router } from 'expo-router';
 import { History, Play, Plus, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
+import { ConditionBanners } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import {
@@ -59,6 +60,8 @@ export default function RoutinesScreen() {
         <Pill label="New routine" icon={Plus} tone="primary" onPress={() => setCreating(true)} />
       }
     >
+      {/* Over the AI allowance nothing below runs on its own: say so above the switches. */}
+      <ConditionBanners where="routines" />
       {creating ? <Editor onDone={() => setCreating(false)} /> : null}
       {q.isLoading ? <Loading /> : null}
       {GROUPS.map((g) => {
