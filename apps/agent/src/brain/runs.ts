@@ -3,10 +3,11 @@ import { MODEL, STREAM } from '@rusuban/shared';
 import {
   createAgentUIStream,
   createUIMessageStreamResponse,
-  hasToolCall,
   isStepCount,
   type LanguageModel,
+  type StopCondition,
   ToolLoopAgent,
+  type ToolSet,
   type UIMessage,
   type UIMessageChunk,
 } from 'ai';
@@ -37,6 +38,19 @@ import { newDelimiter, wrapUntrusted } from './untrusted.ts';
  * an outcome event) and writes exactly one assistant message; every chunk goes to the event log,
  * so a client can replay the active run from its first chunk. One active run per chat.
  */
+
+const PROPOSE_NAMES = new Set<string>(Object.values(PROPOSE_TOOLS));
+/**
+ * A run ends once a card is waiting for the owner (or a rule of theirs queued the action). A
+ * proposal that didn't make a card (the thread wasn't found, the input was wrong, a rule blocked
+ * it) lets the agent go on and say so, instead of ending in silence.
+ */
+const proposalWaiting: StopCondition<ToolSet> = ({ steps }) =>
+  (steps.at(-1)?.toolResults ?? []).some((r) => {
+    if (!PROPOSE_NAMES.has(r.toolName)) return false;
+    const status = (r.output as { status?: string } | undefined)?.status;
+    return status === 'pending_approval' || status === 'auto_approved';
+  });
 
 export type RunRow = typeof runs.$inferSelect;
 export type MessageRow = typeof messages.$inferSelect;
@@ -430,7 +444,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
             : '') +
           (prep ? PREP_INSTRUCTIONS : ''),
         tools,
-        stopWhen: [hasToolCall(...Object.values(PROPOSE_TOOLS)), isStepCount(MODEL.maxSteps)],
+        stopWhen: [proposalWaiting, isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,
       });
     let snapshot: UIMessage | undefined;
