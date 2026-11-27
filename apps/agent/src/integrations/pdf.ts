@@ -29,17 +29,32 @@ export async function pdfFromBytes(bytes: Uint8Array): Promise<PdfText> {
   return { pages, totalPages };
 }
 
+/** Redirects followed for one PDF (each hop is checked like the first address). */
+const MAX_REDIRECTS = 5;
+
 export async function readPdf(raw: string): Promise<PdfText> {
-  const url = await publicPage(raw);
+  let url = await publicPage(raw);
   if (!url) throw new Error('Only public http(s) PDFs can be read');
-  const res = await fetch(url, {
-    redirect: 'follow',
-    headers: {
-      'user-agent': 'Rusuban-research/1.0 (+https://rusuban.xyz)',
-      accept: 'application/pdf',
-    },
-    signal: AbortSignal.timeout(45_000),
-  });
+  const signal = AbortSignal.timeout(45_000);
+  let res: Response;
+  // Redirects one at a time: a public link must not be able to send the agent to a private
+  // address (the agent fetches PDFs itself; pages are fetched by Firecrawl or Browserbase).
+  for (let hop = 0; ; hop++) {
+    res = await fetch(url, {
+      redirect: 'manual',
+      headers: {
+        'user-agent': 'Rusuban-research/1.0 (+https://rusuban.xyz)',
+        accept: 'application/pdf',
+      },
+      signal,
+    });
+    const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (!next) break;
+    if (hop >= MAX_REDIRECTS) throw new Error('The PDF link redirects too many times');
+    await res.body?.cancel();
+    url = await publicPage(new URL(next, url).toString());
+    if (!url) throw new Error('The PDF link redirects to an address that is not public');
+  }
   if (!res.ok) throw new Error(`The PDF answered ${res.status}`);
   const size = Number(res.headers.get('content-length') ?? 0);
   if (size > PDF_MAX_BYTES) throw new Error('The PDF is too large to read');
