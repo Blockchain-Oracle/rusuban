@@ -12,7 +12,7 @@ ROOT=/data/rusuban
 
 RUSUBAN_SITE="$SITE" RUSUBAN_APP="$APP" pnpm release
 (cd apps/site && rm -rf out && NEXT_PUBLIC_SITE_URL="$SITE" NEXT_PUBLIC_APP_URL="$APP" pnpm build)
-(cd apps/app && rm -rf dist && pnpm export:web)
+(cd apps/app && rm -rf dist-web && pnpm export:web)
 
 ssh "$HOST" "mkdir -p $ROOT/site $ROOT/app"
 # No --delete: a tab opened before this deploy still finds the hashed chunks it was built with, and
@@ -21,7 +21,7 @@ ssh "$HOST" "mkdir -p $ROOT/site $ROOT/app"
 rsync -az --exclude /install.sh --exclude /releases/latest.json apps/site/out/ "$HOST:$ROOT/site/"
 rsync -az apps/site/out/releases/latest.json "$HOST:$ROOT/site/releases/latest.json"
 rsync -az apps/site/out/install.sh "$HOST:$ROOT/site/install.sh"
-rsync -az apps/app/dist/ "$HOST:$ROOT/app/"
+rsync -az apps/app/dist-web/ "$HOST:$ROOT/app/"
 # Hashed bundles and tarballs no build has produced for two weeks are gone for good.
 ssh "$HOST" "find $ROOT/app/_expo $ROOT/site/_next -type f -mtime +14 -delete 2>/dev/null; \
   find $ROOT/site/releases -name 'rusuban-v*.tgz' -mtime +14 -delete 2>/dev/null; true"
