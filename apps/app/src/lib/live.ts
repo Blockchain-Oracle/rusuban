@@ -34,7 +34,16 @@ export function parseBlock(block: string): SseEvent | null {
 
 type Row = { id: string; [k: string]: unknown };
 
-const WORK_EVENTS = new Set(['code', 'code_task', 'errand', 'mini_app', 'watcher', 'call', 'case']);
+const WORK_EVENTS = new Set([
+  'code',
+  'code_task',
+  'errand',
+  'mini_app',
+  'watcher',
+  'call',
+  'case',
+  'research',
+]);
 
 /**
  * One chime per new card that needs you, only for one that just arrived (the feed also replays
@@ -81,6 +90,12 @@ function apply(event: string, payload: unknown) {
     case 'brief':
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
+    case 'research': {
+      const r = payload as { id?: string };
+      if (r.id) void queryClient.invalidateQueries({ queryKey: ['research', r.id] });
+      else void queryClient.invalidateQueries({ queryKey: ['research'] });
+      break;
+    }
     case 'errand': {
       const e = payload as { id?: string };
       if (e.id) void queryClient.invalidateQueries({ queryKey: ['errand', e.id] });

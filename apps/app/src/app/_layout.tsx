@@ -234,6 +234,14 @@ function Shell() {
           }
         />
         <Stack.Screen
+          name="research/[id]"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : NATIVE_SHEET
+          }
+        />
+        <Stack.Screen
           name="errand/[id]"
           options={
             Platform.OS === 'web'

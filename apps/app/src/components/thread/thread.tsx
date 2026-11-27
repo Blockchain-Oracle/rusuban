@@ -10,11 +10,13 @@ import {
   Coins,
   Copy,
   Eye,
+  FileText,
   GitPullRequest,
   Globe,
   Inbox,
   LayoutGrid,
   Mail,
+  Paperclip,
   Phone,
   Plus,
   Repeat,
@@ -50,6 +52,7 @@ import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
 import { workspaceIdOf } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
 import { onAgentAsk } from '@/lib/compose';
+import { ATTACH_ERROR, AttachError, type Attached, canAttach, pickAndUpload } from '@/lib/files';
 import { useFirstRun } from '@/lib/first-run';
 import { streamingFetch } from '@/lib/net';
 import { useAgent, useSession } from '@/lib/session';
@@ -135,6 +138,9 @@ const READ_LABEL: Record<string, string> = {
   remember: 'Remembered that',
   find_app_tool: 'Looked for the right tool',
   read_app: 'Read from an app',
+  start_research: 'Started research',
+  browse: 'Started looking at the site',
+  read_file: 'Read the file',
 };
 
 /** A step whose tool answered "didn't start" says so, never "Started…". */
@@ -143,6 +149,8 @@ const FAILED_LABEL: Record<string, string> = {
   build_mini_app: 'Couldn’t start a live page',
   create_watcher: 'Couldn’t set up the watcher',
   schedule_routine: 'Couldn’t set up the routine',
+  start_research: 'Couldn’t start the research',
+  browse: 'Couldn’t open the site',
 };
 
 /** A connected app's name from its slug (the Apps list knows it; otherwise the slug, capitalised). */
@@ -411,6 +419,23 @@ export function Thread({
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const input = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [attached, setAttached] = useState(itemId);
+  // A file the owner attached (uploaded already; only its text lives on the agent).
+  const [file, setFile] = useState<Attached | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const attachOk = canAttach();
+  const attach = async () => {
+    setMenu(false);
+    setFileError(null);
+    try {
+      const f = await pickAndUpload(agent, () => setUploading(true));
+      if (f) setFile(f);
+    } catch (err) {
+      setFileError(ATTACH_ERROR[err instanceof AttachError ? err.code : 'failed'] ?? null);
+    } finally {
+      setUploading(false);
+    }
+  };
   // Starters fill an empty conversation (or the agent thread's lone welcome); once there is
   // anything else, they live behind the + button in the composer.
   const talked = chat.messages.length > 1;
@@ -432,12 +457,18 @@ export function Thread({
     setTimeout(() => input.current?.focus(), 50);
   };
   const send = () => {
-    const t = text.trim();
-    if (!t || busy) return;
+    // A file on its own still sends: the agent reads it and says what it is.
+    const t = text.trim() || (file ? 'Read this file.' : '');
+    if (!t || busy || uploading) return;
     setText('');
     play('send');
-    void chat.sendMessage({ text: t, ...(attached ? { metadata: { itemId: attached } } : {}) });
+    const metadata = {
+      ...(attached ? { itemId: attached } : {}),
+      ...(file ? { fileId: file.id, fileName: file.name } : {}),
+    };
+    void chat.sendMessage({ text: t, ...(attached || file ? { metadata } : {}) });
     setAttached(undefined);
+    setFile(null);
   };
   /** A suggested task runs as written, the way the owner would have typed it. */
   const sendNow = (t: string) => {
@@ -520,9 +551,19 @@ export function Thread({
         className="mx-auto w-full gap-2 px-5 pb-4"
         style={{ maxWidth: width, paddingBottom: 16 + tabBarRoom }}
       >
-        {starters && talked && menu ? (
+        {menu ? (
           <View className="gap-0.5 self-start rounded-[18px] border border-line bg-surface p-1.5 shadow-sm">
-            {starterList.map((s) => {
+            {attachOk ? (
+              <Pressable
+                onPress={() => void attach()}
+                className="flex-row items-center gap-2.5 rounded-xl px-3 py-2 active:bg-tab-card web:hover:bg-tab-card"
+              >
+                <Paperclip size={15} color="#097BFF" strokeWidth={2.2} />
+                <Text className="text-[14px] text-ink">Attach a file</Text>
+                <Text className="text-[12px] text-muted">PDF, text, CSV</Text>
+              </Pressable>
+            ) : null}
+            {(starters && talked ? starterList : []).map((s) => {
               const Icon = s.icon;
               return (
                 <Pressable
@@ -563,18 +604,30 @@ export function Thread({
           </ScrollView>
         ) : null}
         {attached ? <ItemChip itemId={attached} onRemove={() => setAttached(undefined)} /> : null}
+        {file || uploading ? (
+          <FileChip
+            name={file?.name ?? 'Reading the file…'}
+            pages={file?.pages ?? null}
+            onRemove={file ? () => setFile(null) : undefined}
+          />
+        ) : null}
+        {fileError ? <Text className="px-1 text-[13px] text-danger">{fileError}</Text> : null}
         <View
           className={cn(
             'flex-row items-end gap-2 rounded-[22px] border border-line bg-surface p-2',
-            starters && talked ? 'pl-2' : 'pl-4',
+            (starters && talked) || attachOk ? 'pl-2' : 'pl-4',
           )}
         >
-          {starters && talked ? (
+          {(starters && talked) || attachOk ? (
             <Pressable
               onPress={() => setMenu((v) => !v)}
               accessibilityRole="button"
               accessibilityLabel={
-                menu ? 'Close the starters' : 'Start something: research, watch, call…'
+                menu
+                  ? 'Close the menu'
+                  : starters && talked
+                    ? 'Attach a file, or start something: research, watch, call…'
+                    : 'Attach a file'
               }
               className="h-10 w-10 items-center justify-center rounded-[14px] active:bg-tab-card web:hover:bg-tab-card"
             >
@@ -604,18 +657,66 @@ export function Thread({
             onPress={busy ? () => void chat.stop() : send}
             className={cn(
               'h-10 w-10 items-center justify-center rounded-[14px]',
-              text.trim() || busy ? 'bg-primary' : 'bg-tab-card',
+              text.trim() || file || busy ? 'bg-primary' : 'bg-tab-card',
             )}
           >
             {busy ? (
               <Square size={16} color="#FFFFFF" />
             ) : (
-              <ArrowUp size={18} color={text.trim() ? '#FFFFFF' : '#A3A3A3'} />
+              <ArrowUp size={18} color={text.trim() || file ? '#FFFFFF' : '#A3A3A3'} />
             )}
           </Pressable>
         </View>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** A file attached to a message, or waiting above the composer. The name is plain text. */
+function FileChip({
+  name,
+  pages,
+  onRemove,
+  tone = 'surface',
+}: {
+  name: string;
+  pages: number | null;
+  onRemove?: () => void;
+  tone?: 'surface' | 'onPrimary';
+}) {
+  const on = tone === 'onPrimary';
+  return (
+    <View
+      className={cn(
+        'flex-row items-center gap-2 self-start rounded-lg py-1 pl-1.5 pr-2',
+        on ? 'bg-white/15' : 'bg-tab-card',
+      )}
+    >
+      <View
+        className={cn(
+          'h-6 w-6 items-center justify-center rounded-md',
+          on ? 'bg-white/20' : 'bg-primary/10',
+        )}
+      >
+        <FileText size={13} color={on ? '#FFFFFF' : '#097BFF'} />
+      </View>
+      <Text
+        className={cn('max-w-[240px] text-[13px]', on ? 'text-primary-ink' : 'text-ink')}
+        numberOfLines={1}
+      >
+        {name}
+      </Text>
+      {pages ? (
+        <Text className={cn('text-[12px]', on ? 'text-primary-ink/75' : 'text-muted')}>
+          {pages} page{pages === 1 ? '' : 's'}
+        </Text>
+      ) : null}
+      {onRemove ? (
+        <Pressable onPress={onRemove} hitSlop={8} accessibilityLabel="Remove the file">
+          <X size={13} color="#A3A3A3" />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -655,9 +756,18 @@ function Message({ message: m }: { message: UIMessage }) {
       | { data?: { itemId?: string } }
       | undefined;
     const about = itemPart?.data?.itemId ?? (m.metadata as { itemId?: string } | undefined)?.itemId;
+    // The file it carried: a data part from the agent, or the send metadata before that arrives.
+    const filePart = m.parts.find((p) => p.type === 'data-file') as
+      | { data?: { name?: string | null } }
+      | undefined;
+    const fileName =
+      filePart?.data?.name ?? (m.metadata as { fileName?: string } | undefined)?.fileName;
     return (
       <View className="max-w-[85%] gap-2 self-end rounded-[20px] rounded-br-[6px] bg-primary px-4 py-3">
         {about ? <ItemChip itemId={about} tone="onPrimary" /> : null}
+        {filePart || fileName ? (
+          <FileChip name={fileName ?? 'A file'} pages={null} tone="onPrimary" />
+        ) : null}
         <Text selectable className="text-[15px] leading-6 text-primary-ink">
           {text}
         </Text>
@@ -775,11 +885,13 @@ function AnswerFrame({ text, children }: { text: string; children: ReactNode }) 
 }
 
 /** Only the app's own screens: a tool output is never allowed to send the owner elsewhere. */
-const LINK = /^\/(code|mini-app|watcher|errand|call|case)\/[\w-]{1,80}$/;
+const LINK = /^\/(code|mini-app|watcher|errand|call|case|research)\/[\w-]{1,80}$/;
 const LINK_LABEL: Record<string, string> = {
   start_code_task: 'Open the code task',
   build_mini_app: 'Open the live page',
   create_watcher: 'Open the watcher',
+  start_research: 'Open the research',
+  browse: 'Watch it browse',
 };
 
 function LinkChip({ link, name }: { link: string; name: string }) {

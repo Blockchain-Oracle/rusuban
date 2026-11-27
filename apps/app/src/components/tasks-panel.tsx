@@ -10,6 +10,7 @@ import {
   Plus,
   Receipt,
   Repeat,
+  Search,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -23,7 +24,7 @@ import { useAgent } from '@/lib/session';
 type Status = 'needs_input' | 'ready' | 'working' | 'idle' | 'done' | 'failed';
 interface Task {
   id: string;
-  kind: 'code' | 'errand' | 'watcher' | 'call' | 'page' | 'case';
+  kind: 'code' | 'errand' | 'watcher' | 'call' | 'page' | 'case' | 'research';
   title: string;
   status: Status;
   at: number;
@@ -43,6 +44,7 @@ const ICON = {
   call: Phone,
   page: LayoutGrid,
   case: Receipt,
+  research: Search,
 } as const;
 
 const STATUS: Record<Status, { word: string; dot: string }> = {

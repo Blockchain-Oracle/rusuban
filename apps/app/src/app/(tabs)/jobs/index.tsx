@@ -54,6 +54,7 @@ import {
   useMoney,
   useScan,
 } from '@/lib/money';
+import { useResearchList, useStartResearch } from '@/lib/research';
 import {
   ERRAND_STATUS,
   errandIsLive,
@@ -155,6 +156,7 @@ export default function JobsScreen() {
               </Text>
             ) : null}
           </View>
+          <ResearchSection />
           <CodeSection />
           <MiniAppsSection />
           <ErrandsSection />
@@ -163,6 +165,112 @@ export default function JobsScreen() {
         </ScrollView>
       </SafeAreaView>
     </DottedCanvas>
+  );
+}
+
+const RESEARCH_WORD = { running: 'Working', done: 'Ready', failed: 'Didn’t finish' } as const;
+
+/**
+ * Research: ask a question here and it goes straight to work (no chat needed); each brief keeps
+ * its sources and the exact quotes its answer rests on.
+ */
+function ResearchSection() {
+  const q = useResearchList();
+  const start = useStartResearch();
+  const [question, setQuestion] = useState('');
+  const items = q.data?.items ?? [];
+  const busy = start.error instanceof ApiError && start.error.status === 429;
+  const send = () => {
+    const text = question.trim();
+    if (text.length < 8 || start.isPending) return;
+    start.mutate(text, {
+      onSuccess: (r) => {
+        setQuestion('');
+        router.push({ pathname: '/research/[id]', params: { id: r.id } });
+      },
+    });
+  };
+  return (
+    <View className="gap-1 rounded-card border border-line bg-surface p-2">
+      <View className="px-3 pb-1 pt-3">
+        <Text className="font-sans-medium text-[15px] text-ink">Research</Text>
+      </View>
+      <View className="mx-1 flex-row items-center gap-2 rounded-tile bg-tab-card p-1.5 pl-3">
+        <TextInput
+          value={question}
+          onChangeText={setQuestion}
+          onSubmitEditing={send}
+          returnKeyType="go"
+          placeholder="What should it find out?"
+          placeholderTextColor="#A3A3A3"
+          className="flex-1 py-2 font-sans text-[15px] text-ink web:outline-none"
+          accessibilityLabel="Research question"
+        />
+        <Pressable
+          onPress={send}
+          disabled={question.trim().length < 8 || start.isPending}
+          className={cn(
+            'flex-row items-center gap-1.5 rounded-xl px-3.5 py-2 active:opacity-80',
+            question.trim().length < 8 ? 'bg-primary/40' : 'bg-primary',
+          )}
+        >
+          {start.isPending ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Search size={14} color="#FFFFFF" />
+          )}
+          <Text className="font-sans-medium text-[14px] text-primary-ink">Research</Text>
+        </Pressable>
+      </View>
+      {start.isError ? (
+        <Text className="px-3 pt-1 text-[13px] text-danger">
+          {busy
+            ? 'Two research jobs are already running. Try again when one is done.'
+            : 'Couldn’t start that. Try again in a moment.'}
+        </Text>
+      ) : null}
+      {q.data && !items.length ? (
+        <Text className="px-3 py-3 text-[14px] leading-5 text-muted">
+          It searches the web and open papers (OpenAlex, arXiv), reads them, PDFs included, and
+          writes a short answer. Every quote in it is checked word for word against its source.
+        </Text>
+      ) : null}
+      {items.slice(0, 8).map((r) => (
+        <Pressable
+          key={r.id}
+          onPress={() => router.push({ pathname: '/research/[id]', params: { id: r.id } })}
+          className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70 web:hover:bg-tab-card"
+        >
+          <View
+            className={cn(
+              'h-10 w-10 items-center justify-center rounded-tile',
+              r.status === 'running' ? 'bg-cyan' : 'bg-cyan/15',
+            )}
+          >
+            {r.status === 'running' ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Search size={17} color="#1EC7FA" />
+            )}
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+              {r.question}
+            </Text>
+            <Text className="text-[14px] text-muted" numberOfLines={1}>
+              {r.status === 'running'
+                ? (r.steps.at(-1)?.text ?? 'Working')
+                : r.brief
+                  ? `${r.brief.findings.length} checked quote${r.brief.findings.length === 1 ? '' : 's'} · ${r.sources.filter((s) => s.read).length} sources`
+                  : RESEARCH_WORD[r.status]}
+            </Text>
+          </View>
+          <Text className={cn('text-[12px]', r.status === 'failed' ? 'text-danger' : 'text-muted')}>
+            {r.status === 'done' ? timeAgo(r.updatedAt) : RESEARCH_WORD[r.status]}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
