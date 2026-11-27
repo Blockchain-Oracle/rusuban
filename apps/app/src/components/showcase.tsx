@@ -168,10 +168,10 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
               dark ? 'bg-white/10' : 'bg-tab-card',
             )}
           >
-            <Glyph logo={s.from.logo} icon={s.from.icon} size={34} dark={dark} />
+            <Glyph logo={s.from.logo} icon={s.from.icon} size={40} dark={dark} />
             <View className="shrink">
-              <Text className={cn('font-sans-medium text-[13.5px]', ink)}>{s.from.name}</Text>
-              <Text className={cn('text-[13px]', muted)} numberOfLines={1}>
+              <Text className={cn('font-sans-medium text-[15px]', ink)}>{s.from.name}</Text>
+              <Text className={cn('text-[14px]', muted)} numberOfLines={1}>
                 {s.from.line}
               </Text>
             </View>
@@ -191,14 +191,14 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
                       transform: [{ rotate: i % 2 ? '-8deg' : '8deg' }],
                     }}
                   >
-                    <Glyph logo={c.logo} icon={c.icon} size={24} dark={dark} />
+                    <Glyph logo={c.logo} icon={c.icon} size={26} dark={dark} />
                   </View>
                 ))}
               </View>
               {t < T.note ? (
                 <ActivityIndicator size="small" color={dark ? '#FFFFFF' : '#097BFF'} />
               ) : null}
-              <Text className={cn('text-[12.5px]', muted)}>
+              <Text className={cn('text-[13.5px]', muted)}>
                 {t < T.note
                   ? `${s.checks[Math.min(s.checks.length - 1, Math.floor((t - T.checks) / 600))]?.label}…`
                   : `Checked ${s.checks.length} things`}
@@ -210,7 +210,7 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
         {/* 3 · Its note, written as it thinks */}
         {t >= T.note ? (
           <Animated.View entering={FadeInDown.duration(340)}>
-            <View className="max-w-[440px] flex-row gap-2.5">
+            <View className="max-w-[500px] flex-row gap-2.5">
               <View className="h-7 w-7 overflow-hidden rounded-lg">
                 <Mark size={28} />
               </View>
@@ -220,7 +220,7 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
                   dark ? 'bg-white' : 'border border-line bg-surface',
                 )}
               >
-                <Typed text={s.note} className="text-[14px] leading-[21px] text-ink" />
+                <Typed text={s.note} className="text-[15.5px] leading-[23px] text-ink" />
               </View>
             </View>
           </Animated.View>
@@ -232,14 +232,14 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
             {t < T.done ? (
               <View
                 className={cn(
-                  'max-w-[402px] flex-row items-center gap-3 rounded-2xl border px-3.5 py-3',
+                  'max-w-[460px] flex-row items-center gap-3 rounded-2xl border px-3.5 py-3',
                   dark ? 'border-white/15 bg-white/5' : 'border-line bg-canvas',
                 )}
               >
-                <Text className={cn('flex-1 text-[13.5px] leading-5', ink)}>{s.card}</Text>
+                <Text className={cn('flex-1 text-[15px] leading-5', ink)}>{s.card}</Text>
                 <Animated.View style={pressStyle}>
                   <View className="rounded-full bg-primary px-3.5 py-1.5">
-                    <Text className="font-sans-semibold text-[13px] text-white">Approve</Text>
+                    <Text className="font-sans-semibold text-[14px] text-white">Approve</Text>
                   </View>
                 </Animated.View>
               </View>
@@ -249,7 +249,7 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
                   <View className="h-5 w-5 items-center justify-center rounded-full bg-success">
                     <Check size={12} color="#FFFFFF" strokeWidth={3} />
                   </View>
-                  <Text className={cn('font-sans-medium text-[13.5px]', ink)}>{s.done}</Text>
+                  <Text className={cn('font-sans-medium text-[15px]', ink)}>{s.done}</Text>
                 </View>
               </Animated.View>
             )}
@@ -266,7 +266,7 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
                   dark ? 'bg-primary' : 'bg-primary',
                 )}
               >
-                <Text className="text-[13.5px] text-white">{s.reply.line}</Text>
+                <Text className="text-[15px] text-white">{s.reply.line}</Text>
               </View>
               <Glyph logo={s.reply.logo} icon={s.reply.icon} size={28} dark={dark} />
             </View>
@@ -283,7 +283,7 @@ export function Showcase({ header }: { header: (dark: boolean) => ReactNode }) {
   const dark = i % 2 === 0;
   const tone = useSharedValue(1);
   useEffect(() => {
-    tone.value = withTiming(dark ? 1 : 0, { duration: 500 });
+    tone.value = withTiming(dark ? 1 : 0, { duration: 320 });
     const t = setTimeout(() => setI((v) => (v + 1) % SCENES.length), T.next);
     return () => clearTimeout(t);
   }, [dark, tone]);
@@ -295,7 +295,7 @@ export function Showcase({ header }: { header: (dark: boolean) => ReactNode }) {
     <Animated.View style={[bg, { flex: 1, borderRadius: 28, overflow: 'hidden', padding: 40 }]}>
       <View className="flex-1 justify-between">
         {header(dark)}
-        <View className="min-h-[360px] justify-center overflow-hidden">
+        <View className="min-h-[420px] justify-center overflow-hidden">
           <SceneView key={i} s={s} dark={dark} />
         </View>
         <View className="flex-row items-center justify-between">
