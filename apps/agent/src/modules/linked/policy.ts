@@ -5,7 +5,8 @@ import type { AppTool } from '../../integrations/composio-apps.ts';
  * brain (memory, vector stores, AI-agent platforms), nothing that moves money or signs
  * (payments, wallets, chains, banking: money back runs through Rusuban's own cases and shopping
  * stops at checkout), nothing that is a general executor (shells, browsers, code runners, cloud
- * consoles, automation hubs). Everything else in the catalogue a person can connect.
+ * consoles, automation hubs), and no second web search (Rusuban searches and reads the web through
+ * its own connectors). Everything else in the catalogue a person can connect.
  */
 
 const DENIED_CATEGORIES = new Set([
@@ -30,7 +31,7 @@ const DENIED_CATEGORIES = new Set([
 ]);
 
 const DENIED_SLUGS =
-  /^(?:composio|composio_search|mem0|zep|pinecone|weaviate|qdrant|chroma|supermemory|langchain|crewai|autogen|openai|anthropic|gemini|perplexity|replicate|huggingface|stripe|paypal|plaid|coinbase|binance|kraken|metamask|wallet|solana|ethereum|alchemy|infura|shelltool|shell|sqltool|filetool|codeinterpreter|code_interpreter|e2b|daytona|browserbase|browser_tool|browserless|playwright|puppeteer|ssh|docker|kubernetes|aws|gcp|azure|zapier|make|n8n|ifttt|notion_mcp|.*_mcp)(?:_|$)/;
+  /^(?:composio|composio_search|perplexity\w*|serpapi|tavily|firecrawl|exa|apify|browser_use|mem0|zep|pinecone|weaviate|qdrant|chroma|supermemory|langchain|crewai|autogen|openai|anthropic|gemini|perplexity|replicate|huggingface|stripe|paypal|plaid|coinbase|binance|kraken|metamask|wallet|solana|ethereum|alchemy|infura|shelltool|shell|sqltool|filetool|codeinterpreter|code_interpreter|e2b|daytona|browserbase|browser_tool|browserless|playwright|puppeteer|ssh|docker|kubernetes|aws|gcp|azure|zapier|make|n8n|ifttt|notion_mcp|.*_mcp)(?:_|$)/;
 
 export function isPermitted(app: { slug: string; categories: readonly string[] }): boolean {
   if (DENIED_SLUGS.test(app.slug)) return false;
@@ -96,7 +97,11 @@ export function appFloor(toolkit: string, tool: string, effect: ToolEffect): str
     )
   )
     return 'It sends something to other people.';
-  if (/(?:^|_)(?:PERMISSIONS?|ACCESS|ROLES?|MEMBERS?|COLLABORATORS?|ADMINS?|SETTINGS?|SHARING)(?:_|$)/.test(action))
+  if (
+    /(?:^|_)(?:PERMISSIONS?|ACCESS|ROLES?|MEMBERS?|COLLABORATORS?|ADMINS?|SETTINGS?|SHARING)(?:_|$)/.test(
+      action,
+    )
+  )
     return 'It changes who can see or do things.';
   return null;
 }

@@ -6,6 +6,7 @@ import {
   BookOpen,
   Brain,
   Gauge,
+  LayoutGrid,
   Plug,
   Repeat,
   Search,
@@ -21,6 +22,7 @@ import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Page, Pill, untilText } from '@/components/you-ui';
 import { api } from '@/lib/api';
+import { useApps } from '@/lib/apps';
 import { timeAgo } from '@/lib/format';
 import { useInboxAddress } from '@/lib/items';
 import { useAgent, useSession } from '@/lib/session';
@@ -50,6 +52,8 @@ export default function YouHub() {
     queryFn: () => api<Summary>(agent, '/api/you'),
   }).data;
   const inbox = useInboxAddress().data?.inbox;
+  const apps = useApps().data;
+  const appsOn = (apps?.items ?? []).filter((a) => a.status === 'active');
   const attention = s?.connections.filter((c) => c.state === 'error').length ?? 0;
   const live = s?.connections.filter((c) => c.state === 'connected') ?? [];
 
@@ -110,6 +114,25 @@ export default function YouHub() {
           ))}
         </View>
       ),
+    },
+    {
+      href: '/you/apps',
+      icon: LayoutGrid,
+      title: 'Apps',
+      line: apps
+        ? appsOn.length
+          ? `${appsOn.length} connected · add Notion, Outlook, Linear…`
+          : 'Connect Notion, Outlook, Linear and 1,000+ more'
+        : '…',
+      extra: appsOn.length ? (
+        <View className="flex-row">
+          {appsOn.slice(0, 6).map((a, i) => (
+            <View key={a.slug} style={{ marginLeft: i ? -8 : 0 }}>
+              <LogoTile slug={a.slug} name={a.name} uri={a.logo} size={26} />
+            </View>
+          ))}
+        </View>
+      ) : undefined,
     },
     {
       href: '/you/rules',

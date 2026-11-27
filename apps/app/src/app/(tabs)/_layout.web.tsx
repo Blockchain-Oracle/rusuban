@@ -10,6 +10,7 @@ import {
   Home,
   Inbox,
   MessageSquare,
+  Plus,
   Repeat,
   Search,
   ShieldCheck,
@@ -25,6 +26,7 @@ import { LogoTile } from '@/components/logo-tile';
 import { TrialGate, TrialPill } from '@/components/trial';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals } from '@/lib/approvals';
+import { useApps } from '@/lib/apps';
 import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
 import { useNeedsYou } from '@/lib/items';
@@ -66,6 +68,8 @@ function Shell() {
   const openCases = useMoney().data?.openCount ?? 0;
   const needs = useNeedsYou().data?.items.length ?? 0;
   const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
+  // Apps connected from the catalogue sit beside the built-in accounts.
+  const linked = (useApps().data?.items ?? []).filter((a) => a.status !== 'removed');
   // ⌘K / Ctrl+K opens search from anywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -188,6 +192,36 @@ function Shell() {
                     />
                   </Pressable>
                 ))}
+                {linked.map((a) => (
+                  <Pressable
+                    key={a.slug}
+                    onPress={() => router.push('/you/apps')}
+                    className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                    accessibilityLabel={`${a.name}: ${a.status}`}
+                  >
+                    <LogoTile slug={a.slug} name={a.name} uri={a.logo} size={22} />
+                    <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
+                      {a.name}
+                    </Text>
+                    <View
+                      className={cn(
+                        'h-1.5 w-1.5 rounded-full',
+                        a.status === 'active' ? 'bg-success' : 'bg-orange',
+                      )}
+                    />
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={() => router.push('/you/apps')}
+                  className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                  accessibilityRole="link"
+                  accessibilityLabel="Add an app"
+                >
+                  <View className="h-[22px] w-[22px] items-center justify-center rounded-tile border border-dashed border-line">
+                    <Plus size={13} color="#A3A3A3" />
+                  </View>
+                  <Text className="flex-1 text-[13px] text-muted">Add an app</Text>
+                </Pressable>
               </View>
             </>
           ) : null}

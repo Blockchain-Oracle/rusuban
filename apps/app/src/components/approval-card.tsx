@@ -2,6 +2,7 @@ import { Link, router } from 'expo-router';
 import { CalendarDays, Mail, PenLine, Phone, RotateCcw, ShieldCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { LogoTile } from '@/components/logo-tile';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
@@ -84,9 +85,18 @@ export function ApprovalCard({
   return (
     <View className="gap-4 rounded-card border border-line bg-surface p-4">
       <View className="flex-row items-center gap-3">
-        <View className="h-9 w-9 items-center justify-center rounded-tile bg-primary/10">
-          <Icon size={18} color="#097BFF" />
-        </View>
+        {a.kind === 'linked.action' && typeof a.action?.app === 'string' ? (
+          <LogoTile
+            slug={a.action.app}
+            name={String(a.action.appName ?? a.action.app)}
+            uri={typeof a.action.logo === 'string' ? a.action.logo : null}
+            size={36}
+          />
+        ) : (
+          <View className="h-9 w-9 items-center justify-center rounded-tile bg-primary/10">
+            <Icon size={18} color="#097BFF" />
+          </View>
+        )}
         <Text className="flex-1 text-[15px] leading-5 text-muted">
           Rusuban wants to{' '}
           <Text className="font-sans-medium text-[15px] text-ink">{verbOf(a)}</Text>

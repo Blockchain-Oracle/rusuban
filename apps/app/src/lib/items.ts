@@ -1,12 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from './api';
+import { APP_NAMES } from './app-logos';
 import { queryClient } from './query';
 import { useAgent } from './session';
 
 /** A needs-you item as the agent stores it. Text fields are shown as plain text only. */
 export interface Item {
   id: string;
-  source: 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack' | 'watcher';
+  /** A built-in source, or the slug of a connected app (notion, outlook…). */
+  source: BuiltInSource | (string & {});
   externalId: string;
   threadId: string | null;
   url: string | null;
@@ -37,7 +39,16 @@ export interface Brief {
   pending: number;
 }
 
-export const SOURCE_LOGO: Record<Item['source'], { slug: string; name: string }> = {
+export type BuiltInSource =
+  | 'gmail'
+  | 'calendar'
+  | 'drive'
+  | 'agentmail'
+  | 'box'
+  | 'slack'
+  | 'watcher';
+
+const BUILT_IN_LOGO: Record<BuiltInSource, { slug: string; name: string }> = {
   gmail: { slug: 'gmail', name: 'Gmail' },
   calendar: { slug: 'google-calendar', name: 'Calendar' },
   drive: { slug: 'google-drive', name: 'Drive' },
@@ -46,6 +57,21 @@ export const SOURCE_LOGO: Record<Item['source'], { slug: string; name: string }>
   slack: { slug: 'slack', name: 'Slack' },
   watcher: { slug: 'watcher', name: 'Watcher' },
 };
+
+/**
+ * The logo and name of any source: a built-in one, or a connected app (its slug is the
+ * Composio logo name; its name comes from the Apps list).
+ */
+export const SOURCE_LOGO: Record<string, { slug: string; name: string }> = new Proxy(
+  BUILT_IN_LOGO,
+  {
+    get(target, key) {
+      if (typeof key !== 'string') return undefined;
+      if (key in target) return target[key as BuiltInSource];
+      return { slug: key, name: APP_NAMES.get(key) ?? key.charAt(0).toUpperCase() + key.slice(1) };
+    },
+  },
+) as Record<string, { slug: string; name: string }>;
 
 export function useNeedsYou() {
   const agent = useAgent();

@@ -52,6 +52,8 @@ export type AppState =
   | 'needs_key'
   | 'needs_own_app';
 
+const LATER = { has: (s: AppState) => Number(s === 'needs_key' || s === 'needs_own_app') };
+
 export interface CatalogRow extends CatalogEntry {
   state: AppState;
 }
@@ -114,7 +116,11 @@ export async function catalogView(
 ): Promise<{ items: CatalogRow[]; nextCursor: string | null; total: number }> {
   const page: CatalogPage = await catalogPage(gw, q);
   return {
-    items: page.items.filter(isPermitted).map((e) => ({ ...e, state: stateOf(db, gw, config, e) })),
+    // Within a page: what you have or can connect in one tap first, "needs its own key" last.
+    items: page.items
+      .filter(isPermitted)
+      .map((e) => ({ ...e, state: stateOf(db, gw, config, e) }))
+      .sort((a, b) => LATER.has(a.state) - LATER.has(b.state)),
     nextCursor: page.nextCursor,
     total: page.total,
   };

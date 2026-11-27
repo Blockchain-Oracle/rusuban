@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy, RefreshCw, Unplug } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ChevronRight, Copy, LayoutGrid, RefreshCw, Unplug } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
@@ -50,6 +51,22 @@ export default function ConnectionsScreen() {
         Keys never live on your agent's Sprite: each service is reached through its Sprites
         connector, which adds the key on the way out.
       </Note>
+      <Pressable
+        onPress={() => router.push('/you/apps')}
+        accessibilityRole="link"
+        className="flex-row items-center gap-3 rounded-card border border-line bg-surface p-4 active:opacity-80"
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-tile bg-primary/10">
+          <LayoutGrid size={19} color="#097BFF" />
+        </View>
+        <View className="flex-1">
+          <Text className="font-sans-medium text-[15px] text-ink">Add an app</Text>
+          <Text className="text-[13px] text-muted">
+            Notion, Outlook, Linear and 1,000+ more, one tap each
+          </Text>
+        </View>
+        <ChevronRight size={18} color="#A3A3A3" />
+      </Pressable>
       {q.isLoading ? <Loading /> : null}
       {GROUPS.map((g) => (
         <View key={g.id} className="gap-2">

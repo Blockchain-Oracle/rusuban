@@ -597,6 +597,7 @@ export function activityHref(r: ActivityRow): string | null {
     if (r.kind.startsWith('app')) return `/mini-app/${r.jobId}`;
     if (r.kind.startsWith('errand')) return `/errand/${r.jobId}`;
   }
+  if (r.kind.startsWith('app_')) return '/you/apps';
   if (id('approvalId')) return `/approval/${id('approvalId')}`;
   if (id('itemId')) return `/item/${id('itemId')}`;
   if (id('routineId') || r.kind.startsWith('routine')) return '/you/routines';
