@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { LayoutDashboard, Maximize2 } from 'lucide-react-native';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { AppFrame } from '@/components/app-frame';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
@@ -12,6 +12,7 @@ import { useMiniApp } from '@/lib/code';
  * private preview with their own data, and publishing still waits for their OK.
  */
 export function LivePageCard({ id }: { id: string }) {
+  const { width } = useWindowDimensions();
   const base = useMiniApp(id, false);
   const a = base.data?.app;
   // Not published yet: the owner's own preview of the draft.
@@ -73,7 +74,7 @@ export function LivePageCard({ id }: { id: string }) {
             className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70 web:hover:bg-nav-hover"
           >
             <Maximize2 size={13} color="#097BFF" />
-            <Text className="text-[13px] text-ink">Full screen</Text>
+            {width >= 520 ? <Text className="text-[13px] text-ink">Full screen</Text> : null}
           </Pressable>
         ) : null}
       </View>
