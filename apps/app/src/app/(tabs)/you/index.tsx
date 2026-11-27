@@ -18,11 +18,13 @@ import {
 import type { ComponentType } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { Mark } from '@/components/brand/mark';
+import { useAllowancePaused } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Page, Pill, untilText } from '@/components/you-ui';
 import { api } from '@/lib/api';
 import { useApps } from '@/lib/apps';
+import { useWorkspace } from '@/lib/cloud';
 import { timeAgo } from '@/lib/format';
 import { useInboxAddress } from '@/lib/items';
 import { useAgent, useSession } from '@/lib/session';
@@ -57,6 +59,8 @@ export default function YouHub() {
   const attention = s?.connections.filter((c) => c.state === 'error').length ?? 0;
   const live = s?.connections.filter((c) => c.state === 'connected') ?? [];
 
+  const ws = useWorkspace().data;
+  const paused = useAllowancePaused();
   const tiles: {
     href: Href;
     icon: ComponentType<{ size?: number; color?: string }>;
@@ -85,9 +89,11 @@ export default function YouHub() {
       icon: Repeat,
       title: 'Routines',
       line: s
-        ? s.routines.next
-          ? `${s.routines.on} on · ${s.routines.next.title} ${untilText(s.routines.next.at)}`
-          : `${s.routines.on} on`
+        ? paused
+          ? `${s.routines.on} on · paused until the allowance is raised`
+          : s.routines.next
+            ? `${s.routines.on} on · ${s.routines.next.title} ${untilText(s.routines.next.at)}`
+            : `${s.routines.on} on`
         : '…',
     },
     {
@@ -212,14 +218,30 @@ export default function YouHub() {
         ))}
       </View>
 
-      {inbox ? (
+      {ws?.tryInbox ? (
+        // On Rusuban Cloud the address is shared: this agent's code in the subject routes it here.
+        <View className="gap-1 rounded-card border border-line bg-surface p-5">
+          <Text className="text-[13px] text-muted">Email your agent</Text>
+          <Text selectable className="font-sans-medium text-[17px] text-ink">
+            {ws.tryInbox}
+          </Text>
+          <Text className="text-[13px] leading-5 text-muted">
+            Put{' '}
+            <Text selectable className="font-sans-semibold text-[13px] text-ink">
+              {ws.tryCode}
+            </Text>{' '}
+            in the subject so it reaches this agent. Forward a bill, a booking or anything you’d
+            hand to an assistant; it shows up in your Inbox within 5 minutes.
+          </Text>
+        </View>
+      ) : inbox ? (
         <View className="gap-1 rounded-card border border-line bg-surface p-5">
           <Text className="text-[13px] text-muted">Rusuban's own email address</Text>
           <Text selectable className="font-sans-medium text-[17px] text-ink">
             {inbox.email}
           </Text>
           <Text className="text-[13px] leading-5 text-muted">
-            Forward anything to it; it shows up in Needs you within 5 minutes.
+            Forward anything to it; it shows up in your Inbox within 5 minutes.
           </Text>
         </View>
       ) : null}

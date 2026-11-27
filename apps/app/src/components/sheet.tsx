@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 
@@ -9,6 +9,9 @@ import { Text } from '@/components/ui/text';
  * right on the web. The title row carries the close button because Android
  * sheets have no header.
  */
+/** Close a sheet: back where it was opened from, or Home when it was opened by its address. */
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
 export function Sheet({
   label,
   children,
@@ -20,11 +23,20 @@ export function Sheet({
   width?: number;
   scroll?: boolean;
 }) {
+  // Escape closes it on the web, as any panel does.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const head = (
     <View className="flex-row items-center justify-between">
       <Text className="text-[13px] text-muted">{label}</Text>
       <Pressable
-        onPress={() => router.back()}
+        onPress={close}
         hitSlop={12}
         accessibilityLabel="Close"
         className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
@@ -47,11 +59,7 @@ export function Sheet({
   if (Platform.OS !== 'web') return <View className="flex-1 bg-canvas">{body}</View>;
   return (
     <View className="flex-1 flex-row">
-      <Pressable
-        onPress={() => router.back()}
-        className="flex-1 bg-black/40"
-        accessibilityLabel="Close"
-      />
+      <Pressable onPress={close} className="flex-1 bg-black/40" accessibilityLabel="Close" />
       <View
         className="w-full border-l border-line bg-canvas shadow-2xl"
         style={{ maxWidth: width }}

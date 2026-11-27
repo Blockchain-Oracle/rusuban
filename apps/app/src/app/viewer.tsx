@@ -144,6 +144,9 @@ export default function Viewer() {
             </View>
           </View>
           <View className="flex-row flex-wrap gap-3">
+            <Button size="lg" onPress={() => router.push('/try')}>
+              <Text>Try your own for 24 hours</Text>
+            </Button>
             <Button variant="outline" size="lg" onPress={() => router.push('/connect')}>
               <Text>Connect my own agent</Text>
             </Button>

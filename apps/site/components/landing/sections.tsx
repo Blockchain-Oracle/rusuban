@@ -1,4 +1,4 @@
-import { APK_URL, APP_URL, INSTALL_COMMAND, TESTFLIGHT_URL } from '@/lib/site';
+import { APK_URL, APP_URL, INSTALL_COMMAND, MAC_DMG_URL, TESTFLIGHT_URL } from '@/lib/site';
 import { CopyCommand } from './copy-command';
 import { ApprovalCard, CallCard, MoneyCard, NeedsYouCard } from './fragments';
 import { cx, Logo, Mark, Pill, Section, TwoTone } from './ui';
@@ -579,6 +579,13 @@ export function GetApp() {
       logo: 'apple',
     },
     { title: 'Android', sub: 'Install the APK', href: APK_URL, cta: 'Download', logo: 'android' },
+    {
+      title: 'Mac',
+      sub: 'Apple silicon (M1 or later)',
+      href: MAC_DMG_URL,
+      cta: 'Download',
+      logo: 'apple',
+    },
   ];
   return (
     <Section id="app" className="py-24">
@@ -605,16 +612,16 @@ export function GetApp() {
               All platforms →
             </a>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             {tiles.map((t) => (
               <div
                 key={t.title}
-                className="flex flex-col justify-between rounded-card bg-white p-5 text-ink"
+                className="flex flex-col justify-between rounded-card bg-white p-5 text-black"
               >
                 <div>
                   {t.logo ? <Logo slug={t.logo} name={t.title} size={40} /> : <Mark size={40} />}
-                  <p className="mt-3 text-[17px] font-medium">{t.title}</p>
-                  <p className="mt-1 text-[13px] text-muted">{t.sub}</p>
+                  <p className="mt-3 text-[17px] font-medium text-black">{t.title}</p>
+                  <p className="mt-1 text-[13px] text-[#737373]">{t.sub}</p>
                 </div>
                 {t.href ? (
                   <a
@@ -624,7 +631,7 @@ export function GetApp() {
                     {t.cta}
                   </a>
                 ) : (
-                  <span className="mt-6 rounded-xl bg-tab px-3 py-2 text-center text-[14px] text-muted">
+                  <span className="mt-6 rounded-xl bg-[#EFF3F4] px-3 py-2 text-center text-[14px] text-[#737373]">
                     Soon
                   </span>
                 )}

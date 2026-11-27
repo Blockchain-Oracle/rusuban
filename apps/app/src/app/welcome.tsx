@@ -1,5 +1,5 @@
 import { type Href, router } from 'expo-router';
-import { ArrowRight, QrCode, Terminal } from 'lucide-react-native';
+import { ArrowRight, Eye, QrCode, Terminal } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AuthFrame } from '@/components/auth-frame';
 import { Mark } from '@/components/brand/mark';
@@ -34,6 +34,12 @@ const DOORS: {
     primary: true,
   },
   {
+    title: 'Watch Abu’s agent live',
+    line: 'A real agent at work right now, names hidden. Nothing to set up.',
+    icon: Eye,
+    href: '/viewer',
+  },
+  {
     title: 'Connect my agent',
     line: 'Scan the QR code your setup printed, or open its link.',
     icon: QrCode,
@@ -49,8 +55,8 @@ const DOORS: {
 
 /**
  * The front door, the same for everyone (visitors, judges, developers, the owner): try an agent
- * of your own now, connect the one your setup made, or set one up; and sign in with email to an
- * agent you already have.
+ * of your own now, watch the owner's real agent read-only, connect the one your setup made, or set
+ * one up; and sign in with email to an agent you already have.
  */
 export default function Welcome() {
   return (

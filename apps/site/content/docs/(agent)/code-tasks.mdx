@@ -10,7 +10,7 @@ icon: GitPullRequest
 
 <Diagram name="code-task" alt="The agent fetches the repo at an exact commit from GitHub, sends it to the workshop as a signed job, Codex edits and tests in a sandbox, the agent rebuilds the diff from GitHub's files, you approve, and the agent opens a draft pull request" />
 
-1. **You ask**, in chat or with **Jobs → Code → New task**: the repo, what should change, and optionally another base branch.
+1. **You ask**, in chat or with **Work → Code → New task**: the repo, what should change, and optionally another base branch.
 2. **The agent fetches the repo** through the GitHub connector, as a tarball of the base branch at an exact commit, and sends it to the **workshop** Sprite as a signed job.
 3. **The coding agent works on a copy.** Dependencies are installed first with install scripts switched off; the coding agent then edits and runs the tests inside a sandbox. Its steps stream back to the task page.
 4. **You review a diff you can trust.** The agent builds the diff itself from GitHub's own base files and the changed files, never from the workshop's word. The card shows the files, lines added and removed, the test result, and warnings if it touches workflows, secret-looking files or dependencies.
@@ -18,7 +18,7 @@ icon: GitPullRequest
 
 ## The coding agent
 
-Choose it under **Jobs → Code → setup**:
+Choose it under **Work → Code** (tap the line under Code):
 
 | Engine | Signs in with |
 |---|---|

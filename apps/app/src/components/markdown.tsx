@@ -12,11 +12,14 @@ import { cn } from '@/lib/cn';
 
 type Inline =
   | { t: 'text' | 'b' | 'i' | 'code'; s: string }
-  | { t: 'link'; s: string; href: string };
+  | { t: 'link' | 'url'; s: string; href: string };
 
 // Every span is bounded, so text with thousands of unmatched `[` or `*` stays linear to scan.
 const INLINE =
-  /(\*\*[^*\n]{1,300}\*\*|__[^_\n]{1,300}__|`[^`\n]{1,300}`|\[[^\][\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)|\*[^*\n]{1,300}\*|_[^_\n]{1,300}_)/g;
+  /(\*\*[^*\n]{1,300}\*\*|__[^_\n]{1,300}__|`[^`\n]{1,300}`|\[[^\][\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)|(?<![\w/])https?:\/\/[^\s<>"'`]{2,500}|\*[^*\n]{1,300}\*|_[^_\n]{1,300}_)/g;
+
+/** What ends a sentence after a bare link, not part of it. */
+const TRAILING = /[.,;:!?)\]'"]+$/;
 
 /** Past this many characters an answer renders as plain text (no answer is this long by design). */
 const MAX_CHARS = 20_000;
@@ -32,7 +35,12 @@ function parseInline(src: string): Inline[] {
     else if (tok.startsWith('`')) out.push({ t: 'code', s: tok.slice(1, -1) });
     else if (tok.startsWith('['))
       out.push({ t: 'link', s: tok.slice(1, tok.indexOf('](')), href: m[2] ?? '' });
-    else out.push({ t: 'i', s: tok.slice(1, -1) });
+    else if (tok.startsWith('http')) {
+      // A bare address in the answer: a link to itself, minus the sentence's punctuation.
+      const href = tok.replace(TRAILING, '');
+      out.push({ t: 'url', s: href, href });
+      if (href.length < tok.length) out.push({ t: 'text', s: tok.slice(href.length) });
+    } else out.push({ t: 'i', s: tok.slice(1, -1) });
     last = at + tok.length;
   }
   if (last < src.length) out.push({ t: 'text', s: src.slice(last) });
@@ -71,6 +79,16 @@ function Spans({ src, className }: { src: string; className?: string }) {
             </Text>
           );
         }
+        if (p.t === 'url')
+          return (
+            <Text
+              key={key}
+              className="text-primary underline"
+              onPress={() => void Linking.openURL(p.href)}
+            >
+              {p.s}
+            </Text>
+          );
         if (p.t === 'link') {
           // The real destination is always shown, whatever the label says.
           const site = host(p.href);

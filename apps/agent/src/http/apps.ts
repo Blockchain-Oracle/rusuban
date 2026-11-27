@@ -27,15 +27,17 @@ import type { AppEnv, Deps } from './context.ts';
  */
 
 /** Shelves for browsing; Composio's own category ids (checked live), in the order people need them. */
+/** Shelves under You → Apps, by Composio's category ids (its category names, slugged). */
 export const APP_CATEGORIES = [
   { id: 'email', name: 'Email' },
   { id: 'productivity', name: 'Productivity' },
-  { id: 'collaboration-&-communication', name: 'Messaging' },
-  { id: 'document-&-file-management', name: 'Docs & files' },
+  { id: 'team-chat', name: 'Messaging' },
+  { id: 'documents', name: 'Docs' },
+  { id: 'file-management-&-storage', name: 'Files' },
   { id: 'scheduling-&-booking', name: 'Calendar & booking' },
   { id: 'developer-tools', name: 'Developer' },
   { id: 'crm', name: 'CRM' },
-  { id: 'marketing-&-social-media', name: 'Social' },
+  { id: 'social-media-accounts', name: 'Social' },
 ] as const;
 
 const SLUG = /^[a-z0-9_]{2,60}$/;

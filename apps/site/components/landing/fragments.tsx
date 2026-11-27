@@ -196,9 +196,9 @@ export function AppWindow({ className }: { className?: string }) {
           </div>
           {[
             ['Home', 0],
-            ['Chat', 0],
+            ['Inbox', 12],
             ['Approvals', 4],
-            ['Jobs', 3],
+            ['Work', 3],
             ['You', 0],
           ].map(([label, n], i) => (
             <div

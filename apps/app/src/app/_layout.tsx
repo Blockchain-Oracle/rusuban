@@ -6,12 +6,19 @@ import {
   useFonts,
 } from '@expo-google-fonts/figtree';
 import { PortalHost } from '@rn-primitives/portal';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  type ErrorBoundaryProps,
+  router,
+  Stack,
+  ThemeProvider,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import { useEffect, useState } from 'react';
-import { Platform, useColorScheme as useSystemScheme, View } from 'react-native';
+import { Platform, Pressable, useColorScheme as useSystemScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
@@ -26,6 +33,51 @@ SplashScreen.preventAutoHideAsync();
 
 /** A push deep link to /approval/<id> keeps the tabs behind the sheet. */
 export const unstable_settings = { anchor: '(tabs)' };
+
+/**
+ * When a screen fails to load (its code chunk didn't arrive because the connection dropped, or it
+ * threw), say so with a way forward instead of a blank page. It lives in the root layout, so it
+ * never needs a chunk of its own.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const offline = Platform.OS === 'web' && typeof navigator !== 'undefined' && !navigator.onLine;
+  const chunk = /chunk|import|fetch|network|load/i.test(String(error?.message ?? ''));
+  return (
+    <View className="flex-1 items-center justify-center gap-4 bg-canvas p-8">
+      <Text className="text-center font-sans-semibold text-[22px] text-ink">
+        {offline
+          ? 'You’re offline'
+          : chunk
+            ? 'This screen didn’t load'
+            : 'Something went wrong here'}
+      </Text>
+      <Text className="max-w-[360px] text-center text-[15px] leading-6 text-muted">
+        {offline || chunk
+          ? 'Check your connection, then try again. Nothing was lost.'
+          : 'Try again. If it keeps happening, go back and open it from there.'}
+      </Text>
+      <View className="flex-row gap-2">
+        <Pressable
+          // A chunk that failed once stays failed in this page: load the page again instead.
+          onPress={() =>
+            Platform.OS === 'web' && (offline || chunk) ? window.location.reload() : void retry()
+          }
+          accessibilityRole="button"
+          className="rounded-xl bg-primary px-5 py-3 active:opacity-80"
+        >
+          <Text className="font-sans-medium text-[15px] text-primary-ink">Try again</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.replace('/')}
+          accessibilityRole="button"
+          className="rounded-xl border border-line bg-surface px-5 py-3 active:opacity-80"
+        >
+          <Text className="font-sans-medium text-[15px] text-ink">Start over</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 const brandNav = (dark: boolean) => {
   const base = dark ? DarkTheme : DefaultTheme;

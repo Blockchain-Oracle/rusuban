@@ -14,7 +14,7 @@ import { ConditionBanners } from '@/components/conditions';
 import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
-import { STARTERS, starterText, Thread, toUi, useHistory } from '@/components/thread/thread';
+import { starterText, Thread, toUi, useHistory, useStarters } from '@/components/thread/thread';
 import { TrialPill, TryInboxCard } from '@/components/trial';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
@@ -156,6 +156,7 @@ function HomeHeader() {
 }
 
 function FirstRun() {
+  const starters = useStarters();
   return (
     <View className="gap-2 rounded-[20px] border border-dashed border-line px-5 py-6">
       <Text className="font-sans-medium text-[15px] text-ink">
@@ -163,7 +164,7 @@ function FirstRun() {
       </Text>
       <Text className="text-[14px] leading-[21px] text-muted">
         Ask me anything below, or start with one of these:{' '}
-        {STARTERS.map((s) => s.label).join(' · ')}.
+        {starters.map((s) => s.label).join(' · ')}.
       </Text>
     </View>
   );

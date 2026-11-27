@@ -33,6 +33,12 @@ export function useConditions() {
   });
 }
 
+/** The AI allowance ran out: background checks, notes and routines wait until it's raised. */
+const PAUSES = new Set(['monthly-limit', 'trial-allowance', 'cloud-allowance']);
+export function useAllowancePaused(): boolean {
+  return (useConditions().data?.items ?? []).some((c) => PAUSES.has(c.id));
+}
+
 /**
  * Why something isn't working right now, in one line, with the exact fix: a screen to open, or
  * the setup command to run on the Mac. Never a silent gap.

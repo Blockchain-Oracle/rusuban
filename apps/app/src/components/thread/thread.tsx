@@ -44,9 +44,10 @@ import { ApiError, api } from '@/lib/api';
 import { APP_NAMES } from '@/lib/app-logos';
 import { useApproval } from '@/lib/approvals';
 import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
+import { workspaceIdOf } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
 import { streamingFetch } from '@/lib/net';
-import { useAgent } from '@/lib/session';
+import { useAgent, useSession } from '@/lib/session';
 
 export interface Row {
   id: string;
@@ -96,6 +97,15 @@ export const STARTERS: { key: string; label: string; text: string; icon: typeof 
   { key: 'email', label: 'Draft an email', text: 'Draft an email to ', icon: Mail },
 ];
 
+/** Rusuban Cloud has no workshop and no phone number: these need an agent of your own. */
+const OWN_AGENT_ONLY = new Set(['call', 'code', 'page']);
+
+/** The starters this agent can actually do. */
+export function useStarters() {
+  const { agent } = useSession();
+  return workspaceIdOf(agent) ? STARTERS.filter((s) => !OWN_AGENT_ONLY.has(s.key)) : STARTERS;
+}
+
 /** A starter's words by key (a URL carries only the key, never free text). */
 export const starterText = (key: string | undefined) => STARTERS.find((s) => s.key === key)?.text;
 
@@ -121,6 +131,14 @@ const READ_LABEL: Record<string, string> = {
   read_app: 'Read from an app',
 };
 
+/** A step whose tool answered "didn't start" says so, never "Started…". */
+const FAILED_LABEL: Record<string, string> = {
+  start_code_task: 'Couldn’t start the code task',
+  build_mini_app: 'Couldn’t start a live page',
+  create_watcher: 'Couldn’t set up the watcher',
+  schedule_routine: 'Couldn’t set up the routine',
+};
+
 /** A connected app's name from its slug (the Apps list knows it; otherwise the slug, capitalised). */
 const appName = (i: Record<string, unknown>) => {
   const slug = typeof i.app === 'string' ? i.app : '';
@@ -130,6 +148,8 @@ const appName = (i: Record<string, unknown>) => {
 interface ToolStep {
   name: string;
   done: boolean;
+  /** The tool answered that it didn't do it (started: false, or an error). */
+  failed?: boolean;
   input?: Record<string, unknown>;
 }
 
@@ -273,7 +293,10 @@ function ToolIcon({
 function ToolSteps({ steps }: { steps: ToolStep[] }) {
   const live = steps.find((s) => !s.done);
   const titleOf = (s: ToolStep) =>
-    lookOf(s.name, s.input)?.title(s.input ?? {}) ?? READ_LABEL[s.name] ?? 'Working';
+    (s.failed ? FAILED_LABEL[s.name] : undefined) ??
+    lookOf(s.name, s.input)?.title(s.input ?? {}) ??
+    READ_LABEL[s.name] ??
+    'Working';
   const label = live
     ? `${READ_LABEL[live.name] ?? 'Working'}…`
     : steps.length === 1
@@ -380,6 +403,7 @@ export function Thread({
   // anything else, they live behind the + button in the composer.
   const talked = chat.messages.length > 1;
   const [menu, setMenu] = useState(false);
+  const starterList = useStarters();
   // A notification's Reply opens Home with its item: attach it and put the cursor in the composer.
   const seededItem = useRef(itemId);
   useEffect(() => {
@@ -455,7 +479,7 @@ export function Thread({
       >
         {starters && talked && menu ? (
           <View className="gap-0.5 self-start rounded-[18px] border border-line bg-surface p-1.5 shadow-sm">
-            {STARTERS.map((s) => {
+            {starterList.map((s) => {
               const Icon = s.icon;
               return (
                 <Pressable
@@ -480,7 +504,7 @@ export function Thread({
             showsHorizontalScrollIndicator={false}
             contentContainerClassName={roomy ? 'flex-row flex-wrap gap-2' : 'gap-2'}
           >
-            {STARTERS.map((s) => {
+            {starterList.map((s) => {
               const Icon = s.icon;
               return (
                 <Pressable
@@ -642,9 +666,12 @@ function Message({ message: m }: { message: UIMessage }) {
       );
       return;
     }
+    const out = part.output as { started?: unknown; error?: unknown } | undefined;
     steps.push({
       name,
-      done: part.state === 'output-available',
+      done: part.state === 'output-available' || part.state === 'output-error',
+      failed:
+        part.state === 'output-error' || out?.started === false || typeof out?.error === 'string',
       input: (p as { input?: Record<string, unknown> }).input,
     });
   });

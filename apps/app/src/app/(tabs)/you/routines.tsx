@@ -2,7 +2,7 @@ import { type Href, router } from 'expo-router';
 import { History, Play, Plus, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { ConditionBanners } from '@/components/conditions';
+import { ConditionBanners, useAllowancePaused } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import {
@@ -103,6 +103,7 @@ function RoutineRow({
   onToggleOpen: () => void;
 }) {
   const act = useRoutineAction();
+  const paused = useAllowancePaused();
   const [editing, setEditing] = useState(false);
   const logo = r.source ? SOURCE_LOGO[r.source] : undefined;
   const switchable = r.group !== 'followups';
@@ -136,7 +137,9 @@ function RoutineRow({
                 ? ' · reports only'
                 : ''}
             {r.enabled && r.nextRunAt
-              ? ` · next ${untilText(r.nextRunAt)}`
+              ? paused
+                ? ' · paused'
+                : ` · next ${untilText(r.nextRunAt)}`
               : r.enabled
                 ? ''
                 : ' · off'}
