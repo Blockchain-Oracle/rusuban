@@ -27,6 +27,7 @@ import {
 } from '../../integrations/composio-apps.ts';
 import { forgetSource } from '../memory/memory.ts';
 import { postNote } from '../notes/notes.ts';
+import { KNOWN_FEEDS } from './feed.ts';
 import { isPermitted } from './policy.ts';
 
 /**
@@ -282,9 +283,15 @@ function activate(db: Db, config: Config, slug: string): LinkedApp {
     outcome: 'done',
     source: slug,
   });
+  // Only promise a feed where there is one: an app like Hacker News is read on request.
+  const feeds = isBuiltInToolkit(slug) || slug in KNOWN_FEEDS;
   postNote(
     db,
-    `${row.name} is connected. Ask me anything about it, or ask me to do something there: anything that changes it waits for your OK. What's new in ${row.name} will show up here.`,
+    `${row.name} is connected. Ask me anything about it, or ask me to do something there: anything that changes it waits for your OK. ${
+      feeds
+        ? `What's new in ${row.name} will show up in your Inbox.`
+        : `If it has something to watch (new messages, tasks or issues), I'll bring what's new to your Inbox too.`
+    }`,
     { kind: 'welcome', source: slug, title: row.name, href: '/you/apps', tone: 'good' },
   );
   return row;

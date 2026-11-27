@@ -97,7 +97,8 @@ export default function Inbox() {
           <View className="gap-1">
             <Text className="font-sans-medium text-[28px] text-ink">Inbox</Text>
             <Text className="text-[14px] text-muted">
-              Everything your agent read from your apps, sorted by Jev.
+              Everything your agent read from your apps, sorted by Jev (TypeSafe's model that judges
+              what needs you).
             </Text>
           </View>
           <ConditionBanners where="inbox" />

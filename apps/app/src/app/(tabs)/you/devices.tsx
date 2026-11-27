@@ -9,6 +9,7 @@ import { MONO } from '@/components/sheet';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill, Segmented } from '@/components/you-ui';
 import { api } from '@/lib/api';
+import { workspaceIdOf } from '@/lib/cloud';
 import { timeAgo } from '@/lib/format';
 import { queryClient } from '@/lib/query';
 import { type DeviceView, useAgent, useSession } from '@/lib/session';
@@ -59,7 +60,7 @@ export default function DevicesScreen() {
           );
         })}
       </View>
-      <AddDevice />
+      <AddDevice owners={live.filter((d) => d.role !== 'viewer').length} />
       <Pill
         label="Unpair this device"
         tone="danger"
@@ -75,8 +76,9 @@ export default function DevicesScreen() {
   );
 }
 
-function AddDevice() {
+function AddDevice({ owners }: { owners: number }) {
   const agent = useAgent();
+  const cloud = Boolean(workspaceIdOf(agent));
   const add = useAddDevice();
   const [label, setLabel] = useState('');
   const [role, setRole] = useState<'owner' | 'viewer'>('owner');
@@ -100,7 +102,11 @@ function AddDevice() {
       />
       <Note>
         {role === 'owner'
-          ? 'A device that can approve cards. You confirm it on another paired device, then a code shows here.'
+          ? owners <= 1
+            ? cloud
+              ? 'A device that can approve cards is confirmed from another one, and this is your only one. To use Rusuban on your phone: Keep this agent with your email, then choose Sign in with email on the phone. Or add it as Watch only.'
+              : 'A device that can approve cards is confirmed from another one, and this is your only one. Pair the phone with the installer instead (curl -fsSL https://rusuban.xyz/install.sh | sh -s -- --step=pair), or add it as Watch only.'
+            : 'A device that can approve cards. You confirm it on another paired device, then a code shows here.'
           : 'Sees the redacted live view only. The code works at once.'}
       </Note>
       <View className="flex-row items-center gap-2">

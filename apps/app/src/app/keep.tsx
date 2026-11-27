@@ -91,7 +91,7 @@ function KeepFlow() {
         <Text className="text-[15px] leading-6 text-muted">
           {sentTo
             ? `We sent a 6-digit code to ${sentTo}. It works once, for 10 minutes.`
-            : 'Your email makes it yours: it stops ending, and you sign in with it anywhere.'}
+            : 'Your email makes it yours: it stops ending, its AI allowance becomes $5 a month (a trial has $2), and you sign in with it anywhere, your phone included.'}
         </Text>
       </View>
       <View className="gap-4 rounded-card border border-line bg-surface p-5">

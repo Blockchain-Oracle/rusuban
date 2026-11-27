@@ -24,7 +24,7 @@ import { toolEffect } from './policy.ts';
  * Composio ranks for "list recent" that needs no arguments.
  */
 
-const KNOWN_FEEDS: Record<string, { tool: string; args: Record<string, unknown> }> = {
+export const KNOWN_FEEDS: Record<string, { tool: string; args: Record<string, unknown> }> = {
   outlook: { tool: 'OUTLOOK_LIST_MESSAGES', args: {} },
   notion: { tool: 'NOTION_SEARCH_NOTION_PAGE', args: {} },
   linear: { tool: 'LINEAR_LIST_LINEAR_ISSUES', args: {} },

@@ -28,6 +28,9 @@ const CODE_ERRORS: Record<string, string> = {
  * your thread. It finds the agent that is yours, wherever it runs (Rusuban Cloud or your own
  * Sprite); no addresses or pairing codes.
  */
+/** Something, an @, something, a dot, something: enough to be worth emailing. */
+const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
+
 export default function SignIn() {
   const { adopt } = useSession();
   const [email, setEmail] = useState('');
@@ -126,15 +129,20 @@ export default function SignIn() {
               autoComplete="email"
               textContentType="emailAddress"
               autoFocus
-              onSubmitEditing={() => email.includes('@') && void send()}
+              onSubmitEditing={() => looksLikeEmail(email) && void send()}
             />
+            {email.trim().length > 3 && !looksLikeEmail(email) && !error ? (
+              <Text className="text-[14px] text-muted">
+                That doesn’t look like an email address yet (like you@example.com).
+              </Text>
+            ) : null}
             {error ? <Text className="text-[14px] text-danger">{error}</Text> : null}
             {noAgent ? (
               <Button variant="outline" onPress={() => router.replace('/try')}>
                 <Text>Try it now instead</Text>
               </Button>
             ) : null}
-            <Button size="lg" disabled={busy || !email.includes('@')} onPress={send}>
+            <Button size="lg" disabled={busy || !looksLikeEmail(email)} onPress={send}>
               <Text>{busy ? 'Sending…' : 'Email me a code'}</Text>
             </Button>
           </>
