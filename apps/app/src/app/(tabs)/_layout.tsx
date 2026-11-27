@@ -22,15 +22,9 @@ function Tabs() {
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="chat">
-        <NativeTabs.Trigger.Label>Chat</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          sf={{
-            default: 'bubble.left.and.bubble.right',
-            selected: 'bubble.left.and.bubble.right.fill',
-          }}
-          md="chat"
-        />
+      <NativeTabs.Trigger name="inbox">
+        <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'tray', selected: 'tray.fill' }} md="inbox" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="approvals">
         <NativeTabs.Trigger.Label>Approvals</NativeTabs.Trigger.Label>
@@ -43,7 +37,7 @@ function Tabs() {
         ) : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="jobs">
-        <NativeTabs.Trigger.Label>Jobs</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Work</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'briefcase', selected: 'briefcase.fill' }}
           md="work"

@@ -8,6 +8,7 @@ import {
   Briefcase,
   CheckCircle2,
   Home,
+  Inbox,
   MessageSquare,
   Repeat,
   Search,
@@ -24,6 +25,7 @@ import { Text } from '@/components/ui/text';
 import { usePendingApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
+import { useNeedsYou } from '@/lib/items';
 import { useMoney } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { openSite } from '@/lib/site';
@@ -56,6 +58,7 @@ function Shell() {
   const { width } = useWindowDimensions();
   const pending = usePendingApprovals().data?.items.length ?? 0;
   const openCases = useMoney().data?.openCount ?? 0;
+  const needs = useNeedsYou().data?.items.length ?? 0;
   const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
   // ⌘K / Ctrl+K opens search from anywhere.
   useEffect(() => {
@@ -83,14 +86,14 @@ function Shell() {
             <TabTrigger name="index" href="/" asChild>
               <BottomItem icon={Home} label="Home" />
             </TabTrigger>
-            <TabTrigger name="chat" href="/chat" asChild>
-              <BottomItem icon={MessageSquare} label="Chat" />
+            <TabTrigger name="inbox" href="/inbox" asChild>
+              <BottomItem icon={Inbox} label="Inbox" count={needs} />
             </TabTrigger>
             <TabTrigger name="approvals" href="/approvals" asChild>
               <BottomItem icon={CheckCircle2} label="Approvals" count={pending} />
             </TabTrigger>
             <TabTrigger name="jobs" href="/jobs" asChild>
-              <BottomItem icon={Briefcase} label="Jobs" />
+              <BottomItem icon={Briefcase} label="Work" />
             </TabTrigger>
             <TabTrigger name="you" href="/you" asChild>
               <BottomItem icon={UserRound} label="You" />
@@ -108,19 +111,26 @@ function Shell() {
             <TabTrigger name="index" href="/" asChild>
               <NavItem icon={Home} label="Home" />
             </TabTrigger>
-            <TabTrigger name="chat" href="/chat" asChild>
-              <NavItem icon={MessageSquare} label="Chat" />
+            <TabTrigger name="inbox" href="/inbox" asChild>
+              <NavItem icon={Inbox} label="Inbox" count={needs} />
             </TabTrigger>
             <TabTrigger name="approvals" href="/approvals" asChild>
               <NavItem icon={CheckCircle2} label="Approvals" count={pending} />
             </TabTrigger>
             <TabTrigger name="jobs" href="/jobs" asChild>
-              <NavItem icon={Briefcase} label="Jobs" count={openCases} />
+              <NavItem icon={Briefcase} label="Work" count={openCases} />
             </TabTrigger>
             <TabTrigger name="you" href="/you" asChild>
               <NavItem icon={UserRound} label="You" />
             </TabTrigger>
           </TabList>
+          <Pressable
+            onPress={() => router.push('/threads')}
+            className="-mt-4 flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:hover:bg-tab-card"
+          >
+            <MessageSquare size={18} color="#A3A3A3" />
+            <Text className="flex-1 text-[15px] text-muted">Threads</Text>
+          </Pressable>
           <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
           <View className="gap-1">
             {YOU_LINKS.map((l) => (
@@ -146,7 +156,7 @@ function Shell() {
           {accounts.length ? (
             <>
               <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">
-                My accounts
+                Your apps
               </Text>
               <View className="gap-1">
                 {accounts.map((a) => (

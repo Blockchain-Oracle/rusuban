@@ -34,7 +34,8 @@ export function itemRoutes({ db, config }: Deps) {
   const app = new Hono<AppEnv>();
 
   app.get('/items', (c) => {
-    const bucket = c.req.query('bucket') === 'can_wait' ? 'can_wait' : 'needs_you';
+    const asked = c.req.query('bucket');
+    const bucket = asked === 'can_wait' || asked === 'ignore' ? asked : 'needs_you';
     return c.json({ items: openItems(db, bucket, 50) });
   });
 
