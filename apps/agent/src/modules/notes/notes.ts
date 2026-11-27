@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AGENT_THREAD, MODEL, NOTE_ACTIONS, type NoteAction, type NoteKind } from '@rusuban/shared';
 import { generateText, type LanguageModel, Output } from 'ai';
-import { and, desc, eq, gt, lt, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import { clock } from '../../core/clock.ts';
@@ -39,7 +39,27 @@ export interface NoteData {
   domain?: string;
 }
 
-const HREF = /^\/[\w\-/]{1,120}$/;
+/** App routes only; an id segment is URL-encoded (item ids carry `source:`). */
+const HREF = /^\/[\w\-/%.]{1,240}$/;
+
+/** The app route for an item. */
+export const itemHref = (id: string) => `/item/${encodeURIComponent(id)}`;
+
+/** Whether the agent thread already has a note about this item (re-triage, backfill). */
+export function hasNote(db: Db, itemId: string): boolean {
+  return Boolean(
+    db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, AGENT_THREAD.id),
+          sql`exists (select 1 from json_each(${messages.parts}) where json_extract(value, '$.type') = 'data-note' and json_extract(value, '$.data.itemId') = ${itemId})`,
+        ),
+      )
+      .get(),
+  );
+}
 
 export function ensureAgentThread(db: Db): void {
   db.insert(conversations)
@@ -201,14 +221,20 @@ export async function writeItemNote(
   }
 }
 
+const amountsIn = (i: Pick<Item, 'title' | 'preview'>) =>
+  [...`${i.title} ${i.preview ?? ''}`.matchAll(MONEY)].map((m) => m[0].replace(/\s/g, '')).sort();
+
 /**
  * A repeat of something already noted: the same sender and the same subject within three days
- * (a security alert sent three times). Its earlier note stands; Inbox shows the repeats as ×n.
+ * (a security alert sent three times), where the earlier one got a note and any amounts match.
+ * Its earlier note stands; Inbox shows the repeats as ×n. A new "Invoice" with another amount,
+ * or one whose earlier twin was only filed, is not a repeat.
  */
 export function isRepeat(db: Db, item: Item): boolean {
   if (!item.senderAddress) return false;
+  const mine = amountsIn(item).join(',');
   const earlier = db
-    .select({ id: items.id })
+    .select({ id: items.id, title: items.title, preview: items.preview })
     .from(items)
     .where(
       and(
@@ -219,8 +245,10 @@ export function isRepeat(db: Db, item: Item): boolean {
         lt(items.occurredAt, item.occurredAt),
       ),
     )
-    .get();
-  return Boolean(earlier);
+    .orderBy(desc(items.occurredAt))
+    .limit(10)
+    .all();
+  return earlier.some((e) => amountsIn(e).join(',') === mine && hasNote(db, e.id));
 }
 
 function domainOf(item: Item): string | undefined {
@@ -247,7 +275,7 @@ export function postItemNote(
     source: item.source,
     title: item.sender ?? item.title,
     itemId: item.id,
-    href: `/item/${item.id}`,
+    href: itemHref(item.id),
     actions: written.actions.length ? written.actions : ['open'],
     tone: bucket === 'needs_you' ? 'needs' : 'info',
     related: written.related_ids?.length ? written.related_ids : undefined,

@@ -212,6 +212,7 @@ export async function buildApp(
           (r?.status === 'cancelled' ? 'Stopped.' : "The builder didn't produce a page."),
       });
       if (r) await forgetJob(config, jobId).catch(() => {});
+      if (r?.status !== 'cancelled') reportBuildFailed(db, app, id);
       return;
     }
     const html = Buffer.from(page.contentB64, 'base64').toString('utf8');
@@ -250,9 +251,29 @@ export async function buildApp(
     const message = err instanceof Error ? err.message : String(err);
     updateApp(db, id, { status: 'failed', error: message.slice(0, 500) });
     log(`[apps] ${id}: ${message}`);
+    const app = getApp(db, id);
+    if (app) reportBuildFailed(db, app, id);
   } finally {
     await lease.release();
   }
+}
+
+/** A build that didn't produce a page: said in the thread (the page shows why). */
+function reportBuildFailed(
+  db: Db,
+  app: { title: string; conversationId: string | null; publishedVersion: number | null },
+  id: string,
+): void {
+  reportJob(db, {
+    kind: 'app',
+    title: app.title,
+    text: app.publishedVersion
+      ? `I couldn't build the change to "${app.title}". The published version stays as it was.`
+      : `I couldn't build "${app.title}". Open it to see why and try again.`,
+    href: `/mini-app/${id}`,
+    tone: 'bad',
+    conversationId: app.conversationId,
+  });
 }
 
 /** The owner's words behind a build: the latest change they asked for, else the request. */

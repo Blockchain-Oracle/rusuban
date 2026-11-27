@@ -301,11 +301,7 @@ export async function runTask(
     let t = getTask(db, id);
     if (!t || !LIVE_TASK.includes(t.status as (typeof LIVE_TASK)[number])) return;
     if (!gw) {
-      updateTask(db, id, {
-        status: 'failed',
-        error: 'The connector gateway is unavailable.',
-        endedAt: clock.now(),
-      });
+      await failTask(db, config, id, 'The connector gateway is unavailable.');
       return;
     }
     if (t.status !== 'running') {
@@ -339,13 +335,12 @@ export async function runTask(
     );
     const result = await jobResult(config, id);
     if (!result) {
-      updateTask(db, id, {
-        status: 'failed',
-        error: ended
-          ? 'The workshop has no result for this task.'
-          : 'Lost touch with the workshop.',
-        endedAt: clock.now(),
-      });
+      await failTask(
+        db,
+        config,
+        id,
+        ended ? 'The workshop has no result for this task.' : 'Lost touch with the workshop.',
+      );
       return;
     }
     await finishTask(db, config, gw, id, result);
@@ -353,7 +348,7 @@ export async function runTask(
     await forgetJob(config, id).catch(() => {});
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    updateTask(db, id, { status: 'failed', error: message.slice(0, 500), endedAt: clock.now() });
+    await failTask(db, config, id, message.slice(0, 500));
     log(`[code] ${id}: ${message}`);
   } finally {
     await lease.release();
@@ -426,11 +421,13 @@ async function finishTask(
       })),
     );
   } catch (err) {
-    updateTask(db, id, {
-      ...base,
-      status: 'failed',
-      error: `The changes didn't match the repo: ${err instanceof Error ? err.message : String(err)}`,
-    });
+    await failTask(
+      db,
+      config,
+      id,
+      `The changes didn't match the repo: ${err instanceof Error ? err.message : String(err)}`,
+      base,
+    );
     return;
   }
   updateTask(db, id, {
@@ -527,6 +524,19 @@ export async function cancelTask(
   return getTask(db, id);
 }
 
+/** A task that can't go on: recorded, and reported in the thread and by push. */
+async function failTask(
+  db: Db,
+  config: Config,
+  id: string,
+  error: string,
+  extra: Partial<Parameters<typeof updateTask>[2]> = {},
+): Promise<void> {
+  updateTask(db, id, { ...extra, status: 'failed', error, endedAt: clock.now() });
+  const t = getTask(db, id);
+  await notify(db, config, id, `Code task failed${t ? `: ${t.repo}` : ''}`).catch(() => undefined);
+}
+
 async function notify(db: Db, config: Config, id: string, title: string) {
   const t = getTask(db, id);
   if (t)
@@ -536,7 +546,7 @@ async function notify(db: Db, config: Config, id: string, title: string) {
       title: t.repo,
       text: `${title}. ${t.task.slice(0, 160)}`,
       href: `/code/${id}`,
-      tone: /ready|no changes/i.test(title) ? 'good' : 'info',
+      tone: /ready|no changes/i.test(title) ? 'good' : /failed/i.test(title) ? 'bad' : 'info',
       conversationId: t.conversationId,
     });
   if (!config.PUBLIC_URL) return;

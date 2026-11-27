@@ -25,6 +25,8 @@ export interface HeldPush {
   title: string;
   body: string;
   url?: string;
+  /** A note about an item keeps its Reply and Done through quiet hours. */
+  note?: { itemId: string };
   at: number;
 }
 

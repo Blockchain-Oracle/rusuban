@@ -273,6 +273,7 @@ export function startErrand(db: Db, config: Config, id: string, log: (m: string)
         error: String(err).slice(0, 300),
         endedAt: clock.now(),
       });
+      return notify(db, config, id, 'Errand failed').catch(() => undefined);
     })
     .finally(() => running.delete(id));
 }

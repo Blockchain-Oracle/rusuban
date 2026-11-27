@@ -1,5 +1,11 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { ArrowRight, CalendarDays, ChevronRight, Search } from 'lucide-react-native';
+import {
+  ArrowRight,
+  CalendarDays,
+  ChevronRight,
+  MessagesSquare,
+  Search,
+} from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgentPill } from '@/components/agent-pill';
@@ -33,7 +39,11 @@ export default function Home() {
   const { width } = useWindowDimensions();
   // Work's New menu opens Home with a starter's key; the composer starts with its words.
   // A web notification's Reply opens Home with `item`: the composer starts with it attached.
-  const { starter, item } = useLocalSearchParams<{ starter?: string; item?: string }>();
+  const { starter, item, at } = useLocalSearchParams<{
+    starter?: string;
+    item?: string;
+    at?: string;
+  }>();
   const history = useHistory(AGENT_THREAD);
   const wide = Platform.OS === 'web' && width >= RAIL_MIN;
   const rows = history.data?.items ?? [];
@@ -51,6 +61,7 @@ export default function Home() {
                 times={times}
                 starters
                 prompt={starterText(starter)}
+                promptKey={at}
                 itemId={item}
                 width={760}
                 header={<HomeHeader />}
@@ -77,14 +88,24 @@ function HomeHeader() {
       {Platform.OS !== 'web' ? (
         <View className="flex-row items-center justify-between">
           <AgentPill state={needs.isError ? 'offline' : 'awake'} />
-          <Pressable
-            onPress={() => router.push('/search')}
-            accessibilityRole="button"
-            accessibilityLabel="Search"
-            className="h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-surface active:opacity-70"
-          >
-            <Search size={14} color="#A3A3A3" />
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={() => router.push('/threads')}
+              accessibilityRole="button"
+              accessibilityLabel="Threads"
+              className="h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-surface active:opacity-70"
+            >
+              <MessagesSquare size={14} color="#A3A3A3" />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/search')}
+              accessibilityRole="button"
+              accessibilityLabel="Search"
+              className="h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-surface active:opacity-70"
+            >
+              <Search size={14} color="#A3A3A3" />
+            </Pressable>
+          </View>
         </View>
       ) : null}
       <Text className="font-sans-medium text-[30px] leading-[38px] text-muted">

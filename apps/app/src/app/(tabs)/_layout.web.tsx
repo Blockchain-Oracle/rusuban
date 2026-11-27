@@ -196,6 +196,13 @@ function Shell() {
             </View>
             <View className="flex-row items-center gap-2">
               <Pressable
+                onPress={() => router.push('/threads')}
+                accessibilityLabel="Threads"
+                className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
+              >
+                <MessageSquare size={16} color="#A3A3A3" />
+              </Pressable>
+              <Pressable
                 onPress={() => router.push('/search')}
                 accessibilityLabel="Search"
                 className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"

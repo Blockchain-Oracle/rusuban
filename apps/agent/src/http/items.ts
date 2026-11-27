@@ -18,13 +18,18 @@ import {
   setItemState,
   upcomingEvents,
 } from '../modules/items/store.ts';
+import { preparing } from '../modules/notes/prep.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const HIDE_DAYS = 30;
+/** Inbox lists (and Clear all) cover this many items per bucket. */
+const INBOX_MAX = 500;
+const LIST_DEFAULT = 50;
 const moveBody = z.object({ bucket: z.enum(['needs_you', 'can_wait', 'ignore']) });
 const bulkBody = z.object({
-  ids: z.array(z.string().min(1).max(200)).min(1).max(300),
-  action: z.enum(['done', 'open']),
+  ids: z.array(z.string().min(1).max(200)).min(1).max(INBOX_MAX),
+  // undo brings back only what is still done: a later Hide, Snooze or Done elsewhere stands.
+  action: z.enum(['done', 'undo']),
 });
 const BUCKET_WORDS = { needs_you: 'Needs you', can_wait: 'Can wait', ignore: 'Ignore' } as const;
 const snoozeBody = z.object({
@@ -42,8 +47,11 @@ export function itemRoutes({ db, config }: Deps) {
   app.get('/items', (c) => {
     const asked = c.req.query('bucket');
     const bucket = asked === 'can_wait' || asked === 'ignore' ? asked : 'needs_you';
-    return c.json({ items: openItems(db, bucket, 50) });
+    const limit = Math.min(Number(c.req.query('limit')) || LIST_DEFAULT, INBOX_MAX);
+    return c.json({ items: openItems(db, bucket, limit) });
   });
+
+  app.get('/preparing', (c) => c.json({ items: preparing(db) }));
 
   app.get('/items/:id', (c) => {
     const row = getItem(db, c.req.param('id'));
@@ -127,7 +135,10 @@ export function itemRoutes({ db, config }: Deps) {
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     const { ids, action } = parsed.data;
     let n = 0;
-    for (const id of ids) if (setItemState(db, id, { status: action })) n++;
+    for (const id of ids) {
+      if (action === 'undo' && getItem(db, id)?.status !== 'done') continue;
+      if (setItemState(db, id, { status: action === 'done' ? 'done' : 'open' })) n++;
+    }
     if (n)
       recordActivity(db, {
         kind: 'items_cleared',

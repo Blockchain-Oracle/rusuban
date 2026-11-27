@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Check, CheckCheck } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '@/components/brand-logo';
@@ -18,6 +18,8 @@ type Bucket = 'needs_you' | 'can_wait' | 'ignore';
 
 /** How long "Undo" stays after Clear all. */
 const UNDO_MS = 6_000;
+/** Items per tab (the agent's cap), so Clear all covers everything listed. */
+const TAB_LIMIT = 500;
 
 const TABS: { bucket: Bucket; label: string; empty: string }[] = [
   {
@@ -41,7 +43,7 @@ function useBucket(bucket: Bucket) {
   const agent = useAgent();
   return useQuery({
     queryKey: ['home', 'inbox', bucket],
-    queryFn: () => api<{ items: Item[] }>(agent, `/api/items?bucket=${bucket}`),
+    queryFn: () => api<{ items: Item[] }>(agent, `/api/items?bucket=${bucket}&limit=${TAB_LIMIT}`),
   });
 }
 
@@ -73,16 +75,19 @@ export default function Inbox() {
     const t = setTimeout(() => setCleared(null), UNDO_MS);
     return () => clearTimeout(t);
   }, [cleared]);
+  // Undo runs only after the clear it undoes has landed.
+  const clearing = useRef<Promise<unknown>>(Promise.resolve());
   const clearAll = () => {
     const ids = shown.map((i) => i.id);
     if (!ids.length) return;
-    bulk.mutate({ ids, action: 'done' });
+    clearing.current = bulk.mutateAsync({ ids, action: 'done' }).catch(() => undefined);
     setCleared(ids);
     setSource(null);
   };
   const undo = () => {
-    if (cleared) bulk.mutate({ ids: cleared, action: 'open' });
+    const ids = cleared;
     setCleared(null);
+    if (ids) void clearing.current.then(() => bulk.mutate({ ids, action: 'undo' }));
   };
 
   return (

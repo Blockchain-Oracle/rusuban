@@ -585,7 +585,7 @@ function SectionHead({ title, starter }: { title: string; starter: string }) {
     <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
       <Text className="font-sans-medium text-[15px] text-ink">{title}</Text>
       <Pressable
-        onPress={() => router.push({ pathname: '/', params: { starter } })}
+        onPress={() => router.push({ pathname: '/', params: { starter, at: String(Date.now()) } })}
         className="flex-row items-center gap-1 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
       >
         <Plus size={13} color="#097BFF" />
@@ -597,7 +597,8 @@ function SectionHead({ title, starter }: { title: string; starter: string }) {
 
 /** Start any kind of work from one place. */
 function NewRow({ onScan }: { onScan: () => void }) {
-  const go = (starter: string) => router.push({ pathname: '/', params: { starter } });
+  const go = (starter: string) =>
+    router.push({ pathname: '/', params: { starter, at: String(Date.now()) } });
   const items: { label: string; icon: typeof Plus; onPress: () => void }[] = [
     { label: 'Research', icon: Search, onPress: () => go('research') },
     { label: 'Web errand', icon: Globe, onPress: () => go('browse') },

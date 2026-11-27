@@ -102,7 +102,8 @@ async function deliver(db: Db, msg: PushMessage, opts: PushOptions): Promise<Sen
   const summary: SendSummary = { sent: 0, failed: 0 };
   const data = {
     ...(msg.url ? { url: msg.url } : {}),
-    ...(msg.note ? { itemId: msg.note.itemId, kind: 'note' } : {}),
+    // A note names its agent, so a reply from the notification goes back only to it.
+    ...(msg.note ? { itemId: msg.note.itemId, kind: 'note', agent: opts.publicUrl } : {}),
   };
 
   const expoRows = rows.filter((r) => r.kind === 'expo' && Expo.isExpoPushToken(r.token));
@@ -199,7 +200,8 @@ onTimer('push.release', async (_timer, { db, config }) => {
   if (held.length === 0) return undefined;
   const opts = { publicUrl: config.PUBLIC_URL };
   if (held.length <= ROUTINES.heldPushesShown) {
-    for (const p of held) await deliver(db, { title: p.title, body: p.body, url: p.url }, opts);
+    for (const p of held)
+      await deliver(db, { title: p.title, body: p.body, url: p.url, note: p.note }, opts);
   } else {
     await deliver(
       db,

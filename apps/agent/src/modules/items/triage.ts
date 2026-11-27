@@ -16,7 +16,15 @@ import type { Db } from '../../db/client.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
 import { remember } from '../memory/memory.ts';
-import { isRepeat, postItemNote, postNote, relatedItems, writeItemNote } from '../notes/notes.ts';
+import {
+  hasNote,
+  isRepeat,
+  itemHref,
+  postItemNote,
+  postNote,
+  relatedItems,
+  writeItemNote,
+} from '../notes/notes.ts';
 import { queuePrep } from '../notes/prep.ts';
 import {
   bumpTriageAttempt,
@@ -273,7 +281,8 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
   if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
   // The agent tells the owner: one note per notable item in its thread, then (for needs-you)
   // it starts preparing the next step on its own. Visitor mail has its own lane.
-  if (row && notable) {
+  // Checked again after the model calls: cleared meanwhile, or already noted (a re-triage).
+  if (row && notable && row.status === 'open' && !hasNote(ctx.db, item.id)) {
     if (written) postItemNote(ctx.db, row as Item, bucket, written);
     else
       postNote(ctx.db, `${item.sender ?? 'New'}: ${item.title}`, {
@@ -281,7 +290,7 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
         source: item.source,
         title: item.sender ?? item.title,
         itemId: item.id,
-        href: `/item/${item.id}`,
+        href: itemHref(item.id),
         actions: ['open'],
         tone: bucket === 'needs_you' ? 'needs' : 'info',
       });

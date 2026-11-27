@@ -158,6 +158,8 @@ function apply(event: string, payload: unknown) {
     case 'message': {
       const p = payload as { conversationId?: string };
       void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      // A run starting or ending in the agent thread changes which notes say "Preparing…".
+      if (event === 'run') void queryClient.invalidateQueries({ queryKey: ['preparing'] });
       if (p.conversationId)
         void queryClient.invalidateQueries({ queryKey: ['messages', p.conversationId] });
       break;

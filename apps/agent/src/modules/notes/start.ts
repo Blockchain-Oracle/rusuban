@@ -9,6 +9,7 @@ import { items } from '../../db/schema.ts';
 import type { Item } from '../items/store.ts';
 import {
   ensureAgentThread,
+  hasNote,
   isRepeat,
   postItemNote,
   postNote,
@@ -42,7 +43,6 @@ onDrain('notes-backfill', async (ctx) => {
   if (getSetting<boolean>(ctx.db, BACKFILLED)) return 0;
   const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
   if (!brain) return 0;
-  setSetting(ctx.db, BACKFILLED, true);
   const recent = ctx.db
     .select()
     .from(items)
@@ -58,16 +58,20 @@ onDrain('notes-backfill', async (ctx) => {
     .all()
     .reverse() as Item[];
   let n = 0;
+  // Marked finished only after the loop: a restart halfway resumes, and items already noted
+  // (by triage, or before the restart) are skipped.
   for (const item of recent) {
-    if (isRepeat(ctx.db, item)) continue;
+    if (hasNote(ctx.db, item.id) || isRepeat(ctx.db, item)) continue;
     const related = relatedItems(ctx.db, item);
     let written = await writeItemNote(brain.fast, item, 'needs_you', related);
     if (!written && brain.fastBackup)
       written = await writeItemNote(brain.fastBackup, item, 'needs_you', related);
     if (!written) continue;
+    if (hasNote(ctx.db, item.id)) continue; // triage got there while this one was written
     postItemNote(ctx.db, item, 'needs_you', written);
     n++;
   }
+  setSetting(ctx.db, BACKFILLED, true);
   if (n === 0 && recent.length === 0)
     postNote(
       ctx.db,

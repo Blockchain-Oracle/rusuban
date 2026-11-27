@@ -21,7 +21,7 @@ import {
   Sun,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Mark } from '@/components/brand/mark';
 import { BrandLogo } from '@/components/brand-logo';
 import { LogoTile } from '@/components/logo-tile';
@@ -29,7 +29,7 @@ import { Text } from '@/components/ui/text';
 import { brandFromDomain, brandOf } from '@/lib/brands';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
-import { SOURCE_LOGO, useItem, useItemAction } from '@/lib/items';
+import { SOURCE_LOGO, useItem, useItemAction, usePreparing } from '@/lib/items';
 
 /** What the agent offers next on a note (the agent's fixed words, see NOTE_ACTIONS). */
 export type NoteAction =
@@ -140,6 +140,7 @@ export function NoteCard({
 }) {
   const note = noteOf(message);
   const act = useItemAction();
+  const preparing = usePreparing();
   const [settled, setSettled] = useState<string | null>(null);
   if (!note) return null;
   const text = message.parts
@@ -150,7 +151,9 @@ export function NoteCard({
   const origin =
     note.kind === 'item' ? (src?.name ?? note.source) : (KIND_LOOK[note.kind]?.name ?? null);
   const tone = TONE[note.tone ?? 'info'];
-  const open = () => note.href && router.push(note.href as Href);
+  // Older item notes lost their link (item ids carry a colon); the item itself is the target.
+  const href = note.href ?? (note.itemId ? `/item/${encodeURIComponent(note.itemId)}` : undefined);
+  const open = () => href && router.push(href as Href);
   const who = note.title ?? 'them';
 
   const run = (a: NoteAction) => {
@@ -179,7 +182,7 @@ export function NoteCard({
         return setSettled('Marked done.');
     }
   };
-  const actions = (note.actions ?? []).filter((a) => a !== 'open' || note.href);
+  const actions = (note.actions ?? []).filter((a) => a !== 'open' || href);
 
   return (
     <View className="w-full max-w-[640px] flex-row gap-3 self-start">
@@ -205,10 +208,10 @@ export function NoteCard({
           ) : null}
         </View>
         <Pressable
-          onPress={note.href ? open : undefined}
+          onPress={href ? open : undefined}
           className={cn(
             'rounded-[20px] rounded-tl-[6px] border border-line bg-surface px-4 py-3',
-            note.href ? 'active:opacity-80' : '',
+            href ? 'active:opacity-80' : '',
           )}
         >
           <Text selectable className="text-[15.5px] leading-[23px] text-ink">
@@ -216,6 +219,12 @@ export function NoteCard({
           </Text>
         </Pressable>
         {note.related?.length ? <Related ids={note.related} /> : null}
+        {note.itemId && preparing.data?.has(note.itemId) ? (
+          <View className="flex-row items-center gap-2 pl-1">
+            <ActivityIndicator size="small" color="#097BFF" />
+            <Text className="text-[13px] text-muted">Preparing the next step…</Text>
+          </View>
+        ) : null}
         {settled ? (
           <Text className="pl-1 text-[13px] text-muted">{settled}</Text>
         ) : actions.length ? (

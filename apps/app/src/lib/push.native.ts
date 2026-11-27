@@ -55,26 +55,42 @@ void Notifications.setNotificationCategoryAsync('note', [
     textInput: { submitButtonTitle: 'Send', placeholder: 'Tell Rusuban what to do' },
     options: { opensAppToForeground: true },
   },
-  { identifier: 'done', buttonTitle: 'Done', options: { opensAppToForeground: false } },
+  // Foreground, so the app (even when it was closed) is running to mark it done.
+  { identifier: 'done', buttonTitle: 'Done', options: { opensAppToForeground: true } },
 ]).catch(() => undefined);
 
 const ITEM_ID = /^[a-z]+:[\w.:@-]{1,200}$/;
 
+/** Responses already handled in this app run (kept across agent switches). */
+const seen = new Set<string>();
+
+const originOf = (url: unknown) => {
+  try {
+    return typeof url === 'string' ? new URL(url).origin : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Opens the screen a notification points at (including the one that launched the app), and
  * carries out a note's Reply or Done: a reply goes into the agent's thread with the item attached,
- * Done marks the item done.
+ * Done marks the item done. Waits for the session (a cold start loads it first).
  */
 export function routePushTaps(agent: Agent | null): () => void {
-  const seen = new Set<string>();
+  if (!agent) return () => undefined;
   const open = (r: Notifications.NotificationResponse | null) => {
     if (!r) return;
     const key = `${r.notification.request.identifier}:${r.actionIdentifier}`;
     if (seen.has(key)) return;
     seen.add(key);
+    // Handled: a later launch or a switch to another agent never replays it.
+    Notifications.clearLastNotificationResponse();
     const data = r.notification.request.content.data ?? {};
+    // Reply and Done act only on the agent that sent the notification.
+    const mine = originOf(data.agent) === originOf(agent.url);
     const itemId =
-      typeof data.itemId === 'string' && ITEM_ID.test(data.itemId) ? data.itemId : null;
+      mine && typeof data.itemId === 'string' && ITEM_ID.test(data.itemId) ? data.itemId : null;
     if (agent && itemId && r.actionIdentifier === 'done') {
       void api(agent, `/api/items/${encodeURIComponent(itemId)}/done`, {
         method: 'POST',

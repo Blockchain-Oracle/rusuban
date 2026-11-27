@@ -228,10 +228,21 @@ export function startPrompt(i: Item): string {
  * Inbox "Clear all" and its Undo: many items done (or open again) in one request. The rows leave
  * every list at once; on failure they come back.
  */
+/** Items the agent is preparing a next step for (shown on their notes). */
+export function usePreparing() {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['preparing'],
+    queryFn: () => api<{ items: string[] }>(agent, '/api/preparing'),
+    refetchInterval: (q) => (q.state.data?.items.length ? 10_000 : 60_000),
+    select: (d) => new Set(d.items),
+  });
+}
+
 export function useBulkItems() {
   const agent = useAgent();
   return useMutation({
-    mutationFn: (a: { ids: string[]; action: 'done' | 'open' }) =>
+    mutationFn: (a: { ids: string[]; action: 'done' | 'undo' }) =>
       api<{ changed: number }>(agent, '/api/items/bulk', { method: 'POST', body: a }),
     onMutate: async (a) => {
       if (a.action !== 'done') return;

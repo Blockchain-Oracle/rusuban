@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { AGENT_THREAD, MS } from '@rusuban/shared';
-import { and, eq, gt, sql } from 'drizzle-orm';
-import { queueRun } from '../../brain/runs.ts';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { activeRun, queueRun } from '../../brain/runs.ts';
 import { clock } from '../../core/clock.ts';
 import { getSetting } from '../../core/settings.ts';
+import { scheduleTimer } from '../../core/timers.ts';
+import { onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
-import { messages } from '../../db/schema.ts';
-import type { Item } from '../items/store.ts';
+import { messages, timers } from '../../db/schema.ts';
+import { getItem, type Item } from '../items/store.ts';
 import { overLimit } from '../usage/usage.ts';
 import { ensureAgentThread } from './notes.ts';
 
@@ -42,9 +44,53 @@ function prepsToday(db: Db): number {
   );
 }
 
-/** Queues one preparation run for an item. False when switched off, capped or at the limit. */
+const capped = (db: Db) =>
+  !prepEnabled(db) || overLimit(db) || prepsToday(db) >= AGENT_THREAD.prepPerDay;
+
+/** How soon a waiting preparation looks again while the thread is busy. */
+const PREP_RETRY_MS = MS.minute;
+
+/**
+ * Queues one preparation for an item. Preparations run one at a time, each in its own run, so
+ * five emails get five prepared steps (never one run answering all five). False when switched
+ * off, capped or at the limit.
+ */
 export function queuePrep(db: Db, item: Pick<Item, 'id'>): boolean {
-  if (!prepEnabled(db) || overLimit(db) || prepsToday(db) >= AGENT_THREAD.prepPerDay) return false;
+  if (capped(db)) return false;
+  scheduleTimer(db, { kind: 'prep', ref: item.id, dueAt: clock.now() });
+  return true;
+}
+
+onTimer('prep', async (timer, { db }) => {
+  // Checked when it runs: cleared, hidden or moved since, switched off, or over the cap → dropped.
+  const item = getItem(db, timer.ref);
+  if (!item || item.status !== 'open' || item.bucket !== 'needs_you' || capped(db))
+    return undefined;
+  if (activeRun(db, AGENT_THREAD.id)) return clock.now() + PREP_RETRY_MS;
+  startPrep(db, item);
+  return undefined;
+});
+
+/** Items the agent is preparing right now or will next (their notes say "Preparing…"). */
+export function preparing(db: Db): string[] {
+  const waiting = db
+    .select({ ref: timers.ref })
+    .from(timers)
+    .where(and(eq(timers.kind, 'prep'), isNull(timers.doneAt)))
+    .all()
+    .map((t) => t.ref);
+  if (!activeRun(db, AGENT_THREAD.id)) return waiting;
+  const last = db
+    .select({ metadata: messages.metadata })
+    .from(messages)
+    .where(and(eq(messages.conversationId, AGENT_THREAD.id), eq(messages.role, 'user')))
+    .orderBy(desc(messages.createdAt))
+    .get();
+  const meta = last?.metadata as { kind?: string; itemId?: string } | null;
+  return meta?.kind === 'prep' && meta.itemId ? [...waiting, meta.itemId] : waiting;
+}
+
+function startPrep(db: Db, item: Pick<Item, 'id'>): void {
   ensureAgentThread(db);
   db.insert(messages)
     .values({
@@ -60,5 +106,4 @@ export function queuePrep(db: Db, item: Pick<Item, 'id'>): boolean {
     })
     .run();
   queueRun(db, AGENT_THREAD.id, 'item');
-  return true;
 }

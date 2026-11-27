@@ -125,6 +125,7 @@ export function Thread({
   initial,
   times,
   prompt,
+  promptKey,
   itemId,
   header,
   empty,
@@ -136,6 +137,8 @@ export function Thread({
   /** Server timestamps by message id (live messages count as now). */
   times: Record<string, number>;
   prompt?: string;
+  /** Changes each time the same prompt should refill the composer again. */
+  promptKey?: string;
   itemId?: string;
   header?: ReactNode;
   empty?: ReactNode;
@@ -163,13 +166,15 @@ export function Thread({
   }, [history.data, busy, chat]);
   const [text, setText] = useState(prompt ?? '');
   // A new starter (from Work's New, or a note's chip) refills the composer even if Home is open.
-  const seeded = useRef(prompt);
+  // `promptKey` changes on every tap, so the same starter twice still refills.
+  const seeded = useRef(`${prompt}|${promptKey ?? ''}`);
   useEffect(() => {
-    if (prompt && prompt !== seeded.current) {
-      seeded.current = prompt;
+    const key = `${prompt}|${promptKey ?? ''}`;
+    if (prompt && key !== seeded.current) {
+      seeded.current = key;
       setText(prompt);
     }
-  }, [prompt]);
+  }, [prompt, promptKey]);
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const input = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [attached, setAttached] = useState(itemId);

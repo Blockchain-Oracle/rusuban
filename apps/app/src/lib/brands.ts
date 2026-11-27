@@ -102,9 +102,10 @@ export function useBrandLogo(slug: string) {
   const agent = useAgent();
   const local = LOGOS[slug];
   return useQuery({
-    queryKey: ['brand-logo', slug],
+    queryKey: ['brand-logo', agent.url, slug],
     enabled: !local && /^[a-z0-9-]{2,40}$/.test(slug),
-    staleTime: Number.POSITIVE_INFINITY,
+    // A logo never changes; "none" (or a failed fetch) is asked again after an hour.
+    staleTime: (q) => (q.state.data ? Number.POSITIVE_INFINITY : 60 * 60_000),
     gcTime: Number.POSITIVE_INFINITY,
     retry: false,
     queryFn: async () => {
