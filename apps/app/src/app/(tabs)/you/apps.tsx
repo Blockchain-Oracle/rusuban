@@ -219,7 +219,11 @@ function AppCard({
           <Text className="text-[12px] text-muted" numberOfLines={1}>
             {app.categories
               .slice(0, 2)
-              .map((c) => c.charAt(0).toUpperCase() + c.slice(1))
+              .map((c) =>
+                /^(crm|ai|hr|seo|sms)$/i.test(c)
+                  ? c.toUpperCase()
+                  : c.charAt(0).toUpperCase() + c.slice(1),
+              )
               .join(' · ') || `${app.tools} tools`}
           </Text>
         </View>
