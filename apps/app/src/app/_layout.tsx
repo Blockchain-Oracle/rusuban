@@ -35,6 +35,12 @@ SplashScreen.preventAutoHideAsync();
 export const unstable_settings = { anchor: '(tabs)' };
 
 /**
+ * Detail screens on a phone: the system's card sheet (swipe down to close). The resizable form
+ * sheet drew its content blank on iOS 26 for these screens, so they use the standard modal card.
+ */
+const NATIVE_SHEET = { presentation: 'modal' } as const;
+
+/**
  * When a screen fails to load (its code chunk didn't arrive because the connection dropped, or it
  * threw), say so with a way forward instead of a blank page. It lives in the root layout, so it
  * never needs a chunk of its own.
@@ -192,12 +198,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -205,12 +206,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -218,12 +214,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -231,12 +222,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -244,12 +230,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -257,12 +238,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -270,12 +246,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -283,12 +254,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -296,12 +262,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.75, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -309,12 +270,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.6, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -322,12 +278,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [0.75, 1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
         <Stack.Screen
@@ -335,12 +286,7 @@ function Shell() {
           options={
             Platform.OS === 'web'
               ? { presentation: 'transparentModal', animation: 'fade' }
-              : {
-                  presentation: 'formSheet',
-                  sheetAllowedDetents: [1],
-                  sheetGrabberVisible: true,
-                  sheetCornerRadius: 28,
-                }
+              : NATIVE_SHEET
           }
         />
       </Stack>

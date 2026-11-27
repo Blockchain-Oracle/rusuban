@@ -60,11 +60,12 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
           <BrandLogo brand={brandOf(item)} size={36} />
           <View className="flex-1 gap-0.5">
             <View className="flex-row items-center gap-2">
-              <Text className="flex-1 font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+              {/* The name comes first; where the line is short, the source gives way, then the time. */}
+              <Text className="max-w-[64%] font-sans-medium text-[15px] text-ink" numberOfLines={1}>
                 {item.sender ?? logo.name}
               </Text>
-              <Text className="text-[12px] text-muted">
-                {logo.name} · {timeAgo(item.occurredAt)}
+              <Text className="flex-1 text-right text-[12px] text-muted" numberOfLines={1}>
+                {timeAgo(item.occurredAt)} · {logo.name}
               </Text>
             </View>
             <View className="flex-row items-center gap-2">
