@@ -177,7 +177,7 @@ export function NoteCard({
           <Text className="text-[12.5px] text-muted">
             {[
               note.kind === 'item' ? origin : note.kind === 'welcome' ? null : note.title,
-              clock(at),
+              clock(note.at ?? at),
             ]
               .filter(Boolean)
               .join(' · ')}
