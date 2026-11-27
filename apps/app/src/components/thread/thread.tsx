@@ -423,6 +423,7 @@ export function Thread({
   const [file, setFile] = useState<Attached | null>(null);
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const attachOk = canAttach();
   const attach = async () => {
     setMenu(false);
@@ -614,7 +615,9 @@ export function Thread({
         {fileError ? <Text className="px-1 text-[13px] text-danger">{fileError}</Text> : null}
         <View
           className={cn(
-            'flex-row items-end gap-2 rounded-[22px] border border-line bg-surface p-2',
+            'flex-row items-end gap-2 rounded-[22px] border bg-surface p-2',
+            // The whole box shows focus; the field inside draws no box of its own.
+            focused ? 'border-primary/50' : 'border-line',
             (starters && talked) || attachOk ? 'pl-2' : 'pl-4',
           )}
         >
@@ -651,7 +654,9 @@ export function Thread({
                 send();
               }
             }}
-            className="max-h-36 flex-1 py-2 font-sans text-[16px] text-ink"
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            className="max-h-36 flex-1 py-2 font-sans text-[16px] text-ink web:outline-none"
           />
           <Pressable
             onPress={busy ? () => void chat.stop() : send}

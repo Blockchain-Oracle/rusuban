@@ -125,35 +125,39 @@ function Shell() {
           </TabList>
         </View>
       ) : (
-        <ScrollView
-          className="w-[248px] grow-0 border-r border-line bg-surface"
-          contentContainerClassName="gap-6 px-4 py-6"
-          showsVerticalScrollIndicator={false}
-        >
-          <View className="flex-row items-center gap-3 px-2">
-            <Mark size={32} />
-            <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
-          </View>
-          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
-          <TabList className="gap-1" style={{ flexDirection: 'column' }}>
-            <TabTrigger name="index" href="/" asChild>
-              <NavItem icon={Home} label="Home" />
-            </TabTrigger>
-            <TabTrigger name="inbox" href="/inbox" asChild>
-              <NavItem icon={Inbox} label="Inbox" count={needs} />
-            </TabTrigger>
-            <TabTrigger name="approvals" href="/approvals" asChild>
-              <NavItem icon={CheckCircle2} label="Approvals" count={pending} />
-            </TabTrigger>
-            <TabTrigger name="jobs" href="/jobs" asChild>
-              <NavItem icon={Briefcase} label="Work" count={openCases} />
-            </TabTrigger>
-            <TabTrigger name="you" href="/you" asChild>
-              <NavItem icon={UserRound} label="You" />
-            </TabTrigger>
-          </TabList>
-          <SidebarExtras />
-        </ScrollView>
+        <View className="w-[248px] border-r border-line bg-surface">
+          <ScrollView
+            className="flex-1"
+            contentContainerClassName="gap-6 px-4 py-6"
+            showsVerticalScrollIndicator={false}
+          >
+            <View className="flex-row items-center gap-3 px-2">
+              <Mark size={32} />
+              <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
+            </View>
+            <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
+            <TabList className="gap-1" style={{ flexDirection: 'column' }}>
+              <TabTrigger name="index" href="/" asChild>
+                <NavItem icon={Home} label="Home" />
+              </TabTrigger>
+              <TabTrigger name="inbox" href="/inbox" asChild>
+                <NavItem icon={Inbox} label="Inbox" count={needs} />
+              </TabTrigger>
+              <TabTrigger name="approvals" href="/approvals" asChild>
+                <NavItem icon={CheckCircle2} label="Approvals" count={pending} />
+              </TabTrigger>
+              <TabTrigger name="jobs" href="/jobs" asChild>
+                <NavItem icon={Briefcase} label="Work" count={openCases} />
+              </TabTrigger>
+              <TabTrigger name="you" href="/you" asChild>
+                <NavItem icon={UserRound} label="You" />
+              </TabTrigger>
+            </TabList>
+            <SidebarExtras />
+          </ScrollView>
+          {/* Docked under the sidebar, so it never covers the page (a composer's send button). */}
+          <GetAppNudge narrow={false} />
+        </View>
       )}
       <View className="flex-1 bg-canvas">
         {narrow ? <GetAppNudge narrow /> : null}
@@ -161,7 +165,6 @@ function Shell() {
         <DottedCanvas>
           <TabSlot style={{ flex: 1 }} />
         </DottedCanvas>
-        {narrow ? null : <GetAppNudge narrow={false} />}
       </View>
     </Tabs>
   );

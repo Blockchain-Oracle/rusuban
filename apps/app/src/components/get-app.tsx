@@ -24,7 +24,7 @@ function browserOnly(): boolean {
  * few seconds in; in a phone's browser, a strip at the top. Closing it keeps it closed here.
  */
 export function GetAppNudge({ narrow }: { narrow: boolean }) {
-  const { width } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const [show, setShow] = useState(false);
   useEffect(() => {
     if (!browserOnly()) return;
@@ -53,18 +53,21 @@ export function GetAppNudge({ narrow }: { narrow: boolean }) {
         </Pressable>
       </View>
     );
-  if (width < 1100) return null;
+  // Short windows keep the sidebar for navigation.
+  if (height < 720) return null;
   return (
     <View
-      className="absolute bottom-6 right-6 z-50 w-[270px] flex-row items-center gap-3.5 rounded-card border border-line bg-surface p-3.5 shadow-2xl"
+      className="m-3 mt-0 gap-2.5 rounded-card border border-line bg-canvas p-3"
       accessibilityRole="none"
     >
-      <QrCode value={`${SITE_URL}/download`} size={84} />
-      <View className="flex-1 gap-1">
-        <Text className="font-sans-semibold text-[14px] text-ink">On your phone too</Text>
-        <Text className="text-[12.5px] leading-[18px] text-muted">
-          Scan to get the app: notifications you can answer.
-        </Text>
+      <View className="flex-row items-center gap-3">
+        <QrCode value={`${SITE_URL}/download`} size={64} />
+        <View className="flex-1 gap-0.5 pr-3">
+          <Text className="font-sans-semibold text-[13.5px] text-ink">On your phone too</Text>
+          <Text className="text-[12px] leading-[17px] text-muted">
+            Scan for the app: notifications you can answer.
+          </Text>
+        </View>
       </View>
       <Pressable
         onPress={close}

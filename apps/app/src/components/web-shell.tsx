@@ -374,55 +374,60 @@ export function WebFrame({
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {narrow ? null : (
-        <ScrollView
-          className="w-[248px] grow-0 border-r border-line bg-surface"
-          contentContainerClassName="gap-6 px-4 py-6"
-          showsVerticalScrollIndicator={false}
-        >
-          <View className="flex-row items-center gap-3 px-2">
-            <Mark size={32} />
-            <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
-          </View>
-          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
-          <View className="gap-1">
-            {PRIMARY.map((n) => {
-              const on = n.match(path);
-              const count = counts[n.href as string];
-              return (
-                <Pressable
-                  key={n.label}
-                  onPress={() => router.navigate(n.href)}
-                  accessibilityRole="link"
-                  className={cn(
-                    'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:transition-colors web:hover:bg-nav-hover',
-                    on && 'bg-primary/10',
-                  )}
-                >
-                  <n.icon size={18} color={on ? '#097BFF' : '#A3A3A3'} />
-                  <Text
+        <View className="w-[248px] border-r border-line bg-surface">
+          <ScrollView
+            className="flex-1"
+            contentContainerClassName="gap-6 px-4 py-6"
+            showsVerticalScrollIndicator={false}
+          >
+            <View className="flex-row items-center gap-3 px-2">
+              <Mark size={32} />
+              <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
+            </View>
+            <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
+            <View className="gap-1">
+              {PRIMARY.map((n) => {
+                const on = n.match(path);
+                const count = counts[n.href as string];
+                return (
+                  <Pressable
+                    key={n.label}
+                    onPress={() => router.navigate(n.href)}
+                    accessibilityRole="link"
                     className={cn(
-                      'flex-1 text-[15px]',
-                      on ? 'font-sans-medium text-ink' : 'text-muted',
+                      'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:transition-colors web:hover:bg-nav-hover',
+                      on && 'bg-primary/10',
                     )}
                   >
-                    {n.label}
-                  </Text>
-                  {count ? (
-                    <View className="min-w-[22px] items-center rounded-md bg-primary px-1.5 py-0.5">
-                      <Text className="font-sans-medium text-[12px] text-primary-ink">{count}</Text>
-                    </View>
-                  ) : null}
-                </Pressable>
-              );
-            })}
-          </View>
-          <SidebarExtras />
-        </ScrollView>
+                    <n.icon size={18} color={on ? '#097BFF' : '#A3A3A3'} />
+                    <Text
+                      className={cn(
+                        'flex-1 text-[15px]',
+                        on ? 'font-sans-medium text-ink' : 'text-muted',
+                      )}
+                    >
+                      {n.label}
+                    </Text>
+                    {count ? (
+                      <View className="min-w-[22px] items-center rounded-md bg-primary px-1.5 py-0.5">
+                        <Text className="font-sans-medium text-[12px] text-primary-ink">
+                          {count}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+            <SidebarExtras />
+          </ScrollView>
+          {/* Docked under the sidebar, so it never covers the page (a composer's send button). */}
+          <GetAppNudge narrow={false} />
+        </View>
       )}
       <View className="flex-1 bg-canvas">
         <TopBar narrow={narrow} back={back} action={action} />
         <DottedCanvas>{children}</DottedCanvas>
-        {narrow ? null : <GetAppNudge narrow={false} />}
       </View>
     </View>
   );
