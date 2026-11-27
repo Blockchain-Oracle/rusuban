@@ -14,7 +14,7 @@ import { Pill } from './ui';
 export function Hero() {
   const still = useReducedMotion() ?? false;
   return (
-    <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-5 pb-24 pt-10 text-center md:px-8 md:pt-14">
+    <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-5 pb-40 pt-10 text-center md:px-8 md:pt-14">
       <motion.div
         initial={still ? false : { opacity: 0, filter: 'blur(10px)', y: 14 }}
         animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
@@ -58,7 +58,7 @@ export function Hero() {
           from={{ x: -120, y: -40 }}
           delay={0.9}
           drift={7}
-          className="-left-32 top-24 hidden xl:block"
+          className="-left-36 top-12 hidden xl:block 2xl:-left-[19rem]"
         >
           <NeedsYouCard />
         </Fly>
@@ -67,7 +67,7 @@ export function Hero() {
           from={{ x: 120, y: -60 }}
           delay={1.05}
           drift={6}
-          className="-right-32 top-16 hidden xl:block"
+          className="-right-36 top-6 hidden xl:block 2xl:-right-[20rem]"
         >
           <ApprovalCard />
         </Fly>
@@ -76,7 +76,7 @@ export function Hero() {
           from={{ x: 100, y: 90 }}
           delay={1.35}
           drift={7}
-          className="-bottom-16 -right-24 hidden lg:block"
+          className="-bottom-28 -right-28 hidden lg:block 2xl:-right-[18rem] 2xl:bottom-10"
         >
           <CallCard />
         </Fly>
@@ -85,7 +85,7 @@ export function Hero() {
           from={{ x: 0, y: 110 }}
           delay={1.5}
           drift={5}
-          className="-bottom-20 -left-20 hidden lg:block"
+          className="-bottom-36 -left-24 hidden lg:block 2xl:-left-[16rem] 2xl:-bottom-6"
         >
           <ConnectorsTile />
         </Fly>
