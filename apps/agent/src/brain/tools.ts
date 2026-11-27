@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { JEV, ROUTINES } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { type ToolSet, tool } from 'ai';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import { armSend } from '../approvals/executor.ts';
 import { gate } from '../approvals/gate.ts';
@@ -14,6 +15,7 @@ import { recordActivity } from '../core/activity.ts';
 import { gateway } from '../core/gateway.ts';
 import { ownerZone, wallToInstant } from '../core/localtime.ts';
 import type { Db } from '../db/client.ts';
+import { items } from '../db/schema.ts';
 import { MAX_ACTIVE_WATCHERS, parseTarget } from '../http/watchers.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerAsked, ownerStated } from '../integrations/jev.ts';
@@ -63,6 +65,7 @@ export const READ_TOOLS = [
   'drive_search',
   'memory_search',
   'money_cases',
+  'inbox_items',
   'web_search',
   'web_read',
 ];
@@ -215,6 +218,47 @@ function readTools(s: RunScope) {
         }));
         // Merchant names and summaries came from emails: data, like any read.
         return untrusted('money', `cases:${which}`, rows);
+      },
+    }),
+    inbox_items: tool({
+      description:
+        'List what you have already read and sorted from every source (Gmail, Calendar, Drive, Slack, Box, your own inbox, watchers): sender, title, bucket (needs_you, can_wait, ignore), why, when. Use it to connect things across sources or answer "what came in".',
+      inputSchema: z.object({
+        bucket: z.enum(['needs_you', 'can_wait', 'ignore']).optional(),
+        source: z
+          .enum(['gmail', 'calendar', 'drive', 'slack', 'box', 'agentmail', 'watcher'])
+          .optional(),
+        days: z.number().int().min(1).max(30).default(3),
+        limit: z.number().int().min(1).max(40).default(15),
+      }),
+      execute: async ({ bucket, source, days, limit }) => {
+        const since = Date.now() - days * 86_400_000;
+        const rows = s.db
+          .select()
+          .from(items)
+          .where(
+            and(
+              gt(items.occurredAt, since),
+              bucket ? eq(items.bucket, bucket) : undefined,
+              source ? eq(items.source, source) : undefined,
+            ),
+          )
+          .orderBy(desc(items.occurredAt))
+          .limit(limit)
+          .all()
+          .map((i) => ({
+            id: i.id,
+            source: i.source,
+            from: i.sender,
+            title: i.title,
+            bucket: i.bucket,
+            why: i.why,
+            when: new Date(i.occurredAt).toISOString(),
+            preview: (i.preview ?? '').slice(0, 200),
+            link: `/item/${i.id}`,
+          }));
+        // Senders, subjects and previews came from other people: data, like any read.
+        return untrusted('inbox', `items:${bucket ?? 'all'}:${source ?? 'all'}`, rows);
       },
     }),
     memory_search: tool({

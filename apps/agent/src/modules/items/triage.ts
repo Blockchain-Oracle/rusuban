@@ -15,6 +15,8 @@ import type { Db } from '../../db/client.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
 import { remember } from '../memory/memory.ts';
+import { postItemNote, postNote, writeItemNote } from '../notes/notes.ts';
+import { queuePrep } from '../notes/prep.ts';
 import {
   bumpTriageAttempt,
   type Item,
@@ -25,8 +27,10 @@ import {
 
 /**
  * Triage: one Jev request per item with all its questions (they run in parallel inside
- * the call), bounded concurrency across items. Jev judges; code applies the thresholds. Only
- * needs-you items get a one-line "why" from the fast model, written from untrusted text.
+ * the call), bounded concurrency across items. Jev judges; code applies the thresholds. Items
+ * that need the owner, or that Jev says they'd want to hear about, get a note in the agent
+ * thread from the fast writer (written from untrusted text, shown as data); needs-you items
+ * also start a background preparation run.
  */
 
 const BATCH = 6;
@@ -57,6 +61,12 @@ const QUESTIONS = {
     instructions:
       DATA_ONLY +
       'Does `item` clearly fit one of: owner must act; read later; promotion or automated notice?',
+  },
+  worth_telling: {
+    type: 'noul' as const,
+    instructions:
+      DATA_ONLY +
+      "Would the owner want to hear about `item` today even if they don't have to act: something of theirs failed, was skipped, changed price, shipped or arrived, a security or account warning, money moving, or news from someone they work with? Promotions, newsletters, routine receipts and sign-in codes are no.",
   },
   urgency: {
     type: 'score' as const,
@@ -160,12 +170,13 @@ async function visitorOverLimit(
   return count(from) > VISITORS.perSenderPerDay || count() > VISITORS.perDay;
 }
 
-async function triageOne(
-  ctx: WorkerContext,
-  gw: GatewayClient,
-  fast: LanguageModel | null,
-  item: Item,
-) {
+interface Writers {
+  fast: LanguageModel | null;
+  backup: LanguageModel | null;
+}
+
+async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers, item: Item) {
+  const fast = writers.fast;
   // Visitors are admitted before anything paid runs on their mail.
   if (item.source === 'agentmail' && (await visitorOverLimit(ctx, gw, item))) {
     const row = ctx.db
@@ -231,7 +242,18 @@ async function triageOne(
     choice: answers.bucket?.choice ?? null,
     fits: answers.bucket_fits?.noul ?? null,
   });
-  const why = bucket === 'needs_you' && fast ? await whyLine(fast, item) : null;
+  // Worth telling: anything that needs the owner, and what Jev says they'd want to hear about.
+  const worth = answers.worth_telling?.noul ?? null;
+  const notable = bucket === 'needs_you' || (worth !== null && worth >= JEV.noulYes);
+  let written = null as Awaited<ReturnType<typeof writeItemNote>>;
+  if (notable && fast) {
+    written = await writeItemNote(fast, item, bucket);
+    if (!written && writers.backup) written = await writeItemNote(writers.backup, item, bucket);
+  }
+  const why =
+    bucket === 'needs_you'
+      ? (written?.why ?? (fast ? await whyLine(writers.backup ?? fast, item) : null))
+      : null;
   const row = ctx.db
     .update(items)
     .set({
@@ -245,6 +267,22 @@ async function triageOne(
     .returning()
     .get();
   if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+  // The agent tells the owner: one note per notable item in its thread, then (for needs-you)
+  // it starts preparing the next step on its own. Visitor mail has its own lane.
+  if (row && notable) {
+    if (written) postItemNote(ctx.db, row as Item, bucket, written);
+    else
+      postNote(ctx.db, `${item.sender ?? 'New'}: ${item.title}`, {
+        kind: 'item',
+        source: item.source,
+        title: item.sender ?? item.title,
+        itemId: item.id,
+        href: `/item/${item.id}`,
+        actions: ['open'],
+        tone: bucket === 'needs_you' ? 'needs' : 'info',
+      });
+    if (bucket === 'needs_you' && item.source !== 'agentmail') queuePrep(ctx.db, item);
+  }
   // A line per sorted item for Activity and the live view (which shows only source and bucket).
   if (row && (bucket === 'needs_you' || bucket === 'can_wait'))
     recordActivity(ctx.db, {
@@ -286,10 +324,11 @@ onDrain('triage', async (ctx) => {
   const gw = await gateway(ctx.db, ctx.log);
   if (!gw?.has('typesafe')) return 0;
   const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
+  const writers = { fast: brain?.fast ?? null, backup: brain?.fastBackup ?? null };
   let done = 0;
   await eachLimited(batch, JEV.concurrency, async (item) => {
     try {
-      await triageOne(ctx, gw, brain?.fast ?? null, item);
+      await triageOne(ctx, gw, writers, item);
       done++;
     } catch (err) {
       ctx.log(`[triage] ${item.id}: ${String(err)}`);

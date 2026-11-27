@@ -21,6 +21,7 @@ import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
 import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.ts';
 import { ensureMoneyTimers } from './modules/money/scan.ts';
+import { ensureAgentThreadAtBoot } from './modules/notes/start.ts';
 import { installRoutinePolicy } from './modules/routines/routines.ts';
 
 const config = loadConfig();
@@ -38,6 +39,7 @@ const { conversations: cut, ...recovered } = recoverAtBoot(db);
 recoverConversations(db, cut);
 ensureSystemTimers(db);
 ensureBriefTimer(db, config.OWNER_TIMEZONE);
+ensureAgentThreadAtBoot(db);
 const codeRuled = sweepCodeRules(db);
 ensureMoneyTimers(db);
 const casesRechecked = recheckCases(db);

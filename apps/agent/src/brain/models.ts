@@ -29,6 +29,8 @@ export interface Brain {
   fastId: string;
   brain: LanguageModel;
   fast: LanguageModel;
+  /** The brain provider's own fast model, when the fast writer runs elsewhere (Ollama). */
+  fastBackup?: LanguageModel;
 }
 
 /** Builds both models for a provider from its SDK base URL (gateway base + API path). */
@@ -83,20 +85,50 @@ export async function loadBrain(
   const ids = { ...MODEL.byProvider[provider], ...overrides };
   const baseURL = `${gw.baseUrl(provider)}${MODEL.apiPath[provider]}`;
   const m = modelsFor(provider, baseURL, ids);
+  // The fast writer (notes, why lines, drafts) runs on Ollama whenever its connector is there,
+  // unless the owner pins it to the brain's provider (Settings → Models).
+  const writer = fastWriter(db, gw, provider);
   // Every call is metered here, chat and background drafts alike.
   return {
     provider,
     brainId: ids.brain,
-    fastId: ids.fast,
+    fastId: writer?.id ?? ids.fast,
     brain: wrapLanguageModel({
       model: m.brain as WrappableModel,
       middleware: meter(db, provider, ids.brain),
     }),
-    fast: wrapLanguageModel({
-      model: m.fast as WrappableModel,
-      middleware: meter(db, provider, ids.fast),
-    }),
+    fast: writer
+      ? wrapLanguageModel({
+          model: writer.model as WrappableModel,
+          middleware: meter(db, writer.provider, writer.id),
+        })
+      : wrapLanguageModel({
+          model: m.fast as WrappableModel,
+          middleware: meter(db, provider, ids.fast),
+        }),
+    ...(writer
+      ? {
+          fastBackup: wrapLanguageModel({
+            model: m.fast as WrappableModel,
+            middleware: meter(db, provider, ids.fast),
+          }),
+        }
+      : {}),
   };
+}
+
+/** The fast writer on another provider: Ollama when connected and not switched off. */
+function fastWriter(
+  db: Db,
+  gw: NonNullable<Awaited<ReturnType<typeof gateway>>>,
+  brainProvider: BrainProvider,
+): { provider: BrainProvider; id: string; model: LanguageModel } | null {
+  const pick = (getSetting<string>(db, 'models.writer') ?? 'ollama') as BrainProvider | 'brain';
+  if (pick === 'brain' || pick === brainProvider || !gw.has(pick)) return null;
+  const overrides = getSetting<ModelOverrides>(db, 'models')?.[pick] ?? {};
+  const id = overrides.fast ?? MODEL.byProvider[pick].fast;
+  const baseURL = `${gw.baseUrl(pick)}${MODEL.apiPath[pick]}`;
+  return { provider: pick, id, model: modelsFor(pick, baseURL, { brain: id, fast: id }).fast };
 }
 
 type WrappableModel = Parameters<typeof wrapLanguageModel>[0]['model'];

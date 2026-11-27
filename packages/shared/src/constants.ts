@@ -256,3 +256,43 @@ export const VISITORS = {
   maxReplyChars: 1_200,
   maxReplyTokens: 400,
 } as const;
+
+/** The agent's own thread: where it tells the owner what it noticed, started and finished. */
+export const AGENT_THREAD = {
+  id: 'agent',
+  title: 'Rusuban',
+  /** Background preparation runs for needs-you items, at most this many a day. */
+  prepPerDay: 12,
+  /** A note is one or two short sentences. */
+  maxNoteChars: 280,
+} as const;
+
+/** What a note offers to do next (fixed words; the app maps each to a screen or a starter). */
+export const NOTE_ACTIONS = [
+  'open',
+  'reply',
+  'ask',
+  'remind',
+  'research',
+  'watch',
+  'call',
+  'schedule',
+  'done',
+] as const;
+export type NoteAction = (typeof NOTE_ACTIONS)[number];
+
+/** What a note is about. */
+export const NOTE_KINDS = [
+  'item',
+  'brief',
+  'money',
+  'watcher',
+  'errand',
+  'call',
+  'code',
+  'app',
+  'routine',
+  'research',
+  'welcome',
+] as const;
+export type NoteKind = (typeof NOTE_KINDS)[number];

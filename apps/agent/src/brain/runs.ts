@@ -24,6 +24,7 @@ import type { Db } from '../db/client.ts';
 import { conversations, messages, runs } from '../db/schema.ts';
 import { getItem } from '../modules/items/store.ts';
 import { recall } from '../modules/memory/memory.ts';
+import { reportJob } from '../modules/notes/notes.ts';
 import { overLimit } from '../modules/usage/usage.ts';
 import { loadBrain, usageScope } from './models.ts';
 import { instructions } from './prompt.ts';
@@ -120,6 +121,13 @@ const routineMeta = (m: MessageRow | undefined): RoutineMeta | null => {
   const meta = m?.metadata as Partial<RoutineMeta> | null | undefined;
   return meta?.kind === 'routine' && meta.routineId ? (meta as RoutineMeta) : null;
 };
+/** Background preparation for a needs-you item: code-written, never the owner speaking. */
+const prepMeta = (m: MessageRow | undefined): { itemId?: string } | null => {
+  const meta = m?.metadata as { kind?: string; itemId?: string } | null | undefined;
+  return meta?.kind === 'prep' ? meta : null;
+};
+const PREP_INSTRUCTIONS =
+  '\nThis is background preparation: a new item needs the owner and they are not watching. Read what you need (the item, its thread, the calendar, the web, memory) and prepare the single most useful next step: a reply or draft, a calendar change, a money claim, a watcher, or the facts they will need. Propose at most one action; it waits for their OK. Then write ONE short sentence for the owner saying what you prepared, or that nothing is needed and why. Never say anything was sent or done.';
 
 /** An outcome as a user-role event message with a structured data part. */
 export function addEventMessage(db: Db, conversationId: string, outcome: Record<string, unknown>) {
@@ -219,6 +227,8 @@ export function historyTainted(rows: MessageRow[]): boolean {
     (m.parts as { type?: string }[]).some(
       (p) =>
         p.type === 'data-item' ||
+        // Notes are written from other people's words (an email, a page, a call).
+        p.type === 'data-note' ||
         (m.role === 'assistant' &&
           typeof p.type === 'string' &&
           READ_TOOLS.includes(p.type.replace(/^tool-/, ''))),
@@ -265,6 +275,32 @@ function toUiMessages(rows: MessageRow[]): UIMessage[] {
     parts: m.parts as UIMessage['parts'],
     ...(m.metadata ? { metadata: m.metadata } : {}),
   }));
+}
+
+/**
+ * What the model reads: notes the agent posted in its thread arrive as data (their words came
+ * from someone else's email or page), never as its own instructions.
+ */
+function forModel(rows: MessageRow[], delimiter: string): UIMessage[] {
+  return toUiMessages(rows).map((m) => {
+    const note = m.parts.find((p) => p.type === 'data-note') as
+      | { data?: { kind?: string; source?: string } }
+      | undefined;
+    if (!note) return m;
+    const text = m.parts
+      .filter((p) => p.type === 'text')
+      .map((p) => (p as { text: string }).text)
+      .join(' ');
+    return {
+      ...m,
+      parts: [
+        {
+          type: 'text',
+          text: `[note you posted earlier about ${note.data?.kind ?? 'something'}${note.data?.source ? ` from ${note.data.source}` : ''}]\n${wrapUntrusted(delimiter, 'note', m.id, text)}`,
+        },
+      ],
+    } as UIMessage;
+  });
 }
 
 function upsertAssistant(
@@ -338,6 +374,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     // Outside content read earlier in this conversation still taints this run.
     const trust = { untrustedSeen: historyTainted(rows) };
     const routine = routineMeta(owner);
+    const prep = prepMeta(owner);
     const tools = buildTools(
       {
         db,
@@ -346,7 +383,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
         runId: run.id,
         conversationId,
         // A routine's words were saved earlier; they never stand in for the owner asking now.
-        ownerText: owner && !routine ? textOf(owner) : null,
+        ownerText: owner && !routine && !prep ? textOf(owner) : null,
         ownerMessageAt: owner?.createdAt ?? 0,
         delimiter,
         state: trust,
@@ -377,7 +414,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
           memoryNote +
           (routine
             ? `\nThis is one of the owner's scheduled routines; they are not watching. Do what it says, then answer in two or three short sentences they can read in a notification.${routine.does === 'tell' ? ' Only read and report: this routine may not propose any action.' : ' Anything outward you propose waits for their OK.'}`
-            : ''),
+            : '') +
+          (prep ? PREP_INSTRUCTIONS : ''),
         tools,
         stopWhen: [hasToolCall(...Object.values(PROPOSE_TOOLS)), isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,
@@ -387,7 +425,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     const attempt = async (model: LanguageModel, retry: boolean): Promise<'ok' | 'stalled'> => {
       const ui = await createAgentUIStream({
         agent: makeAgent(model),
-        uiMessages: snapshot ? [...toUiMessages(rows), snapshot] : toUiMessages(rows),
+        uiMessages: snapshot ? [...forModel(rows, delimiter), snapshot] : forModel(rows, delimiter),
         convertDataPart: (part) =>
           part.type === 'data-outcome'
             ? { type: 'text', text: describeOutcome(part.data as Record<string, unknown>) }
@@ -437,7 +475,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
 
   appendEvent(db, stream, END, { status });
   const fired = routineMeta(owner);
-  if (fired && config.PUBLIC_URL) {
+  if (fired) {
     const said = db
       .select()
       .from(messages)
@@ -455,16 +493,30 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .get()?.title;
-    void sendPush(
-      db,
-      {
-        title: title ?? 'Routine',
-        body: status === 'done' ? text.slice(0, 180) || 'Done.' : "Didn't finish. Open to see why.",
-        url: `/chat/${conversationId}`,
-      },
-      // The owner chose this time, so it arrives even in quiet hours.
-      { publicUrl: config.PUBLIC_URL, scheduled: true },
-    ).catch(() => {});
+    // Hermes-style: the routine reports into the agent thread, where the owner can reply.
+    reportJob(db, {
+      kind: 'routine',
+      title: title ?? 'Routine',
+      text:
+        status === 'done'
+          ? `${title ?? 'Routine'}: ${text.slice(0, 400) || 'Done.'}`
+          : `${title ?? 'Routine'} didn't finish. Open it to see why.`,
+      href: `/chat/${conversationId}`,
+      tone: status === 'done' ? 'info' : 'bad',
+      actions: ['open', 'ask'],
+    });
+    if (config.PUBLIC_URL)
+      void sendPush(
+        db,
+        {
+          title: title ?? 'Routine',
+          body:
+            status === 'done' ? text.slice(0, 180) || 'Done.' : "Didn't finish. Open to see why.",
+          url: `/chat/${conversationId}`,
+        },
+        // The owner chose this time, so it arrives even in quiet hours.
+        { publicUrl: config.PUBLIC_URL, scheduled: true },
+      ).catch(() => {});
   }
   const ended = db
     .update(runs)

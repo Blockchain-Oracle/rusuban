@@ -23,6 +23,7 @@ import {
 } from '../../integrations/workshop.ts';
 import { engineChoice, followUntilEnd } from '../code/code.ts';
 import { agentStep, applyEvent } from '../code/steps.ts';
+import { reportJob } from '../notes/notes.ts';
 import { countsText, isDataset, schemaFor, scopeText, snapshot } from './data.ts';
 
 /**
@@ -227,6 +228,14 @@ export async function buildApp(
     // Stored here first; only then does the workshop drop its copy.
     await forgetJob(config, jobId).catch(() => {});
     await proposePublish(db, config, gw, id);
+    reportJob(db, {
+      kind: 'app',
+      title: app.title,
+      text: `I built "${app.title}". Preview it with your data, then publish when it looks right.`,
+      href: `/mini-app/${id}`,
+      tone: 'good',
+      conversationId: app.conversationId,
+    });
     if (config.PUBLIC_URL)
       await sendPush(
         db,

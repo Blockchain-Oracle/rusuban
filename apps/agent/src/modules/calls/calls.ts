@@ -25,6 +25,7 @@ import {
   outsideCallingHours,
 } from '../../integrations/elevenlabs.ts';
 import { addCaseEvent } from '../money/cases.ts';
+import { reportJob } from '../notes/notes.ts';
 import { recordUnits } from '../usage/usage.ts';
 import { type Call, getCall, insertCall, LIVE, liveCalls, updateCall } from './store.ts';
 
@@ -239,6 +240,18 @@ export function watchCall(db: Db, config: Config, callId: string, log: (m: strin
             const conv = await getConversation(gw, c.elevenConversationId);
             const after = applyConversation(db, c, conv);
             if (after && !LIVE.includes(after.status)) {
+              reportJob(db, {
+                kind: 'call',
+                source: 'phone',
+                title: c.business,
+                text:
+                  after.status === 'done'
+                    ? `Call with ${c.business} done. ${after.summary ?? ''}`.trim()
+                    : `Call with ${c.business} didn't go through. ${after.error ?? ''}`.trim(),
+                href: `/call/${c.id}`,
+                tone: after.status === 'done' ? 'good' : 'bad',
+                conversationId: c.conversationId,
+              });
               if (config.PUBLIC_URL)
                 await sendPush(
                   db,

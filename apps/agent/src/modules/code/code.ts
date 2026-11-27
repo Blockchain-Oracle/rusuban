@@ -28,6 +28,7 @@ import {
   WorkshopError,
   workshopConfigured,
 } from '../../integrations/workshop.ts';
+import { reportJob } from '../notes/notes.ts';
 import { reviewDiff } from './review-diff.ts';
 import { agentStep, applyEvent } from './steps.ts';
 
@@ -527,6 +528,17 @@ export async function cancelTask(
 }
 
 async function notify(db: Db, config: Config, id: string, title: string) {
+  const t = getTask(db, id);
+  if (t)
+    reportJob(db, {
+      kind: 'code',
+      source: 'github',
+      title: t.repo,
+      text: `${title}. ${t.task.slice(0, 160)}`,
+      href: `/code/${id}`,
+      tone: /ready|no changes/i.test(title) ? 'good' : 'info',
+      conversationId: t.conversationId,
+    });
   if (!config.PUBLIC_URL) return;
   await sendPush(
     db,

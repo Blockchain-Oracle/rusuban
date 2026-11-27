@@ -11,7 +11,8 @@ import type { Db } from '../../db/client.ts';
 import { briefs } from '../../db/schema.ts';
 import { formatMoney } from '../money/amount.ts';
 import { moneySummary } from '../money/cases.ts';
-import { openItems, pollStatuses, upcomingEvents } from './store.ts';
+import { reportJob } from '../notes/notes.ts';
+import { getItem, openItems, pollStatuses, upcomingEvents } from './store.ts';
 
 /** "₦7,353 + $1 owed to you" for the brief push. */
 function moneyLine(open: Record<string, number>): string {
@@ -111,6 +112,35 @@ onTimer('brief.daily', async (_t, { db, config }) => {
     .returning()
     .get();
   appendEvent(db, GLOBAL_STREAM, 'brief', row);
+  // The brief as a note in the agent thread: what needs the owner, by name, then the day.
+  {
+    const n = body.needsYou.length;
+    const top = body.needsYou
+      .slice(0, 3)
+      .map((id) => getItem(db, id))
+      .filter(Boolean)
+      .map((i) => `${i?.sender ?? i?.source}: ${i?.title}`);
+    const lines = [
+      n
+        ? `Good morning. ${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you${top.length ? `: ${top.join('; ')}` : ''}.`
+        : 'Good morning. Nothing needs you right now.',
+      body.today.length
+        ? `${body.today.length} on your calendar today, first: ${body.today[0]?.title}.`
+        : 'Your calendar is clear today.',
+      body.money.openCount ? `${moneyLine(body.money.open)}.` : '',
+      body.couldntCheck.length
+        ? `I couldn't check ${body.couldntCheck.map((c) => c.source).join(', ')}.`
+        : '',
+    ].filter(Boolean);
+    reportJob(db, {
+      kind: 'brief',
+      title: 'Morning brief',
+      text: lines.join(' '),
+      href: '/inbox',
+      tone: n ? 'needs' : 'info',
+      actions: ['open'],
+    });
+  }
   if (config.PUBLIC_URL) {
     const n = body.needsYou.length;
     await sendPush(

@@ -22,6 +22,7 @@ import { type ErrandPlan, type ErrandStatus, errands } from '../../db/schema.ts'
 import { createSession, releaseSession, SESSION_SECONDS } from '../../integrations/browserbase.ts';
 import { publicPage, safeUrl } from '../../integrations/web.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
+import { reportJob } from '../notes/notes.ts';
 import { recordUnits } from '../usage/usage.ts';
 import { browsers, type ElementFacts, LiveBrowser } from './browser.ts';
 
@@ -670,6 +671,19 @@ async function askCard(
 }
 
 async function notify(db: Db, config: Config, id: string, title: string) {
+  const e = getErrand(db, id);
+  if (e) {
+    const result = e.result && e.status === 'done' ? ` ${e.result}` : '';
+    reportJob(db, {
+      kind: 'errand',
+      source: 'web',
+      title: e.plan.goal.slice(0, 80),
+      text: `${title}: ${e.plan.goal.slice(0, 140)}.${result}`,
+      href: `/errand/${id}`,
+      tone: e.status === 'done' ? 'good' : e.status === 'failed' ? 'bad' : 'needs',
+      conversationId: e.conversationId,
+    });
+  }
   if (!config.PUBLIC_URL) return;
   await sendPush(
     db,

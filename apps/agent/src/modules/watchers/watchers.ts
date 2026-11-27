@@ -20,6 +20,7 @@ import { jevAsk } from '../../integrations/jev.ts';
 import { publicPage, readPage, safeUrl } from '../../integrations/web.ts';
 import { upsertItem } from '../items/store.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
+import { reportJob } from '../notes/notes.ts';
 
 /**
  * Watchers: a page checked on a cadence (15-minute floor) for a price under a
@@ -293,6 +294,15 @@ async function recordHit(
     outcome: 'done',
     jobId: w.id,
     detail: { watcherId: w.id, hitId: hit.id },
+  });
+  reportJob(db, {
+    kind: 'watcher',
+    source: 'web',
+    title: w.domain ?? undefined,
+    text: `${summary}. You asked: ${w.want.slice(0, 120)}`,
+    href: `/watcher/${w.id}`,
+    tone: 'good',
+    actions: ['open', 'ask'],
   });
   if (deps.publicUrl)
     await sendPush(

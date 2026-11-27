@@ -21,6 +21,7 @@ import { ensureTimer, scheduleTimer } from '../../core/timers.ts';
 import type { Db } from '../../db/client.ts';
 import { approvals, type CaseKind, type CaseStage, caseEvents, cases } from '../../db/schema.ts';
 import { ensureFolder, rusubanFolders, uploadFile } from '../../integrations/box.ts';
+import { reportJob } from '../notes/notes.ts';
 import { formatMoney, type Money } from './amount.ts';
 
 /**
@@ -254,6 +255,15 @@ export async function openCase(deps: CaseDeps, input: NewCase): Promise<Case> {
       "Their email doesn't take replies; ask Rusuban to find a way to reach them.",
     );
 
+  reportJob(db, {
+    kind: 'money',
+    source: 'gmail',
+    title: input.merchant,
+    text: `Money found: ${input.merchant}${amount}. ${input.summary}`,
+    href: `/case/${id}`,
+    tone: 'good',
+    actions: ['open', 'ask'],
+  });
   if (deps.config.PUBLIC_URL)
     await sendPush(
       db,
