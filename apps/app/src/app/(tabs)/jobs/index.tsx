@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import {
+  ArrowRight,
   Eye,
   GitPullRequest,
   Globe,
@@ -15,6 +16,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
+import { CaseRow } from '@/components/case-row';
 import { ConditionBanners } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
@@ -80,10 +82,25 @@ export default function JobsScreen() {
           <NewRow onScan={() => scan.mutate()} />
           <ConditionBanners where="work" info />
 
-          <View className="flex-row gap-3">
+          <View className="flex-row flex-wrap gap-3">
             <Stat label="Owed to you" value={owed?.main ?? '—'} more={owed?.more} />
+            <Stat
+              label="Charges coming"
+              value={String(m.data?.comingCount ?? 0)}
+              more={m.data?.coming?.[0] ? [m.data.coming[0].merchant] : undefined}
+            />
             <Stat label="Recovered" value={back?.main ?? '—'} more={back?.more} />
           </View>
+          <Pressable
+            onPress={() => router.push('/jobs/money')}
+            accessibilityRole="link"
+            className="-mt-2 flex-row items-center gap-1.5 self-start px-1 active:opacity-70"
+          >
+            <Text className="text-[14px] text-primary">
+              Open Money: payments, subscriptions and what's owed
+            </Text>
+            <ArrowRight size={14} color="#097BFF" />
+          </Pressable>
 
           <View className="gap-1 rounded-card border border-line bg-surface p-2">
             <View className="flex-row items-center justify-between px-3 pt-2">
@@ -535,48 +552,19 @@ function CallsSection() {
 
 function Stat({ label, value, more }: { label: string; value: string; more?: string[] }) {
   return (
-    <View className="flex-1 gap-1 rounded-card border border-line bg-surface p-4">
+    <Pressable
+      onPress={() => router.push('/jobs/money')}
+      accessibilityRole="link"
+      accessibilityLabel={`${label}: ${value}`}
+      className="min-w-[140px] flex-1 gap-1 rounded-card border border-line bg-surface p-4 active:opacity-80"
+    >
       <Text className="text-[13px] text-muted">{label}</Text>
       <Text className="font-sans-semibold text-[26px] text-ink">{value}</Text>
-      {more?.length ? <Text className="text-[12px] text-muted">+ {more.join(' + ')}</Text> : null}
-    </View>
-  );
-}
-
-const STAGE_TONE: Record<Case['stage'], string> = {
-  found: 'bg-orange/15',
-  drafted: 'bg-primary/15',
-  sent: 'bg-cyan/15',
-  replied: 'bg-primary/15',
-  resolved: 'bg-[#2BB673]/15',
-  dismissed: 'bg-tab-card',
-};
-
-function CaseRow({ c }: { c: Case }) {
-  const amount = caseAmount(c);
-  return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/case/[id]', params: { id: c.id } })}
-      className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70"
-    >
-      <MerchantMark name={c.merchant} domain={c.merchantDomain} size={40} />
-      <View className="flex-1 gap-0.5">
-        <View className="flex-row items-center gap-2">
-          <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
-            {c.merchant}
-          </Text>
-          <Text className="text-[12px] text-muted">{KIND_LABEL[c.kind]}</Text>
-        </View>
-        <Text className="text-[14px] text-muted" numberOfLines={1}>
-          {c.summary}
+      {more?.length ? (
+        <Text className="text-[12px] text-muted" numberOfLines={1}>
+          {label === 'Charges coming' ? more.join(', ') : `+ ${more.join(' + ')}`}
         </Text>
-      </View>
-      <View className="items-end gap-1">
-        <Text className="font-sans-medium text-[15px] text-ink">{amount ?? '—'}</Text>
-        <View className={cn('rounded-md px-2 py-0.5', STAGE_TONE[c.stage])}>
-          <Text className="text-[11px] text-ink">{STAGE_LABEL[c.stage]}</Text>
-        </View>
-      </View>
+      ) : null}
     </Pressable>
   );
 }

@@ -147,6 +147,9 @@ function apply(event: string, payload: unknown) {
     case 'rule':
       void queryClient.invalidateQueries({ queryKey: ['you', 'rules'] });
       break;
+    case 'payments':
+      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+      break;
     case 'apps':
       void queryClient.invalidateQueries({ queryKey: ['apps'] });
       void queryClient.invalidateQueries({ queryKey: ['you', 'summary'] });

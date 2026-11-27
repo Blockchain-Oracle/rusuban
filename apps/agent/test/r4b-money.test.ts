@@ -185,3 +185,62 @@ test('what keeps charging: labelled subscriptions and a monthly rhythm, with the
   assert.equal(spotify?.period, 'month');
   assert.equal(spotify?.nextAt, t + 61 * DAY + 30 * DAY);
 });
+
+test('a failed charge is linked to the later paid one even when the paid email is read first', async () => {
+  const { setup } = await import('./helpers.ts');
+  const { listPayments, savePayment } = await import('../src/modules/money/payments.ts');
+  const { db } = setup();
+  const t = Date.parse('2026-11-10T10:00:00Z');
+  const x = {
+    merchant: 'X',
+    merchantDomain: 'x.com',
+    product: 'X Premium',
+    amountMinor: 760000,
+    currency: 'NGN',
+    recurring: true,
+    period: null,
+    cardLast4: '8237',
+    threadId: null,
+  };
+  // The scan reads newest first: the paid receipt (11 Nov) arrives before the failure (10 Nov).
+  const paid = savePayment(db, {
+    ...x,
+    status: 'paid',
+    occurredAt: t + 86_400_000,
+    messageId: 'paid',
+  });
+  const failed = savePayment(db, { ...x, status: 'failed', occurredAt: t, messageId: 'failed' });
+  assert.equal(listPayments(db).find((p) => p.id === failed.id)?.paidLaterBy, paid.id);
+});
+
+test('test money is not money, and a plan renews even on its first receipt', async () => {
+  const { paymentFrom } = await import('../src/modules/money/payments.ts');
+  const facts = {
+    is_payment: true,
+    status: 'paid' as const,
+    merchant: 'tegata.testnet',
+    product: 'One-off payment',
+    amount: '$1.00',
+    currency: 'USD',
+    date: null,
+    card_last4: null,
+    recurring: false,
+    period: null,
+  };
+  const email = {
+    text: 'You paid $1.00.',
+    senderAddress: 'a@b.io',
+    messageId: 'm',
+    threadId: null,
+    at: Date.now(),
+  };
+  assert.equal(paymentFrom(facts, email), 'test_payment');
+  assert.equal(paymentFrom({ ...facts, merchant: '0x4812ab3210' }, email), 'test_payment');
+  const oneOff = paymentFrom({ ...facts, merchant: 'Bookshop' }, email);
+  assert.ok(typeof oneOff !== 'string' && oneOff.recurring === false);
+  const plan = paymentFrom(
+    { ...facts, merchant: 'Google', product: 'Google AI Pro (5 TB)' },
+    email,
+  );
+  assert.ok(typeof plan !== 'string' && plan.recurring === true);
+});

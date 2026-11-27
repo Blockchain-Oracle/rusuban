@@ -48,14 +48,65 @@ export interface CaseEvent {
   };
 }
 
+/** A price rise or a trial about to bill: a charge coming, never money owed. */
+export interface ComingCharge {
+  id: string;
+  kind: CaseKind;
+  merchant: string;
+  merchantDomain: string | null;
+  amountMinor: number | null;
+  currency: string | null;
+  deadline: string | null;
+  summary: string;
+}
+
 export interface MoneySummary {
+  /** Owed back to the owner only (refunds, double charges, delay claims), by currency. */
   open: Record<string, number>;
+  owedCount?: number;
   recovered: Record<string, number>;
+  /** Every open case, of any kind. */
   openCount: number;
   unknownAmounts: number;
+  coming?: ComingCharge[];
+  comingCount?: number;
+  warranties?: number;
   lastScanAt: number | null;
   scanning: boolean;
 }
+
+export type PaymentStatus = 'paid' | 'failed' | 'refunded' | 'upcoming';
+
+export interface Payment {
+  id: string;
+  merchant: string;
+  merchantDomain: string | null;
+  product: string | null;
+  amountMinor: number;
+  currency: string;
+  status: PaymentStatus;
+  recurring: boolean;
+  period: 'week' | 'month' | 'year' | null;
+  cardLast4: string | null;
+  occurredAt: number;
+  sources: string[];
+  paidLaterBy: string | null;
+}
+
+export interface Subscription {
+  merchant: string;
+  merchantDomain: string | null;
+  product: string | null;
+  amountMinor: number;
+  currency: string;
+  period: 'week' | 'month' | 'year' | null;
+  lastPaidAt: number | null;
+  nextAt: number | null;
+  payments: number;
+}
+
+/** Cases that mean money owed back (the rest are charges coming, or a warranty). */
+export const OWED_KINDS: CaseKind[] = ['refund_owed', 'duplicate_charge', 'delay_claim'];
 
 export const KIND_LABEL: Record<CaseKind, string> = {
   refund_owed: 'Refund owed',
@@ -160,6 +211,23 @@ export function useScan() {
   const agent = useAgent();
   return useMutation({
     mutationFn: () => api(agent, '/api/money/scan', { method: 'POST' }),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['money'] }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['money'] });
+      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+    },
+  });
+}
+
+export function usePayments() {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['payments'],
+    queryFn: () =>
+      api<{
+        items: Payment[];
+        subscriptions: Subscription[];
+        lastScanAt: number | null;
+        scanning: boolean;
+      }>(agent, '/api/payments'),
   });
 }

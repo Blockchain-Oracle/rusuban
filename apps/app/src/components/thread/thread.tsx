@@ -104,6 +104,7 @@ const READ_LABEL: Record<string, string> = {
   calendar_events: 'Checked your calendar',
   drive_search: 'Searched Drive',
   money_cases: 'Checked money owed to you',
+  payments: 'Checked your payments',
   inbox_items: 'Looked through what came in',
   web_search: 'Searched the web',
   web_read: 'Read a page',
@@ -188,6 +189,16 @@ const TOOL_LOOK: Record<
     title: (i) => (quoted(i.words) ? `Searched for ${quoted(i.words)}` : 'Searched your files'),
   },
   money_cases: { service: 'Money', icon: Coins, title: () => 'Checked money owed to you' },
+  payments: {
+    service: 'Money',
+    icon: Coins,
+    title: (i) =>
+      i.subscriptionsOnly
+        ? 'Checked your subscriptions'
+        : typeof i.merchant === 'string' && i.merchant
+          ? `Checked payments to ${i.merchant}`
+          : 'Checked your payments',
+  },
   inbox_items: { service: 'Inbox', icon: Inbox, title: () => 'Looked through what came in' },
   web_search: {
     service: 'The web',

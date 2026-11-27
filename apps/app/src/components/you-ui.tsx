@@ -17,6 +17,8 @@ export function Page({
   muted,
   title,
   back = true,
+  backTo = '/you',
+  backLabel = 'You',
   right,
   children,
   width = 900,
@@ -24,6 +26,9 @@ export function Page({
   muted: string;
   title: string;
   back?: boolean;
+  /** Where Back goes when there's no history (a deep link), and what it says. */
+  backTo?: '/you' | '/jobs';
+  backLabel?: string;
   right?: ReactNode;
   children: ReactNode;
   width?: number;
@@ -38,13 +43,13 @@ export function Page({
         >
           {back ? (
             <Pressable
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/you'))}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace(backTo))}
               className="-ml-1 flex-row items-center gap-1 self-start active:opacity-60"
               accessibilityRole="link"
-              accessibilityLabel="Back to You"
+              accessibilityLabel={`Back to ${backLabel}`}
             >
               <ChevronLeft size={18} color="#A3A3A3" />
-              <Text className="text-[14px] text-muted">You</Text>
+              <Text className="text-[14px] text-muted">{backLabel}</Text>
             </Pressable>
           ) : null}
           <View className="flex-row items-end justify-between gap-3">
