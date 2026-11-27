@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import { useEffect, useState } from 'react';
 import { Platform, useColorScheme as useSystemScheme, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from '@/components/ui/text';
 import { onWaking } from '@/lib/api';
 import { useAppearance } from '@/lib/appearance';
@@ -110,7 +111,15 @@ function Shell() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="chat/[id]"
-          options={{ headerShown: Platform.OS !== 'web', title: 'Chat', headerBackTitle: 'Chats' }}
+          options={{ headerShown: Platform.OS !== 'web', title: 'Thread', headerBackTitle: 'Back' }}
+        />
+        <Stack.Screen
+          name="threads"
+          options={{
+            headerShown: Platform.OS !== 'web',
+            title: 'Threads',
+            headerBackTitle: 'Home',
+          }}
         />
         <Stack.Screen
           name="search"
@@ -282,10 +291,12 @@ export default function RootLayout() {
   }, [loaded]);
   if (!loaded) return null;
   return (
-    <QueryProvider>
-      <SessionProvider>
-        <Shell />
-      </SessionProvider>
-    </QueryProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryProvider>
+        <SessionProvider>
+          <Shell />
+        </SessionProvider>
+      </QueryProvider>
+    </GestureHandlerRootView>
   );
 }

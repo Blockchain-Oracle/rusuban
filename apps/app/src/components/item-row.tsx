@@ -2,7 +2,8 @@ import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
 import { Check, Clock3, ExternalLink, EyeOff } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { BrandLogo } from '@/components/brand-logo';
 import { Text } from '@/components/ui/text';
 import { brandOf } from '@/lib/brands';
@@ -26,8 +27,8 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
       pathname: '/chat/[id]',
       params: { id: randomUUID(), item: item.id },
     });
-  return (
-    <View className="gap-3 rounded-tile px-3 py-3">
+  const row = (
+    <View className="gap-3 rounded-tile bg-surface px-3 py-3">
       <Pressable
         onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
         accessibilityRole="button"
@@ -83,6 +84,24 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
         </View>
       )}
     </View>
+  );
+  // On a phone, swipe a row left to mark it done (the web keeps the Done button).
+  if (Platform.OS === 'web' || compact) return row;
+  return (
+    <ReanimatedSwipeable
+      friction={2}
+      rightThreshold={64}
+      overshootRight={false}
+      onSwipeableOpen={() => all({ action: 'done' })}
+      renderRightActions={() => (
+        <View className="my-1 w-24 items-center justify-center gap-1 rounded-tile bg-success">
+          <Check size={18} color="#FFFFFF" strokeWidth={2.4} />
+          <Text className="font-sans-medium text-[12px] text-white">Done</Text>
+        </View>
+      )}
+    >
+      {row}
+    </ReanimatedSwipeable>
   );
 }
 

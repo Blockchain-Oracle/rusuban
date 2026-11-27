@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Check, CheckCheck } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '@/components/brand-logo';
@@ -9,13 +10,20 @@ import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
 import { brandOf, brandsIn } from '@/lib/brands';
 import { cn } from '@/lib/cn';
-import { groupItems, type Item } from '@/lib/items';
+import { groupItems, type Item, useBulkItems } from '@/lib/items';
 import { useAgent } from '@/lib/session';
 
 type Bucket = 'needs_you' | 'can_wait' | 'ignore';
 
+/** How long "Undo" stays after Clear all. */
+const UNDO_MS = 6_000;
+
 const TABS: { bucket: Bucket; label: string; empty: string }[] = [
-  { bucket: 'needs_you', label: 'Needs you', empty: 'Nothing needs you right now.' },
+  {
+    bucket: 'needs_you',
+    label: 'Needs you',
+    empty: 'Nothing needs you right now. New things land here and in your thread.',
+  },
   {
     bucket: 'can_wait',
     label: 'Later',
@@ -56,6 +64,25 @@ export default function Inbox() {
   const shown = source ? items.filter((i) => brandOf(i).key === source) : items;
   const groups = groupItems(shown);
   const meta = TABS.find((t) => t.bucket === tab) ?? TABS[0];
+  const bulk = useBulkItems();
+  // The last "Clear all", kept for a few seconds so it can be undone.
+  const [cleared, setCleared] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!cleared) return;
+    const t = setTimeout(() => setCleared(null), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [cleared]);
+  const clearAll = () => {
+    const ids = shown.map((i) => i.id);
+    if (!ids.length) return;
+    bulk.mutate({ ids, action: 'done' });
+    setCleared(ids);
+    setSource(null);
+  };
+  const undo = () => {
+    if (cleared) bulk.mutate({ ids: cleared, action: 'open' });
+    setCleared(null);
+  };
 
   return (
     <DottedCanvas>
@@ -137,12 +164,34 @@ export default function Inbox() {
               ))}
             </ScrollView>
           ) : null}
+          {groups.length ? (
+            <View className="flex-row items-center justify-between">
+              <Text className="text-[13px] text-muted">
+                {shown.length} item{shown.length === 1 ? '' : 's'}
+                {source ? ` from ${brands.find((b) => b.key === source)?.name ?? 'this app'}` : ''}
+              </Text>
+              <Pressable
+                onPress={clearAll}
+                accessibilityRole="button"
+                className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 active:bg-tab-card"
+              >
+                <CheckCheck size={14} color="#097BFF" />
+                <Text className="font-sans-medium text-[13px] text-ink">Clear all</Text>
+              </Pressable>
+            </View>
+          ) : null}
           <View className="gap-1 rounded-card border border-line bg-surface p-2">
             {groups.map((g) => (
               <ItemRow key={g[0]?.id} group={g} />
             ))}
             {buckets[tab].data && !groups.length ? (
-              <Text className="px-3 py-5 text-[14px] text-muted">{meta.empty}</Text>
+              <View className="items-center gap-2 px-6 py-10">
+                <View className="h-12 w-12 items-center justify-center rounded-full bg-success/15">
+                  <Check size={22} color="#2BB673" strokeWidth={2.4} />
+                </View>
+                <Text className="font-sans-semibold text-[17px] text-ink">All clear</Text>
+                <Text className="text-center text-[14px] text-muted">{meta.empty}</Text>
+              </View>
             ) : null}
             {!buckets[tab].data ? (
               <View className="gap-3 p-3">
@@ -153,6 +202,18 @@ export default function Inbox() {
             ) : null}
           </View>
         </ScrollView>
+        {cleared ? (
+          <View className="absolute inset-x-0 bottom-6 items-center px-5" pointerEvents="box-none">
+            <View className="flex-row items-center gap-4 rounded-full bg-night px-5 py-3">
+              <Text className="text-[14px] text-white">
+                Cleared {cleared.length} item{cleared.length === 1 ? '' : 's'}
+              </Text>
+              <Pressable onPress={undo} hitSlop={8}>
+                <Text className="font-sans-semibold text-[14px] text-cyan">Undo</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
       </SafeAreaView>
     </DottedCanvas>
   );

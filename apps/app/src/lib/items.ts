@@ -222,3 +222,29 @@ export function startPrompt(i: Item): string {
   if (canReply(i)) return 'Help me reply to this.';
   return 'Read this and tell me what I need to do.';
 }
+
+/**
+ * Inbox "Clear all" and its Undo: many items done (or open again) in one request. The rows leave
+ * every list at once; on failure they come back.
+ */
+export function useBulkItems() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (a: { ids: string[]; action: 'done' | 'open' }) =>
+      api<{ changed: number }>(agent, '/api/items/bulk', { method: 'POST', body: a }),
+    onMutate: async (a) => {
+      if (a.action !== 'done') return;
+      await queryClient.cancelQueries({ queryKey: ['home'] });
+      for (const [key, data] of queryClient.getQueriesData<{ items: Item[] }>({
+        queryKey: ['home'],
+      })) {
+        if (data?.items)
+          queryClient.setQueryData(key, {
+            ...data,
+            items: data.items.filter((i) => !a.ids.includes(i.id)),
+          });
+      }
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['home'] }),
+  });
+}

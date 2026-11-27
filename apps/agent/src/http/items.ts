@@ -21,6 +21,10 @@ import type { AppEnv, Deps } from './context.ts';
 
 const HIDE_DAYS = 30;
 const moveBody = z.object({ bucket: z.enum(['needs_you', 'can_wait', 'ignore']) });
+const bulkBody = z.object({
+  ids: z.array(z.string().min(1).max(200)).min(1).max(300),
+  action: z.enum(['done', 'open']),
+});
 const BUCKET_WORDS = { needs_you: 'Needs you', can_wait: 'Can wait', ignore: 'Ignore' } as const;
 const snoozeBody = z.object({
   hours: z
@@ -109,6 +113,27 @@ export function itemRoutes({ db, config }: Deps) {
       snoozedUntil: clock.now() + parsed.data.hours * MS.hour,
     });
     return row ? c.json(row) : c.json({ error: 'not_found' }, 404);
+  });
+
+  /** Clear many at once (Inbox "Clear all") or bring them back (its Undo). One activity row. */
+  app.post('/items/bulk', async (c) => {
+    const parsed = bulkBody.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
+    const { ids, action } = parsed.data;
+    let n = 0;
+    for (const id of ids) if (setItemState(db, id, { status: action })) n++;
+    if (n)
+      recordActivity(db, {
+        kind: 'items_cleared',
+        title:
+          action === 'done'
+            ? `Cleared ${n} item${n === 1 ? '' : 's'} from Inbox`
+            : `Brought back ${n} item${n === 1 ? '' : 's'}`,
+        startedBy: 'you',
+        outcome: 'done',
+        detail: { count: n, action },
+      });
+    return c.json({ changed: n });
   });
 
   app.post('/items/:id/done', (c) => {
