@@ -46,7 +46,10 @@ function BrandPanel() {
             <View className="flex-row items-center gap-3">
               <Mark size={36} />
               <Text
-                className={cn('font-sans-semibold text-[18px]', dark ? 'text-white' : 'text-ink')}
+                className={cn(
+                  'font-sans-semibold text-[18px]',
+                  dark ? 'text-white' : 'text-[#0B0B0C]',
+                )}
               >
                 Rusuban
               </Text>
@@ -54,14 +57,14 @@ function BrandPanel() {
             <Text
               className={cn(
                 'font-sans-medium text-[36px] leading-[44px]',
-                dark ? 'text-white/50' : 'text-muted',
+                dark ? 'text-white/50' : 'text-[#6E7378]',
               )}
             >
               Everything that needs you,{'\n'}
               <Text
                 className={cn(
                   'font-sans-medium text-[36px] leading-[44px]',
-                  dark ? 'text-white' : 'text-ink',
+                  dark ? 'text-white' : 'text-[#0B0B0C]',
                 )}
               >
                 handled by your own agent

@@ -145,8 +145,9 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
     const i = setInterval(() => setT(Date.now() - start), 100);
     return () => clearInterval(i);
   }, []);
-  const ink = dark ? 'text-white' : 'text-ink';
-  const muted = dark ? 'text-white/55' : 'text-muted';
+  // Day scenes get the same contrast as night ones: near-black text, a dark muted grey.
+  const ink = dark ? 'text-white' : 'text-[#0B0B0C]';
+  const muted = dark ? 'text-white/55' : 'text-[#55595E]';
   const press = useSharedValue(1);
   useEffect(() => {
     if (t >= T.tap && t < T.tap + 120)
@@ -165,7 +166,7 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
           <View
             className={cn(
               'flex-row items-center gap-3 self-start rounded-2xl px-3.5 py-3',
-              dark ? 'bg-white/10' : 'bg-tab-card',
+              dark ? 'bg-white/10' : 'border border-[#DCE1E6] bg-[#F1F4F7]',
             )}
           >
             <Glyph logo={s.from.logo} icon={s.from.icon} size={40} dark={dark} />
@@ -217,10 +218,16 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
               <View
                 className={cn(
                   'flex-1 rounded-[18px] rounded-tl-[6px] px-4 py-3',
-                  dark ? 'bg-white' : 'border border-line bg-surface',
+                  dark ? 'bg-white' : 'bg-[#0B0B0C]',
                 )}
               >
-                <Typed text={s.note} className="text-[15.5px] leading-[23px] text-ink" />
+                <Typed
+                  text={s.note}
+                  className={cn(
+                    'text-[15.5px] leading-[23px]',
+                    dark ? 'text-[#0B0B0C]' : 'text-white',
+                  )}
+                />
               </View>
             </View>
           </Animated.View>
@@ -233,7 +240,7 @@ function SceneView({ s, dark }: { s: Scene; dark: boolean }) {
               <View
                 className={cn(
                   'max-w-[460px] flex-row items-center gap-3 rounded-2xl border px-3.5 py-3',
-                  dark ? 'border-white/15 bg-white/5' : 'border-line bg-canvas',
+                  dark ? 'border-white/15 bg-white/5' : 'border-[#CDD3DA] bg-white',
                 )}
               >
                 <Text className={cn('flex-1 text-[15px] leading-5', ink)}>{s.card}</Text>
@@ -283,23 +290,36 @@ export function Showcase({ header }: { header: (dark: boolean) => ReactNode }) {
   const dark = i % 2 === 0;
   const tone = useSharedValue(1);
   useEffect(() => {
-    tone.value = withTiming(dark ? 1 : 0, { duration: 320 });
+    tone.value = withTiming(dark ? 1 : 0, { duration: 180 });
     const t = setTimeout(() => setI((v) => (v + 1) % SCENES.length), T.next);
     return () => clearTimeout(t);
   }, [dark, tone]);
   const bg = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(tone.value, [0, 1], ['#FFFFFF', '#000000']),
+    borderColor: interpolateColor(tone.value, [0, 1], ['#DCE1E6', '#000000']),
   }));
   const s = SCENES[i] as Scene;
   return (
-    <Animated.View style={[bg, { flex: 1, borderRadius: 28, overflow: 'hidden', padding: 40 }]}>
+    <Animated.View
+      style={[
+        bg,
+        {
+          flex: 1,
+          borderRadius: 28,
+          overflow: 'hidden',
+          padding: 40,
+          borderWidth: 1,
+          boxShadow: '0 30px 60px -30px rgba(0,0,0,0.25)',
+        },
+      ]}
+    >
       <View className="flex-1 justify-between">
         {header(dark)}
         <View className="min-h-[420px] justify-center overflow-hidden">
           <SceneView key={i} s={s} dark={dark} />
         </View>
         <View className="flex-row items-center justify-between">
-          <Text className={cn('text-[13px]', dark ? 'text-white/40' : 'text-muted')}>
+          <Text className={cn('text-[13px]', dark ? 'text-white/45' : 'text-[#55595E]')}>
             Runs on its own computer (a Fly.io Sprite). Nothing leaves without your OK.
           </Text>
           <View className="flex-row gap-1.5">
@@ -309,7 +329,7 @@ export function Showcase({ header }: { header: (dark: boolean) => ReactNode }) {
                 className={cn(
                   'h-1.5 rounded-full',
                   n === i ? 'w-5' : 'w-1.5',
-                  dark ? (n === i ? 'bg-white' : 'bg-white/25') : n === i ? 'bg-ink' : 'bg-ink/20',
+                  dark ? (n === i ? 'bg-white' : 'bg-white/25') : n === i ? 'bg-ink' : 'bg-ink/25',
                 )}
               />
             ))}
