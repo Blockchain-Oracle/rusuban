@@ -6,7 +6,15 @@ import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill, Segmented, SwitchRow } from '@/components/you-ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
-import { type RulesData, type RuleView, useRuleAction, useRules, useWhatIf } from '@/lib/you';
+import {
+  type RulesData,
+  type RuleView,
+  useRuleAction,
+  useRules,
+  useSaveSettings,
+  useSettings,
+  useWhatIf,
+} from '@/lib/you';
 
 const EFFECT_CLS: Record<RuleView['effect'], string> = {
   allow: 'bg-success/15 text-success',
@@ -24,6 +32,7 @@ export default function RulesScreen() {
       {q.isLoading ? <Loading /> : null}
       {d ? (
         <>
+          <Prepares />
           <Card title="Always asks (locked)">
             <Note>No rule can lift these. Every one waits for your OK, every time.</Note>
             {d.floor.map((f) => (
@@ -72,6 +81,26 @@ export default function RulesScreen() {
         </>
       ) : null}
     </Page>
+  );
+}
+
+/** The agent's own initiative: prepare the next step when something needs you. */
+function Prepares() {
+  const settings = useSettings();
+  const save = useSaveSettings();
+  const on = settings.data?.prepares ?? true;
+  return (
+    <Card title="Works on its own">
+      <SwitchRow
+        label="Prepares the next step when something needs you"
+        value={on}
+        onChange={(v) => save.mutate({ prepares: v })}
+      />
+      <Note>
+        It drafts the reply, the claim or the calendar change, and looks up what it needs. Anything
+        that leaves still waits for your OK on a card.
+      </Note>
+    </Card>
   );
 }
 

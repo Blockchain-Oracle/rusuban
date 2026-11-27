@@ -25,6 +25,8 @@ export interface Settings {
   nameOnLiveView: boolean;
   timezone: string;
   briefTime: string;
+  /** The agent prepares the next step on its own for things that need you. */
+  prepares: boolean;
   quiet: Quiet;
   provider: string | null;
   providers: string[];

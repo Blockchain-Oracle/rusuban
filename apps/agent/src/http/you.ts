@@ -31,6 +31,7 @@ import {
   remember,
   setMemoryOff,
 } from '../modules/memory/memory.ts';
+import { PREP_SETTING, prepEnabled } from '../modules/notes/prep.ts';
 import {
   createRoutine,
   deleteRoutine,
@@ -67,6 +68,8 @@ const settingsBody = z.object({
     .refine((tz) => ZONES.has(tz) || tz === 'UTC', 'unknown timezone')
     .optional(),
   briefTime: HHMM.optional(),
+  /** The agent prepares the next step on its own for things that need you (cards still ask). */
+  prepares: z.boolean().optional(),
   provider: z.enum(BRAIN_PROVIDERS as [BrainProvider, ...BrainProvider[]]).optional(),
   models: z
     .object({
@@ -176,6 +179,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       nameOnLiveView: getSetting<boolean>(db, 'public.showName') === true,
       timezone: ownerZone(db),
       briefTime: getSetting<string>(db, 'brief.time') ?? '08:00',
+      prepares: prepEnabled(db),
       quiet: quietHours(db),
       provider: getSetting<string>(db, 'brain.provider') ?? config.BRAIN_PROVIDER ?? null,
       providers: BRAIN_PROVIDERS,
@@ -196,6 +200,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       rescheduleAll(db);
     }
     if (b.briefTime) updateSystemRoutine(db, 'brief.daily', { time: b.briefTime });
+    if (b.prepares !== undefined) setSetting(db, PREP_SETTING, b.prepares);
     if (b.provider) setSetting(db, 'brain.provider', b.provider);
     if (b.models) {
       const all = getSetting<Record<string, { brain?: string; fast?: string }>>(db, 'models') ?? {};
