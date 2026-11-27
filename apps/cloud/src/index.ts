@@ -159,15 +159,24 @@ app.post('/try', async (c) => {
   ws.lastSeen = Date.now();
   store.state.trialStarts[ip] = [...starts, Date.now()];
   store.save();
+  // How long each part of a start takes, in the log (a slow "Try it now" is the first thing a
+  // visitor meets).
+  const t0 = Date.now();
+  let tReady = t0;
   try {
     // A warm process started before it had an end time or timezone: restart it with them.
     if (warm) await restart(cfg, store, ws);
+    else await ensureRunning(cfg, store, ws);
+    tReady = Date.now();
     const minted = await internal<{ token: string }>(cfg, store, ws, '/mint', {
       name: body.data.name,
       platform: body.data.platform,
       via: 'try',
     });
     if (minted.status !== 201 || !minted.json?.token) throw new Error(`mint ${minted.status}`);
+    log(
+      `[try] ${ws.id}: ${warm ? 'warm' : 'cold'} ready ${tReady - t0} ms, minted ${Date.now() - tReady} ms`,
+    );
     keepOneWarm();
     return c.json({ agentUrl: agentUrlOf(ws), token: minted.json.token, ...info(ws) }, 201);
   } catch (err) {
@@ -404,12 +413,14 @@ app.all('/w/:id/*', async (c) => {
   }
   if (/^\/(internal|hooks)(\/|$)/i.test(rest)) return c.json({ error: 'not_found' }, 404);
   let port: number;
+  const t0 = Date.now();
   try {
     port = await ensureRunning(cfg, store, ws);
   } catch (err) {
     log(`[proxy] start ${id}: ${String(err)}`);
     return c.json({ error: 'waking' }, 503);
   }
+  if (Date.now() - t0 > 3_000) log(`[proxy] ${id}: waited ${Date.now() - t0} ms to start`);
   ws.lastSeen = Date.now();
   const headers = new Headers(c.req.raw.headers);
   headers.delete('host');
@@ -422,6 +433,9 @@ app.all('/w/:id/*', async (c) => {
     redirect: 'manual',
     signal: c.req.raw.signal,
   }).catch(() => null);
+  // Streams stay open on purpose; anything else this slow is worth knowing about.
+  if (!rest.includes('/stream') && Date.now() - t0 > 5_000)
+    log(`[proxy] ${id}: ${method} ${rest} took ${Date.now() - t0} ms`);
   if (!res) return c.json({ error: 'waking' }, 503);
   const out = new Headers(res.headers);
   // fetch already decoded the body; the length and encoding no longer describe it.
