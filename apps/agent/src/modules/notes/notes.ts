@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AGENT_THREAD, MODEL, NOTE_ACTIONS, type NoteAction, type NoteKind } from '@rusuban/shared';
 import { generateText, type LanguageModel, Output } from 'ai';
-import { and, desc, eq, gt, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import { clock } from '../../core/clock.ts';
@@ -197,6 +197,28 @@ export async function writeItemNote(
   } catch {
     return null;
   }
+}
+
+/**
+ * A repeat of something already noted: the same sender and the same subject within three days
+ * (a security alert sent three times). Its earlier note stands; Inbox shows the repeats as ×n.
+ */
+export function isRepeat(db: Db, item: Item): boolean {
+  if (!item.senderAddress) return false;
+  const earlier = db
+    .select({ id: items.id })
+    .from(items)
+    .where(
+      and(
+        ne(items.id, item.id),
+        eq(items.senderAddress, item.senderAddress),
+        eq(items.title, item.title),
+        gt(items.occurredAt, item.occurredAt - 3 * 86_400_000),
+        lt(items.occurredAt, item.occurredAt),
+      ),
+    )
+    .get();
+  return Boolean(earlier);
 }
 
 /** The note for an item, posted into the agent thread. */

@@ -7,7 +7,14 @@ import { onDrain } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { items } from '../../db/schema.ts';
 import type { Item } from '../items/store.ts';
-import { ensureAgentThread, postItemNote, postNote, relatedItems, writeItemNote } from './notes.ts';
+import {
+  ensureAgentThread,
+  isRepeat,
+  postItemNote,
+  postNote,
+  relatedItems,
+  writeItemNote,
+} from './notes.ts';
 
 /**
  * The agent thread's first day: a welcome note that says what lands here, then notes for what
@@ -52,6 +59,7 @@ onDrain('notes-backfill', async (ctx) => {
     .reverse() as Item[];
   let n = 0;
   for (const item of recent) {
+    if (isRepeat(ctx.db, item)) continue;
     const related = relatedItems(ctx.db, item);
     let written = await writeItemNote(brain.fast, item, 'needs_you', related);
     if (!written && brain.fastBackup)

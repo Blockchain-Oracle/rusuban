@@ -15,7 +15,7 @@ import type { Db } from '../../db/client.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
 import { jevAsk } from '../../integrations/jev.ts';
 import { remember } from '../memory/memory.ts';
-import { postItemNote, postNote, relatedItems, writeItemNote } from '../notes/notes.ts';
+import { isRepeat, postItemNote, postNote, relatedItems, writeItemNote } from '../notes/notes.ts';
 import { queuePrep } from '../notes/prep.ts';
 import {
   bumpTriageAttempt,
@@ -244,7 +244,8 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
   });
   // Worth telling: anything that needs the owner, and what Jev says they'd want to hear about.
   const worth = answers.worth_telling?.noul ?? null;
-  const notable = bucket === 'needs_you' || (worth !== null && worth >= JEV.noulYes);
+  const notable =
+    (bucket === 'needs_you' || (worth !== null && worth >= JEV.noulYes)) && !isRepeat(ctx.db, item);
   let written = null as Awaited<ReturnType<typeof writeItemNote>>;
   if (notable && fast) {
     const related = relatedItems(ctx.db, item);
