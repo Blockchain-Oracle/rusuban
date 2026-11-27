@@ -15,7 +15,8 @@
     "setup:owner": "pnpm build:sprite && node apps/installer/dist/install.mjs",
     "deploy:agent": "pnpm build:sprite && node apps/installer/dist/install.mjs --step=deploy",
     "release": "pnpm build:sprite && node apps/installer/release.mjs",
-    "deploy:web": "bash scripts/deploy-web.sh"
+    "deploy:web": "bash scripts/deploy-web.sh",
+    "deploy:cloud": "bash scripts/deploy-cloud.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

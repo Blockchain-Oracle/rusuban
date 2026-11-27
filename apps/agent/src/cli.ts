@@ -104,6 +104,18 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.error('no open needs-you note to send');
     return 1;
   }
+  // The owner's Gmail address (from Gmail itself), so Cloud's sign-in can find this agent.
+  if (command === 'owner-email') {
+    const { ownerAddress } = await import('./approvals/targets.ts');
+    const gw = await gateway(db, (m) => console.error(m));
+    const email = gw ? await ownerAddress({ gw, config, db } as never) : null;
+    if (!email) {
+      console.error('Gmail is not connected, so the owner address is unknown');
+      return 1;
+    }
+    console.log(email);
+    return 0;
+  }
   // Ollama vs the brain provider's fast model, writing the same notes on real items.
   if (command === 'measure-writers') {
     const { measureWriters } = await import('./modules/notes/measure.ts');

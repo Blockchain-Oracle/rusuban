@@ -1,0 +1,168 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { mkdirSync, openSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { CLOUD, type HubConfig } from './config.ts';
+import type { Store, Workspace } from './store.ts';
+
+/**
+ * Workspace processes: each workspace is the agent's own bundle running with its own folder,
+ * port and settings (MODE=cloud). Started on the first request, stopped after 20 idle minutes,
+ * and a trial's folder is deleted when it ends. Isolation is by process and folder: no shared
+ * database, no multi-tenant queries.
+ */
+
+interface Running {
+  child: ChildProcess;
+  port: number;
+  ready: Promise<void>;
+}
+
+const running = new Map<string, Running>();
+const starting = new Map<string, Promise<number>>();
+
+const folderOf = (cfg: HubConfig, id: string) => join(cfg.DATA_ROOT, 'w', id);
+
+function freePort(): number {
+  const used = new Set([...running.values()].map((r) => r.port));
+  let p: number = CLOUD.firstPort;
+  while (used.has(p)) p++;
+  return p;
+}
+
+function envFor(cfg: HubConfig, ws: Workspace, port: number, inbox: string | null) {
+  const kept = ws.kind === 'kept';
+  return {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: process.env.HOME ?? '/home/sprite',
+    NODE_ENV: 'production',
+    MODE: 'cloud',
+    PORT: String(port),
+    DATA_DIR: folderOf(cfg, ws.id),
+    PUBLIC_URL: `${cfg.PUBLIC_URL}/w/${ws.id}`,
+    WEB_ORIGINS: cfg.WEB_ORIGINS.join(','),
+    RUSUBAN_VERSION: cfg.RUSUBAN_VERSION,
+    BRAIN_PROVIDER: 'openai',
+    OWNER_TIMEZONE: ws.timezone,
+    WORKSPACE_ID: ws.id,
+    WORKSPACE_KIND: kept ? 'kept' : 'trial',
+    ...(ws.endsAt ? { TRIAL_ENDS_AT: String(ws.endsAt) } : {}),
+    ...(inbox ? { TRY_INBOX: inbox } : {}),
+    TRY_CODE: ws.code,
+    CAP_MONTHLY_USD: String(kept ? CLOUD.keptCapUsd : CLOUD.trialCapUsd),
+    COMPOSIO_USER_ID: `ws-${ws.id}`,
+    HUB_SECRET: ws.secret,
+    HUB_URL: cfg.PUBLIC_URL,
+  };
+}
+
+async function waitReady(port: number, child: ChildProcess): Promise<void> {
+  const until = Date.now() + CLOUD.readyTimeoutMs;
+  while (Date.now() < until) {
+    if (child.exitCode !== null) throw new Error(`workspace exited (${child.exitCode})`);
+    const ok = await fetch(`http://127.0.0.1:${port}/health`, {
+      signal: AbortSignal.timeout(2_000),
+    })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (ok) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error('workspace did not start in time');
+}
+
+/** The port of the workspace's running process, starting it first when needed. */
+export async function ensureRunning(cfg: HubConfig, store: Store, ws: Workspace): Promise<number> {
+  const r = running.get(ws.id);
+  if (r) {
+    await r.ready;
+    return r.port;
+  }
+  const already = starting.get(ws.id);
+  if (already) return already;
+  const start = (async () => {
+    const dir = folderOf(cfg, ws.id);
+    mkdirSync(dir, { recursive: true });
+    const port = freePort();
+    const log = openSync(join(dir, 'agent.log'), 'a');
+    const child = spawn(process.execPath, [join(cfg.AGENT_DIR, 'server.mjs')], {
+      cwd: cfg.AGENT_DIR,
+      env: envFor(cfg, ws, port, store.state.tryInbox?.email ?? null),
+      stdio: ['ignore', log, log],
+    });
+    const ready = waitReady(port, child);
+    running.set(ws.id, { child, port, ready });
+    child.on('exit', () => {
+      if (running.get(ws.id)?.child === child) running.delete(ws.id);
+    });
+    try {
+      await ready;
+    } catch (err) {
+      child.kill('SIGKILL');
+      running.delete(ws.id);
+      throw err;
+    }
+    return port;
+  })().finally(() => starting.delete(ws.id));
+  starting.set(ws.id, start);
+  return start;
+}
+
+export function stop(id: string): void {
+  const r = running.get(id);
+  if (!r) return;
+  r.child.kill('SIGTERM');
+  running.delete(id);
+}
+
+/** Restarts a workspace so it picks up new settings (a trial kept). */
+export async function restart(cfg: HubConfig, store: Store, ws: Workspace): Promise<number> {
+  const r = running.get(ws.id);
+  if (r) {
+    const exited = new Promise<void>((res) => r.child.once('exit', () => res()));
+    stop(ws.id);
+    await Promise.race([exited, new Promise((res) => setTimeout(res, 6_000))]);
+  }
+  return ensureRunning(cfg, store, ws);
+}
+
+export const isRunning = (id: string) => running.has(id);
+export const runningCount = () => running.size;
+
+/** Calls a workspace's hub-only route. */
+export async function internal<T>(
+  cfg: HubConfig,
+  store: Store,
+  ws: Workspace,
+  path: string,
+  body: unknown,
+): Promise<{ status: number; json: T | null }> {
+  const port = await ensureRunning(cfg, store, ws);
+  const res = await fetch(`http://127.0.0.1:${port}/internal${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-hub-secret': ws.secret },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  return { status: res.status, json: (await res.json().catch(() => null)) as T | null };
+}
+
+/**
+ * Housekeeping, every minute: idle processes stop; trials past their end stop and their folder
+ * is deleted (the record stays, so the app can say the trial ended).
+ */
+export function sweep(cfg: HubConfig, store: Store): void {
+  const now = Date.now();
+  let changed = false;
+  for (const ws of Object.values(store.state.workspaces)) {
+    if (ws.kind === 'trial' && ws.endsAt && ws.endsAt < now && !ws.expiredAt) {
+      stop(ws.id);
+      rmSync(folderOf(cfg, ws.id), { recursive: true, force: true });
+      ws.expiredAt = now;
+      changed = true;
+      continue;
+    }
+    if (ws.kind !== 'warm' && running.has(ws.id) && now - ws.lastSeen > CLOUD.idleStopMs)
+      stop(ws.id);
+  }
+  if (changed) store.save();
+}

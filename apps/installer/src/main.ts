@@ -1118,7 +1118,7 @@ async function deployAgent(state: State, root: string): Promise<void> {
     '--cmd',
     'node',
     '--args',
-    `--env-file=${REMOTE_ROOT}/agent.env,--env-file-if-exists=${SECRETS_ENV},--env-file-if-exists=${WORKSHOP_ENV},${remote}/server.mjs`,
+    `--env-file=${REMOTE_ROOT}/agent.env,--env-file-if-exists=${SECRETS_ENV},--env-file-if-exists=${WORKSHOP_ENV},--env-file-if-exists=${REMOTE_ROOT}/hub.env,${remote}/server.mjs`,
     '--dir',
     remote,
     '--http-port',
