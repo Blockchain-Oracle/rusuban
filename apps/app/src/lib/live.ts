@@ -183,6 +183,10 @@ function apply(event: string, payload: unknown) {
     case 'rewind':
       void queryClient.invalidateQueries();
       break;
+    case 'conversation':
+      // A thread deleted on another device leaves every list.
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      break;
     case 'run':
     case 'message': {
       const p = payload as { conversationId?: string };

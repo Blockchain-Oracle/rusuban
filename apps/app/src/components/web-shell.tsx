@@ -19,11 +19,12 @@ import {
   ShieldCheck,
   UserRound,
 } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
+import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
 import { GetAppNudge } from '@/components/get-app';
 import { LogoTile } from '@/components/logo-tile';
 import { TrialPill } from '@/components/trial';
@@ -71,6 +72,8 @@ export function SidebarExtras() {
         '/api/conversations',
       ),
   });
+  const [connecting, setConnecting] = useState<ConnectTarget | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
   const recent = (threads.data?.items ?? [])
     .filter((c) => c.id !== 'agent')
     .slice(0, SIDEBAR_THREADS);
@@ -133,6 +136,14 @@ export function SidebarExtras() {
           })}
         </View>
       ) : null}
+      <Pressable
+        onPress={() => router.push(`/chat/${randomUUID()}`)}
+        accessibilityRole="button"
+        className="-mt-5 flex-row items-center gap-2 rounded-lg px-3 py-1.5 pl-9 web:transition-colors web:hover:bg-nav-hover"
+      >
+        <Plus size={13} color="#A3A3A3" />
+        <Text className="text-[13.5px] text-muted">New thread</Text>
+      </Pressable>
       <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
       <View className="gap-1">
         {YOU_LINKS.map((l) => (
@@ -162,14 +173,24 @@ export function SidebarExtras() {
             {accounts.map((a) => (
               <Pressable
                 key={a.id}
-                onPress={() => router.push('/you/connections')}
+                // Not connected yet: the row connects it, right here.
+                onPress={() =>
+                  a.connectApp
+                    ? setConnecting({ slug: a.connectApp, name: a.name })
+                    : router.push('/you/connections')
+                }
+                onHoverIn={() => setHovered(a.id)}
+                onHoverOut={() => setHovered(null)}
                 className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:transition-colors web:hover:bg-nav-hover"
-                accessibilityLabel={`${a.name}: ${a.state}`}
+                accessibilityLabel={a.connectApp ? `Connect ${a.name}` : `${a.name}: ${a.state}`}
               >
                 <LogoTile slug={a.logo} name={a.name} size={22} />
                 <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
                   {a.name}
                 </Text>
+                {a.connectApp && hovered === a.id ? (
+                  <Text className="text-[12px] text-primary">Connect</Text>
+                ) : null}
                 <View
                   className={cn(
                     'h-1.5 w-1.5 rounded-full',
@@ -215,6 +236,7 @@ export function SidebarExtras() {
           </View>
         </>
       ) : null}
+      <ConnectSheet target={connecting} onClose={() => setConnecting(null)} />
     </>
   );
 }
@@ -223,9 +245,13 @@ export function SidebarExtras() {
 export function TopBar({
   narrow,
   back,
+  action,
 }: {
   narrow: boolean;
+  /** A page off the tabs (a thread, Threads): its way back, where the date or mark would be. */
   back?: { label: string; href: Href };
+  /** This page's own control (a thread's Delete), at the top right. */
+  action?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
   return (
@@ -234,12 +260,19 @@ export function TopBar({
         // Everything fits a 360-pt phone: the wordmark gives way first, the pills stay compact.
         <View className="h-14 flex-row items-center justify-between gap-2 border-b border-line bg-surface px-4">
           <View className="shrink flex-row items-center gap-2.5 overflow-hidden">
-            <Mark size={28} />
-            {width >= 420 ? (
-              <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
-            ) : null}
+            {back ? (
+              <BackLink label={back.label} href={back.href} />
+            ) : (
+              <>
+                <Mark size={28} />
+                {width >= 420 ? (
+                  <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
+                ) : null}
+              </>
+            )}
           </View>
           <View className="flex-row items-center gap-2">
+            {action}
             <Pressable
               onPress={() => router.push('/threads')}
               accessibilityLabel="Threads"
@@ -260,8 +293,13 @@ export function TopBar({
         </View>
       ) : (
         <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-8">
-          <Text className="text-[14px] text-muted">{today()}</Text>
+          {back ? (
+            <BackLink label={back.label} href={back.href} />
+          ) : (
+            <Text className="text-[14px] text-muted">{today()}</Text>
+          )}
           <View className="flex-row items-center gap-3">
+            {action}
             <Pressable
               onPress={() => router.push('/search')}
               accessibilityLabel="Search"
@@ -288,7 +326,7 @@ function BackLink({ label, href }: { label: string; href: Href }) {
       onPress={() => (router.canGoBack() ? router.back() : router.replace(href))}
       accessibilityRole="link"
       accessibilityLabel={`Back to ${label}`}
-      className="flex-row items-center gap-1 rounded-xl py-1.5 pr-2 active:opacity-60"
+      className="-ml-2 flex-row items-center gap-1 rounded-xl py-1.5 pl-1 pr-2.5 active:opacity-60 web:hover:bg-nav-hover"
     >
       <ChevronLeft size={18} color="#A3A3A3" />
       <Text className="text-[14px] text-muted">{label}</Text>
@@ -316,9 +354,11 @@ const PRIMARY: { href: Href; match: (p: string) => boolean; label: string; icon:
 export function WebFrame({
   children,
   back,
+  action,
 }: {
   children: ReactNode;
   back: { label: string; href: Href };
+  action?: ReactNode;
 }) {
   const { width } = useWindowDimensions();
   const path = usePathname();
@@ -380,7 +420,7 @@ export function WebFrame({
         </ScrollView>
       )}
       <View className="flex-1 bg-canvas">
-        <TopBar narrow={narrow} back={back} />
+        <TopBar narrow={narrow} back={back} action={action} />
         <DottedCanvas>{children}</DottedCanvas>
         {narrow ? null : <GetAppNudge narrow={false} />}
       </View>

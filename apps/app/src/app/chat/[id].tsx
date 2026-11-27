@@ -1,13 +1,16 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
-import { Platform, Pressable } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
+import { DeleteThreadButton, DeleteThreadSheet } from '@/components/delete-thread';
 import { Thread, toUi, useHistory } from '@/components/thread/thread';
 import { Text } from '@/components/ui/text';
 import { WebFrame } from '@/components/web-shell';
+import { api } from '@/lib/api';
 import { startPrompt, useItem } from '@/lib/items';
-import { RequirePaired } from '@/lib/session';
+import { RequirePaired, useAgent } from '@/lib/session';
 
 /** Fixed openers a screen can ask for by key (the URL never carries free text). */
 const STARTERS = { off: "Something's off in today's brief: " } as const;
@@ -36,6 +39,25 @@ function ChatThread() {
       : undefined;
   const history = useHistory(id);
   const rows = history.data?.items ?? [];
+  const agent = useAgent();
+  // The thread's title for the Delete question (the list is already cached from Threads).
+  const title =
+    useQuery({
+      queryKey: ['conversations'],
+      queryFn: () =>
+        api<{ items: { id: string; title: string | null }[] }>(agent, '/api/conversations'),
+    }).data?.items.find((c) => c.id === id)?.title ?? null;
+  const [deleting, setDeleting] = useState(false);
+  // A thread with nothing in it yet has nothing to delete.
+  const canDelete = id !== 'agent' && rows.length > 0;
+  const action = canDelete ? <DeleteThreadButton onPress={() => setDeleting(true)} /> : null;
+  const sheet = (
+    <DeleteThreadSheet
+      thread={deleting ? { id, title } : null}
+      onClose={() => setDeleting(false)}
+      onDeleted={() => (router.canGoBack() ? router.back() : router.replace('/threads'))}
+    />
+  );
   const thread = (
     <SafeAreaView edges={['bottom']} className="flex-1">
       {history.data ? (
@@ -57,6 +79,17 @@ function ChatThread() {
   );
   // On the web and in the Mac app the chat keeps the sidebar, with Back to Threads on top.
   if (Platform.OS === 'web')
-    return <WebFrame back={{ label: 'Threads', href: '/threads' }}>{thread}</WebFrame>;
-  return <DottedCanvas>{thread}</DottedCanvas>;
+    return (
+      <WebFrame back={{ label: 'Threads', href: '/threads' }} action={action}>
+        {thread}
+        {sheet}
+      </WebFrame>
+    );
+  return (
+    <DottedCanvas>
+      <Stack.Screen options={{ headerRight: action ? () => action : undefined }} />
+      {thread}
+      {sheet}
+    </DottedCanvas>
+  );
 }

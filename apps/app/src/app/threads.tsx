@@ -1,10 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { Plus, Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
+import { DeleteThreadSheet } from '@/components/delete-thread';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { WebFrame } from '@/components/web-shell';
@@ -33,6 +36,7 @@ function Threads() {
     queryKey: ['conversations'],
     queryFn: () => api<{ items: Conversation[] }>(agent, '/api/conversations'),
   });
+  const [deleting, setDeleting] = useState<Conversation | null>(null);
   const list = (
     <ScrollView contentContainerClassName="mx-auto w-full max-w-[820px] gap-4 px-5 pb-10 pt-6">
       <View className="flex-row items-center justify-between">
@@ -55,16 +59,7 @@ function Threads() {
         {(q.data?.items ?? [])
           .filter((c) => c.id !== 'agent')
           .map((c) => (
-            <Pressable
-              key={c.id}
-              onPress={() => router.push(`/chat/${c.id}`)}
-              className="flex-row items-center gap-3 rounded-tile px-3 py-3.5 active:bg-tab-card"
-            >
-              <Text className="flex-1 text-[15px] text-ink" numberOfLines={1}>
-                {c.title ?? 'New thread'}
-              </Text>
-              <Text className="text-[13px] text-muted">{timeAgo(c.updatedAt)}</Text>
-            </Pressable>
+            <ThreadRow key={c.id} c={c} onDelete={() => setDeleting(c)} />
           ))}
         {q.data && !q.data.items.some((c) => c.id !== 'agent') ? (
           <Text className="px-3 py-4 text-[14px] text-muted">
@@ -72,6 +67,7 @@ function Threads() {
           </Text>
         ) : null}
       </View>
+      <DeleteThreadSheet thread={deleting} onClose={() => setDeleting(null)} />
     </ScrollView>
   );
   // On the web and in the Mac app the page keeps the sidebar; the phone app has its own header.
@@ -82,5 +78,59 @@ function Threads() {
         {list}
       </SafeAreaView>
     </DottedCanvas>
+  );
+}
+
+/**
+ * One thread. On a phone, swipe it left for Delete (as in Mail); on the web a trash icon shows
+ * while the pointer is over it. Either way Delete asks first.
+ */
+function ThreadRow({ c, onDelete }: { c: Conversation; onDelete: () => void }) {
+  const [hover, setHover] = useState(false);
+  const row = (
+    <Pressable
+      onPress={() => router.push(`/chat/${c.id}`)}
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      className="flex-row items-center gap-3 rounded-tile bg-surface px-3 py-3.5 active:bg-tab-card web:hover:bg-tab-card"
+    >
+      <Text className="flex-1 text-[15px] text-ink" numberOfLines={1}>
+        {c.title ?? 'New thread'}
+      </Text>
+      {Platform.OS === 'web' && hover ? (
+        <Pressable
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${c.title ?? 'this thread'}`}
+          hitSlop={6}
+          className="h-7 w-7 items-center justify-center rounded-lg web:hover:bg-danger/10"
+        >
+          <Trash2 size={15} color="#FF4A2A" />
+        </Pressable>
+      ) : (
+        <Text className="text-[13px] text-muted">{timeAgo(c.updatedAt)}</Text>
+      )}
+    </Pressable>
+  );
+  if (Platform.OS === 'web') return row;
+  return (
+    <ReanimatedSwipeable
+      friction={2}
+      rightThreshold={48}
+      overshootRight={false}
+      renderRightActions={() => (
+        <Pressable
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${c.title ?? 'this thread'}`}
+          className="my-0.5 w-24 items-center justify-center gap-1 rounded-tile bg-danger"
+        >
+          <Trash2 size={18} color="#FFFFFF" />
+          <Text className="font-sans-medium text-[12px] text-white">Delete</Text>
+        </Pressable>
+      )}
+    >
+      {row}
+    </ReanimatedSwipeable>
   );
 }

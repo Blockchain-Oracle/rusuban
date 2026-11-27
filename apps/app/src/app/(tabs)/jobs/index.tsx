@@ -13,13 +13,22 @@ import {
   Settings2,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
 import { CaseRow } from '@/components/case-row';
 import { ConditionBanners } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
+import { TasksPanel } from '@/components/tasks-panel';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { CALL_STATUS, callIsLive, useCalls } from '@/lib/calls';
@@ -68,6 +77,7 @@ export default function JobsScreen() {
   const owed = m.data ? headline(m.data.open) : null;
   const back = m.data ? headline(m.data.recovered) : null;
   const items = list.data?.items ?? [];
+  const { width } = useWindowDimensions();
 
   return (
     <DottedCanvas>
@@ -81,6 +91,8 @@ export default function JobsScreen() {
           </Text>
           <NewRow onScan={() => scan.mutate()} />
           <ConditionBanners where="work" info />
+          {/* Home shows Tasks beside the thread on wide screens; everywhere else it lives here. */}
+          {Platform.OS !== 'web' || width < 1100 ? <TasksPanel /> : null}
 
           <View className="flex-row flex-wrap gap-3">
             <Stat label="Owed to you" value={owed?.main ?? '—'} more={owed?.more} />

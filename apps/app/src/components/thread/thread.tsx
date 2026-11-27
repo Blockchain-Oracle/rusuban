@@ -49,6 +49,7 @@ import { useApproval } from '@/lib/approvals';
 import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
 import { workspaceIdOf } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
+import { onAgentAsk } from '@/lib/compose';
 import { useFirstRun } from '@/lib/first-run';
 import { streamingFetch } from '@/lib/net';
 import { useAgent, useSession } from '@/lib/session';
@@ -444,6 +445,10 @@ export function Thread({
     if (wasBusy.current && !busy && !chat.error) play('receive');
     wasBusy.current = busy;
   }, [busy, chat.error]);
+  // The Tasks panel's "Add a task…" lands in your agent's own thread (Home) and runs.
+  const sendRef = useRef(sendNow);
+  sendRef.current = sendNow;
+  useEffect(() => (starters ? onAgentAsk((t) => sendRef.current(t)) : undefined), [starters]);
   const { prefs } = useFirstRun();
   const suggest = starters && !talked && !prefs.suggestionsHidden;
 

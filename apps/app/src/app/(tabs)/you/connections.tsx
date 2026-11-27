@@ -175,7 +175,8 @@ function ConnectionRow({
           </View>
         ) : (
           <Text className={cn('rounded-full px-2.5 py-1 text-[12px]', state.cls)}>
-            {state.label}
+            {/* On Rusuban Cloud some brains and tools come only with an agent of your own. */}
+            {c.state === 'missing' && c.via === 'cloud' ? 'Own agent only' : state.label}
           </Text>
         )}
       </Pressable>

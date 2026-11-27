@@ -1,4 +1,5 @@
-import { desc, eq } from 'drizzle-orm';
+import { AGENT_THREAD } from '@rusuban/shared';
+import { and, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -9,7 +10,9 @@ import {
   queueRun,
   runResponse,
 } from '../brain/runs.ts';
-import { conversations } from '../db/schema.ts';
+import { recordActivity } from '../core/activity.ts';
+import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
+import { approvals, conversations, messages, runs } from '../db/schema.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 /**
@@ -92,6 +95,39 @@ export function chatRoutes({ db, worker }: Deps) {
       items: db.select().from(conversations).orderBy(desc(conversations.updatedAt)).limit(50).all(),
     }),
   );
+
+  /**
+   * Delete a thread: its messages go; runs, cards and the activity log stay (they are the record
+   * of what the agent did). The agent's own thread can't be deleted, nor one that is mid-answer
+   * or still has a card waiting for your OK (deciding it would bring the thread back).
+   */
+  app.delete('/conversations/:id', (c) => {
+    const id = c.req.param('id');
+    if (id === AGENT_THREAD.id) return c.json({ error: 'agent_thread' }, 400);
+    const conv = db.select().from(conversations).where(eq(conversations.id, id)).get();
+    if (!conv) return c.json({ error: 'not_found' }, 404);
+    if (activeRun(db, id)) return c.json({ error: 'busy' }, 409);
+    const waiting = db
+      .select({ id: approvals.id })
+      .from(approvals)
+      .where(and(eq(approvals.conversationId, id), eq(approvals.status, 'pending')))
+      .get();
+    if (waiting) return c.json({ error: 'card_waiting' }, 409);
+    db.transaction((tx) => {
+      tx.delete(messages).where(eq(messages.conversationId, id)).run();
+      tx.update(runs).set({ conversationId: null }).where(eq(runs.conversationId, id)).run();
+      tx.delete(conversations).where(eq(conversations.id, id)).run();
+    });
+    recordActivity(db, {
+      kind: 'thread_deleted',
+      title: `Deleted the thread "${conv.title ?? 'New thread'}"`,
+      startedBy: 'you',
+      outcome: 'done',
+      hideFromLiveView: true,
+    });
+    appendEvent(db, GLOBAL_STREAM, 'conversation', { id, deleted: true });
+    return c.json({ ok: true });
+  });
 
   app.get('/conversations/:id/messages', (c) => {
     const id = c.req.param('id');

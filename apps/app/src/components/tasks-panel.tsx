@@ -7,15 +7,17 @@ import {
   Globe,
   LayoutGrid,
   Phone,
+  Plus,
   Receipt,
   Repeat,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { untilText } from '@/components/you-ui';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { askAgent } from '@/lib/compose';
 import { useAgent } from '@/lib/session';
 
 type Status = 'needs_input' | 'ready' | 'working' | 'idle' | 'done' | 'failed';
@@ -75,6 +77,7 @@ export function TasksPanel() {
     refetchInterval: 60_000,
   });
   const [tab, setTab] = useState<Tab>('today');
+  const [draft, setDraft] = useState('');
   const items = q.data?.items ?? [];
   const today = new Date().toDateString();
   const shown =
@@ -177,6 +180,22 @@ export function TasksPanel() {
               : 'No tasks yet. Research, errands, watchers, calls and code tasks show up here.'}
         </Text>
       ) : null}
+      <View className="mx-1 mb-1 mt-1 flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3">
+        <Plus size={14} color="#A3A3A3" />
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          placeholder="Add a task…"
+          placeholderTextColor="#A3A3A3"
+          accessibilityLabel="Add a task for your agent"
+          returnKeyType="send"
+          onSubmitEditing={() => {
+            askAgent(draft);
+            setDraft('');
+          }}
+          className="flex-1 py-2.5 text-[13.5px] text-ink"
+        />
+      </View>
     </View>
   );
 }
