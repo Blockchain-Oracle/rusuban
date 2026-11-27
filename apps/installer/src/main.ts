@@ -693,6 +693,23 @@ async function apiKeyConnectors(state: State): Promise<void> {
     }
   }
 
+  // Ollama beside another brain: it writes the notes with open models once the agent has measured
+  // it against the brain's own fast model (measure-writers). Shared like the brain (rusuban-*).
+  const ollama = BRAIN_CHOICES.find((b) => b.provider === 'ollama');
+  if (ollama && state.brainProvider && state.brainProvider !== 'ollama') {
+    const existing = forLabel(conns, 'ollama', NAMES.agentLabel);
+    if (existing && REPLACE === 'ollama') await replaceKey(ollama, existing);
+    else if (existing) ok('Ollama (writes notes with open models) already connected');
+    else {
+      console.log(
+        `\n  ${bold('Ollama')} ${dim('— optional: writes notes with open models beside your brain')}`,
+      );
+      describe(ollama);
+      if (await createFromSpec(ollama, conns, brainPolicy, 'the agent, the workshop and Cloud'))
+        conns = await listConnections();
+    }
+  }
+
   for (const spec of OTHER_KEYS) {
     const existing = forLabel(conns, spec.provider, NAMES.agentLabel);
     if (existing && REPLACE === spec.provider) {
