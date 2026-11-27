@@ -93,7 +93,14 @@ const splitFrom = (from = '') => {
 
 const CODE_IN_SUBJECT = /\b([A-HJ-NP-Z2-9]{4})\b/gi;
 
-/** New mail in the try inbox goes to the workspace whose code is in its subject; the rest is left read. */
+/** How many handled message ids the hub remembers (the inbox is read newest-first, 25 at a time). */
+const SEEN_KEPT = 500;
+
+/**
+ * New mail in the try inbox goes to the workspace whose code is in its subject. Handled messages
+ * are remembered by id (mail sent from the inbox to itself is never "unread", so that label
+ * can't be relied on); the rest is marked handled too.
+ */
 export async function routeTryInbox(
   cfg: HubConfig,
   store: Store,
@@ -105,10 +112,12 @@ export async function routeTryInbox(
   const box = encodeURIComponent(inbox.inboxId);
   const list = await g.json<{ messages?: Message[] }>(
     'agentmail',
-    `/v0/inboxes/${box}/messages?labels=unread&limit=25&ascending=true`,
+    `/v0/inboxes/${box}/messages?labels=received&limit=25`,
   );
+  const seen = new Set(store.state.inboxSeen);
+  const fresh = (list.messages ?? []).filter((m) => !seen.has(m.message_id)).reverse();
   let routed = 0;
-  for (const m of list.messages ?? []) {
+  for (const m of fresh) {
     const subject = m.subject ?? '';
     const ws = [...subject.matchAll(CODE_IN_SUBJECT)]
       .map((x) => store.byCode(x[1] ?? ''))
@@ -130,19 +139,11 @@ export async function routeTryInbox(
           text: full.extracted_text ?? full.text ?? m.preview ?? '',
           at: Date.parse(m.timestamp ?? m.created_at ?? '') || Date.now(),
         });
-        if (r.status < 300) routed++;
+        if (r.status >= 300) throw new Error(`workspace answered ${r.status}`);
+        routed++;
       }
-      const done = await g.fetch(
-        'agentmail',
-        `/v0/inboxes/${box}/messages/${encodeURIComponent(m.message_id)}`,
-        {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ remove_labels: ['unread'] }),
-          retries: 0,
-        },
-      );
-      await done.body?.cancel();
+      store.state.inboxSeen = [...store.state.inboxSeen, m.message_id].slice(-SEEN_KEPT);
+      store.save();
     } catch (err) {
       log(`[inbox] ${m.message_id}: ${String(err)}`);
     }

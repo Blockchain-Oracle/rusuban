@@ -46,9 +46,18 @@ interface State {
   codes: Record<string, PendingCode>;
   trialStarts: Record<string, number[]>;
   tryInbox: { inboxId: string; email: string } | null;
+  /** Try-inbox messages already handled (newest last, bounded). */
+  inboxSeen: string[];
 }
 
-const EMPTY: State = { workspaces: {}, directory: {}, codes: {}, trialStarts: {}, tryInbox: null };
+const EMPTY: State = {
+  workspaces: {},
+  directory: {},
+  codes: {},
+  trialStarts: {},
+  tryInbox: null,
+  inboxSeen: [],
+};
 
 /** Letters and digits that can't be misread (no 0/O, 1/I/L). */
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
