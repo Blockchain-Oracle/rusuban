@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'reac
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgentPill } from '@/components/agent-pill';
 import { DottedCanvas } from '@/components/canvas';
+import { ConditionBanners } from '@/components/conditions';
 import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
@@ -92,6 +93,7 @@ function HomeHeader() {
             : "here's what I'm on"}
         </Text>
       </Text>
+      <ConditionBanners where="home" />
       {waiting.length || groups.length ? (
         <View className="flex-row flex-wrap gap-2">
           {waiting.length ? (

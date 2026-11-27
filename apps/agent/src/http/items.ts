@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
+import { activeConditions } from '../core/graph.ts';
 import { getSetting } from '../core/settings.ts';
 import { briefs } from '../db/schema.ts';
 import { brandLogo } from '../modules/brands/logos.ts';
@@ -76,6 +77,11 @@ export function itemRoutes({ db, config }: Deps) {
       'cache-control': 'private, max-age=604800',
     });
   });
+
+  /** What can't happen right now, why, and the fix (rendered where each one matters). */
+  app.get('/conditions', async (c) =>
+    c.json({ items: await activeConditions(db, config, (m) => console.log(m)) }),
+  );
 
   app.get('/inbox', (c) =>
     c.json({ inbox: getSetting<AgentInbox>(db, 'agentmail.inbox') ?? null }),

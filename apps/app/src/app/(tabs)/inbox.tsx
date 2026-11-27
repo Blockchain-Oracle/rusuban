@@ -5,6 +5,7 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '@/components/brand-logo';
 import { DottedCanvas } from '@/components/canvas';
+import { ConditionBanners } from '@/components/conditions';
 import { ItemRow } from '@/components/item-row';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
@@ -94,6 +95,7 @@ export default function Inbox() {
               Everything your agent read from your apps, sorted by Jev.
             </Text>
           </View>
+          <ConditionBanners where="inbox" />
           <View className="flex-row gap-1 self-start rounded-full border border-line bg-surface p-1">
             {TABS.map((t) => {
               const n = buckets[t.bucket].data?.items.length;
