@@ -168,7 +168,7 @@ type PublishArgs = {
 
 export const appPublishKind: ActionKind<PublishArgs> = {
   kind: 'app.publish',
-  title: 'Publish a mini-app',
+  title: 'Publish a live page',
   schema: z.object({
     appId: z.string().min(1).max(100),
     title: z.string().trim().min(1).max(120),
@@ -178,11 +178,11 @@ export const appPublishKind: ActionKind<PublishArgs> = {
     version: z.number().int().positive(),
     kb: z.number().nonnegative(),
   }),
-  floor: () => 'Publishing a mini-app always asks.',
+  floor: () => 'Publishing a live page always asks.',
   target: (a) => a.appId,
   render: (a) => ({ ...a }),
   fields: (a) => [
-    { label: 'Mini-app', value: a.title },
+    { label: 'Live page', value: a.title },
     { label: 'It can see', value: a.scopeText || 'No data' },
     { label: 'Runs', value: 'In a sandbox in your app: no network, read-only data' },
     { label: 'Version', value: `v${a.version} · ${a.kb} KB` },
@@ -197,7 +197,7 @@ export const appPublishKind: ActionKind<PublishArgs> = {
       .from(miniApps)
       .where(eq(miniApps.id, String(p.appId)))
       .get();
-    if (!app) return 'the mini-app is gone';
+    if (!app) return 'the live page is gone';
     if (app.draftHash !== p.htmlHash) return 'the page changed after the card';
     return null;
   },
@@ -311,7 +311,7 @@ type ShareArgs = {
 
 export const appShareKind: ActionKind<ShareArgs> = {
   kind: 'app.share',
-  title: 'Share a mini-app by link',
+  title: 'Share a live page by link',
   schema: z.object({
     appId: z.string().min(1).max(100),
     shareId: z.string().min(1).max(100),
@@ -325,7 +325,7 @@ export const appShareKind: ActionKind<ShareArgs> = {
   target: (a) => a.appId,
   render: (a) => ({ ...a }),
   fields: (a) => [
-    { label: 'Mini-app', value: `${a.title} (v${a.version})` },
+    { label: 'Live page', value: `${a.title} (v${a.version})` },
     { label: 'Shares', value: a.scopeText || 'No data' },
     { label: 'Data', value: a.counts ? `${a.counts}, as of now (it won't update)` : 'None' },
     { label: 'Who', value: 'Anyone with the link, read-only, no sign-in' },

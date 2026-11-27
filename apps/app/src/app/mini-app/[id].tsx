@@ -15,13 +15,13 @@ import { timeAgo } from '@/lib/format';
 import { RequirePaired } from '@/lib/session';
 
 /**
- * A mini-app: the build's steps, then a preview and the publish card, then the
+ * A live page: the build's steps, then a preview and the publish card, then the
  * live app with share links you can turn off. The page runs sandboxed and only reads.
  */
 export default function MiniAppScreen() {
   return (
     <RequirePaired>
-      <Sheet label="Mini-app" width={980}>
+      <Sheet label="Live page" width={980}>
         <MiniApp />
       </Sheet>
     </RequirePaired>
@@ -36,7 +36,7 @@ function MiniApp() {
     <>
       {q.isPending ? <ActivityIndicator color="#097BFF" /> : null}
       {q.isError ? (
-        <Text className="text-[15px] text-danger">Couldn't load this mini-app.</Text>
+        <Text className="text-[15px] text-danger">Couldn't load this live page.</Text>
       ) : null}
       {q.data ? <Detail d={q.data} preview={preview} setPreview={setPreview} /> : null}
     </>

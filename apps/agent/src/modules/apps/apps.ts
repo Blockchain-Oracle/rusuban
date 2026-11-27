@@ -87,11 +87,11 @@ export function createApp(
     return { ok: false, error: 'The workshop is not set up yet (installer step "workshop").' };
   const scopes = [...new Set(input.scopes)].filter(isDataset);
   if (!scopes.length)
-    return { ok: false, error: 'Pick at least one kind of data for the mini-app.' };
+    return { ok: false, error: 'Pick at least one kind of data for the live page.' };
   const choice = engineChoice(db);
   if (input.appId) {
     const app = getApp(db, input.appId);
-    if (!app) return { ok: false, error: 'No such mini-app.' };
+    if (!app) return { ok: false, error: 'No such live page.' };
     if (app.status === 'building') return { ok: false, error: 'It is already being built.' };
     // The page is about to change: a publish card for the old build must never be approved.
     if (app.approvalId) withdrawApproval(db, app.approvalId, 'A new build replaces this page.');
@@ -104,7 +104,7 @@ export function createApp(
       jobId: newJobId(app.id),
       steps: agentStep([], 'status', 'Queued for the workshop', clock.now()),
     });
-    return row ? { ok: true, app: row } : { ok: false, error: 'No such mini-app.' };
+    return row ? { ok: true, app: row } : { ok: false, error: 'No such live page.' };
   }
   if (input.newId) {
     const same = getApp(db, input.newId);
@@ -130,7 +130,7 @@ export function createApp(
   appendEvent(db, GLOBAL_STREAM, 'mini_app', publicApp(row));
   recordActivity(db, {
     kind: 'app.build',
-    title: `Building mini-app "${row.title}"`,
+    title: `Building live page "${row.title}"`,
     startedBy: 'you',
     jobId: row.id,
   });
@@ -241,7 +241,7 @@ export async function buildApp(
       await sendPush(
         db,
         {
-          title: `Mini-app ready: ${app.title}`,
+          title: `Live page ready: ${app.title}`,
           body: 'Preview it and publish',
           url: `/mini-app/${id}`,
         },
@@ -279,7 +279,7 @@ function reportBuildFailed(
 /** The owner's words behind a build: the latest change they asked for, else the request. */
 function basisFor(want: string): string {
   const change = want.split('\n\nChange: ').at(-1) ?? want;
-  const text = change === want ? `Mini-app: ${want}` : `Change: ${change}`;
+  const text = change === want ? `Live page: ${want}` : `Change: ${change}`;
   return text.length > 300 ? `${text.slice(0, 299)}…` : text;
 }
 
@@ -345,7 +345,7 @@ export async function proposeShare(
 ): Promise<{ approvalId: string } | { error: string }> {
   const app = getApp(db, id);
   if (!app?.publishedVersion || !app.publishedScopes)
-    return { error: 'Publish the mini-app first.' };
+    return { error: 'Publish the live page first.' };
   if (!config.PUBLIC_URL) return { error: "The agent's public URL is unknown." };
   const snap = snapshot(db, app.publishedScopes);
   const snapshotHash = hash(JSON.stringify(snap));

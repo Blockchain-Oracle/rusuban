@@ -777,10 +777,10 @@ function codeTools(s: RunScope) {
         scopes: z.array(z.enum(DATASET_NAMES)).min(1).max(6),
       }),
       execute: async ({ title, want, scopes }, { toolCallId }) => {
-        if (!(await ownerWants(`build a mini-app (a small page or dashboard) called ${title}`)))
+        if (!(await ownerWants(`build a live page (a small page or dashboard) called ${title}`)))
           return {
             started: false,
-            note: 'Only the owner can ask for a mini-app. Ask them to confirm in their own words.',
+            note: 'Only the owner can ask for a live page. Ask them to confirm in their own words.',
           };
         const r = createApp(s.db, s.config, {
           title,

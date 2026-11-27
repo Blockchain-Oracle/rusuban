@@ -39,6 +39,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { ItemChip } from '@/components/item-chip';
+import { LivePageCard } from '@/components/live-page-card';
 import { LogoTile } from '@/components/logo-tile';
 import { Markdown } from '@/components/markdown';
 import { NoteCard, noteOf } from '@/components/thread/note-card';
@@ -821,6 +822,13 @@ function Message({ message: m }: { message: UIMessage }) {
       return;
     }
     const link = (part.output as { link?: unknown } | undefined)?.link;
+    // A live page shows itself in the thread: building, then the page, then Full screen.
+    const page = typeof link === 'string' ? /^\/mini-app\/([\w-]{1,80})$/.exec(link)?.[1] : null;
+    if (page) {
+      flush(key);
+      blocks.push(<LivePageCard key={key} id={page} />);
+      return;
+    }
     if (typeof link === 'string' && LINK.test(link)) {
       flush(key);
       blocks.push(

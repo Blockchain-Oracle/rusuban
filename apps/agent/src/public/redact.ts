@@ -67,7 +67,7 @@ export const ASK_VERB: Record<string, string> = {
   'browser.act': 'press a button on a website',
   'code.pr': 'open a pull request',
   'app.publish': 'publish a live page',
-  'app.share': 'share a mini-app',
+  'app.share': 'share a live page',
   'agentmail.reply': 'reply to a visitor',
   'rule.add': 'add a rule',
   'device.add': 'add a device',
@@ -166,7 +166,7 @@ const PUBLIC_KINDS = new Map<string, Mapper>(
     errand_done: fixed('Finished a web errand'),
     errand_ended: fixed('A web errand stopped'),
     'code.task': fixed('Started a code task in its sandbox'),
-    'app.build': fixed('Built a mini-app'),
+    'app.build': fixed('Built a live page'),
     // The visitor lane.
     visitor_mail: fixed('A visitor emailed the agent'),
     visitor_draft: (_row, look) =>

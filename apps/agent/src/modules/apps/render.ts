@@ -25,7 +25,7 @@ const attr = (s: string) =>
  * navigate itself anywhere; the srcdoc page inherits this policy, and it adds its own.
  */
 export function framed(html: string, data: unknown): string {
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;height:100%;background:transparent}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe sandbox="allow-scripts" title="Mini-app" srcdoc="${attr(renderApp(html, data))}"></iframe></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${APP_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;height:100%;background:transparent}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe sandbox="allow-scripts" title="Live page" srcdoc="${attr(renderApp(html, data))}"></iframe></body></html>`;
 }
 
 function scriptJson(value: unknown): string {

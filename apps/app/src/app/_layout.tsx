@@ -234,6 +234,14 @@ function Shell() {
           }
         />
         <Stack.Screen
+          name="page/[id]"
+          options={
+            Platform.OS === 'web'
+              ? { presentation: 'transparentModal', animation: 'fade' }
+              : { presentation: 'fullScreenModal' }
+          }
+        />
+        <Stack.Screen
           name="research/[id]"
           options={
             Platform.OS === 'web'
