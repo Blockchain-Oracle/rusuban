@@ -16,7 +16,7 @@ import { internal } from './workspaces.ts';
 
 let gw: { client: GatewayClient; at: number } | null = null;
 
-async function gateway(): Promise<GatewayClient | null> {
+export async function gateway(): Promise<GatewayClient | null> {
   if (!insideSprite()) return null;
   if (gw && Date.now() - gw.at < 60 * 60_000) return gw.client;
   const list = await listGateway();

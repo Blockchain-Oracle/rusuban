@@ -28,6 +28,8 @@ export interface Workspace {
   tickedAt?: number;
   /** Set when a trial ended: its folder is gone and requests get "trial ended". */
   expiredAt?: number;
+  /** false once expired until its Composio accounts are deleted; true after. */
+  appsForgotten?: boolean;
 }
 
 /** Who an email signs in to: a Cloud workspace, or an agent on its own Sprite. */

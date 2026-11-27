@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { forgetComposioUser } from './composio.ts';
 import { CLOUD, type HubConfig } from './config.ts';
 import type { Store, Workspace } from './store.ts';
 
@@ -161,6 +162,8 @@ export async function internal<T>(
  * Housekeeping, every minute: idle processes stop; trials past their end stop and their folder
  * is deleted (the record stays, so the app can say the trial ended).
  */
+const forgetting = new Set<string>();
+
 export function sweep(cfg: HubConfig, store: Store): void {
   const now = Date.now();
   let changed = false;
@@ -169,8 +172,22 @@ export function sweep(cfg: HubConfig, store: Store): void {
       stop(ws.id);
       rmSync(folderOf(cfg, ws.id), { recursive: true, force: true });
       ws.expiredAt = now;
+      ws.appsForgotten = false;
       changed = true;
       continue;
+    }
+    // Its connected apps (Notion, Outlook…) are deleted at Composio too, retried until done.
+    if (ws.expiredAt && ws.appsForgotten === false && !forgetting.has(ws.id)) {
+      forgetting.add(ws.id);
+      void forgetComposioUser(`ws-${ws.id}`)
+        .then((done) => {
+          if (done) {
+            ws.appsForgotten = true;
+            store.save();
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => forgetting.delete(ws.id));
     }
     const ticking = ws.tickedAt !== undefined && now - ws.tickedAt < CLOUD.tickGraceMs;
     if (
