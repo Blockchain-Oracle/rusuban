@@ -19,7 +19,7 @@ import { wireCalls } from './modules/calls/calls.ts';
 import { wireCode } from './modules/code/code.ts';
 import { wireErrands } from './modules/errands/errands.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
-import { sweepCodeRules } from './modules/items/triage.ts';
+import { backfillItemSummaries, sweepCodeRules } from './modules/items/triage.ts';
 import { restoreLinkedAccounts } from './modules/linked/linked.ts';
 import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.ts';
 import { ensureMoneyTimers } from './modules/money/scan.ts';
@@ -52,6 +52,8 @@ if (config.MODE === 'cloud' && config.CAP_MONTHLY_USD !== undefined)
 if (config.MODE === 'cloud' && config.TRY_INBOX)
   setSetting(db, 'agentmail.inbox', { inboxId: config.TRY_INBOX, email: config.TRY_INBOX });
 const codeRuled = sweepCodeRules(db);
+const summarised = backfillItemSummaries(db);
+if (summarised) console.log(`[boot] ${summarised} item summaries filled from their notes`);
 ensureMoneyTimers(db);
 const casesRechecked = recheckCases(db);
 const casesReconciled = reconcileCases(db);

@@ -9,7 +9,7 @@ import { Thread, toUi, useHistory } from '@/components/thread/thread';
 import { Text } from '@/components/ui/text';
 import { WebFrame } from '@/components/web-shell';
 import { api } from '@/lib/api';
-import { startPrompt, useItem } from '@/lib/items';
+import { CHAT_STEP, type ChatKey, startPrompt, useItem } from '@/lib/items';
 import { RequirePaired, useAgent } from '@/lib/session';
 
 /** Fixed openers a screen can ask for by key (the URL never carries free text). */
@@ -26,14 +26,19 @@ export default function ChatThreadScreen() {
 
 function ChatThread() {
   // Opened from an item: only its id travels in the URL, never the sender or subject.
-  const { id, item, starter } = useLocalSearchParams<{
+  const { id, item, starter, step } = useLocalSearchParams<{
     id: string;
     item?: string;
     starter?: string;
+    /** An item's suggested step (reply, schedule…): a key, never free text. */
+    step?: string;
   }>();
   const source = useItem(item);
+  const chosen = step && step in CHAT_STEP ? CHAT_STEP[step as ChatKey] : null;
   const prompt = source.data
-    ? startPrompt(source.data)
+    ? chosen
+      ? chosen.text(source.data)
+      : startPrompt(source.data)
     : starter && starter in STARTERS
       ? STARTERS[starter as keyof typeof STARTERS]
       : undefined;
@@ -67,6 +72,7 @@ function ChatThread() {
           times={Object.fromEntries(rows.map((r) => [r.id, r.createdAt ?? Date.now()]))}
           prompt={prompt}
           itemId={item}
+          autoSend={Boolean(chosen?.send && source.data)}
           underHeader={Platform.OS !== 'web'}
           empty={
             <Text className="py-10 text-center text-[15px] text-muted">

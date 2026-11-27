@@ -242,6 +242,50 @@ export function useMoveItem() {
  * by id and reaches the model as someone else's data, so a crafted subject can never pass as
  * the owner's own words.
  */
+/** What an item says, in one sentence (from triage, or the agent's note about it). */
+export const summaryOf = (i: Item): string | null =>
+  typeof i.triage?.summary === 'string' && i.triage.summary.trim() ? i.triage.summary : null;
+
+/**
+ * The one next step an item offers, instead of a row of buttons. A chat step opens a thread with
+ * the item attached and, for most, the request already sent (by key: the URL never carries free
+ * text); call and watch leave the words in the composer to finish. The rest act on the item.
+ */
+export type ChatKey = 'reply' | 'schedule' | 'research' | 'brief' | 'call' | 'watch';
+export type Suggestion =
+  | { label: string; kind: 'chat'; key: ChatKey }
+  | { label: string; kind: 'snooze' }
+  | { label: string; kind: 'done' };
+
+/** What each chat step says about the attached item, and whether it is sent at once. */
+export const CHAT_STEP: Record<ChatKey, { text: (i: Item) => string; send: boolean }> = {
+  reply: { text: () => 'Write a reply to this for me.', send: true },
+  schedule: { text: () => 'Put this on my calendar.', send: true },
+  research: { text: () => 'Look into this and tell me what matters.', send: true },
+  brief: { text: (i) => startPrompt(i), send: true },
+  call: { text: (i) => `Call ${i.sender ?? 'them'} about this: `, send: false },
+  watch: { text: () => 'Watch this and tell me when it changes: ', send: false },
+};
+
+export function suggestionFor(i: Item): Suggestion {
+  const next = typeof i.triage?.next === 'string' ? i.triage.next : null;
+  if (canReply(i) && (!next || next === 'reply' || next === 'ask'))
+    return { label: 'Write a reply', kind: 'chat', key: 'reply' };
+  if (next === 'schedule') return { label: 'Add it to my calendar', kind: 'chat', key: 'schedule' };
+  if (next === 'research') return { label: 'Look into it', kind: 'chat', key: 'research' };
+  if (next === 'call') return { label: `Call ${i.sender ?? 'them'}`, kind: 'chat', key: 'call' };
+  if (next === 'watch') return { label: 'Watch it for me', kind: 'chat', key: 'watch' };
+  if (next === 'remind') return { label: 'Remind me tomorrow', kind: 'snooze' };
+  if (next === 'done') return { label: 'Nothing to do: clear it', kind: 'done' };
+  if (i.source === 'calendar')
+    return {
+      label: i.detail.needsAnswer ? 'Help me answer' : 'Prep me for it',
+      kind: 'chat',
+      key: 'brief',
+    };
+  return { label: 'Tell me what to do', kind: 'chat', key: 'brief' };
+}
+
 export function startPrompt(i: Item): string {
   if (i.source === 'calendar' && i.detail.needsAnswer) return 'Help me answer this invite.';
   if (i.source === 'calendar')

@@ -350,6 +350,7 @@ export function Thread({
   width = 820,
   aboveTabBar = false,
   underHeader = false,
+  autoSend = false,
 }: {
   id: string;
   initial: UIMessage[];
@@ -370,6 +371,8 @@ export function Thread({
   aboveTabBar?: boolean;
   /** A screen with the system header (a thread on iPhone): content starts below its glass. */
   underHeader?: boolean;
+  /** Send `prompt` (with the item attached) as soon as the thread opens: an item's next step. */
+  autoSend?: boolean;
 }) {
   const agent = useAgent();
   const insets = useSafeAreaInsets();
@@ -442,6 +445,16 @@ export function Thread({
     play('send');
     void chat.sendMessage({ text: t });
   };
+  // An item's suggested step ("Write a reply") arrives already asked, once.
+  const autoSent = useRef(false);
+  useEffect(() => {
+    if (!autoSend || !prompt || autoSent.current || busy) return;
+    autoSent.current = true;
+    play('send');
+    setText('');
+    void chat.sendMessage({ text: prompt, ...(itemId ? { metadata: { itemId } } : {}) });
+    setAttached(undefined);
+  }, [autoSend, prompt, itemId, busy, chat]);
   // The answer finished arriving: one soft chime.
   const wasBusy = useRef(false);
   useEffect(() => {

@@ -1,19 +1,19 @@
-import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowDownToLine, Check, Clock3, ExternalLink, EyeOff, X } from 'lucide-react-native';
+import { ArrowDownToLine, Check, ExternalLink, Sparkles, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { useItemStep } from '@/components/item-row';
 import { LogoTile } from '@/components/logo-tile';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import {
-  canReply,
   type Item,
   jevVerdict,
   SOURCE_LOGO,
+  summaryOf,
   useItem,
   useItemAction,
   useMoveItem,
@@ -64,14 +64,28 @@ function ItemDetail() {
         ) : (
           <View />
         )}
-        <Pressable
-          onPress={close}
-          hitSlop={12}
-          accessibilityLabel="Close"
-          className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
-        >
-          <X size={18} color="#A3A3A3" />
-        </Pressable>
+        <View className="flex-row items-center gap-2">
+          {q.data && q.data.status !== 'done' ? (
+            <Pressable
+              onPress={() => act.mutate({ ids: [q.data.id], action: 'done' }, { onSuccess: close })}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Clear: mark it done"
+              className="h-9 flex-row items-center gap-1.5 rounded-xl border border-line px-3 active:bg-tab-card web:hover:border-success web:hover:bg-success/10"
+            >
+              <Check size={15} color="#2BB673" strokeWidth={2.4} />
+              <Text className="text-[13px] text-ink">Clear</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={close}
+            hitSlop={12}
+            accessibilityLabel="Close"
+            className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
+          >
+            <X size={18} color="#A3A3A3" />
+          </Pressable>
+        </View>
       </View>
       {done === '1' && q.data ? (
         <View className="flex-row items-center gap-2 rounded-tile bg-success/10 px-3 py-2.5">
@@ -128,8 +142,8 @@ function Detail({ item }: { item: Item }) {
     description?: string;
   };
   const done = (a: Parameters<typeof act.mutate>[0]) => act.mutate(a, { onSuccess: close });
-  const ask = () =>
-    router.replace({ pathname: '/chat/[id]', params: { id: randomUUID(), item: item.id } });
+  const { suggestion, run } = useItemStep([item]);
+  const summary = summaryOf(item);
   const chip = BUCKET_CHIP[item.bucket];
   // Plain-text mail often carries runs of blank lines; keep at most one empty line between.
   const text = (item.source === 'calendar' ? d.description : (d.text ?? item.preview))
@@ -139,6 +153,37 @@ function Detail({ item }: { item: Item }) {
   return (
     <View className="gap-5">
       <Text className="font-sans-medium text-[24px] leading-8 text-ink">{item.title}</Text>
+
+      {/* What it says, and the one thing to do about it. */}
+      <View className="gap-3 rounded-card border border-line bg-surface p-4">
+        {summary ? (
+          <View className="gap-1">
+            <Text className="text-[12px] uppercase tracking-[1px] text-muted">Summary</Text>
+            <Text className="text-[15px] leading-6 text-ink">{summary}</Text>
+          </View>
+        ) : null}
+        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2">
+          <Pressable
+            onPress={() => run()}
+            accessibilityRole="button"
+            className="flex-row items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 active:opacity-80 web:hover:bg-primary/90"
+          >
+            {suggestion.kind === 'chat' ? <Sparkles size={14} color="#FFFFFF" /> : null}
+            <Text className="font-sans-medium text-[14px] text-primary-ink">
+              {suggestion.label}
+            </Text>
+          </Pressable>
+          {suggestion.kind !== 'snooze' ? (
+            <Pressable
+              onPress={() => done({ ids: [item.id], action: 'snooze', hours: 24 })}
+              accessibilityRole="button"
+              hitSlop={6}
+            >
+              <Text className="text-[13px] text-muted">Remind me tomorrow</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
 
       <View className="gap-3">
         {item.sender ? (
@@ -207,11 +252,6 @@ function Detail({ item }: { item: Item }) {
       {item.source === 'calendar' ? <MeetingPrep event={item} /> : null}
 
       <View className="flex-row flex-wrap gap-2">
-        <Pressable onPress={ask} className="rounded-xl bg-primary px-4 py-2.5 active:opacity-80">
-          <Text className="font-sans-medium text-[14px] text-primary-ink">
-            {canReply(item) ? 'Reply' : 'Ask about it'}
-          </Text>
-        </Pressable>
         {item.url ? (
           <Action
             icon={ExternalLink}
@@ -226,21 +266,6 @@ function Detail({ item }: { item: Item }) {
             onPress={() => move.mutate({ id: item.id, bucket: 'can_wait' }, { onSuccess: close })}
           />
         ) : null}
-        <Action
-          icon={Clock3}
-          label="Tomorrow"
-          onPress={() => done({ ids: [item.id], action: 'snooze', hours: 24 })}
-        />
-        <Action
-          icon={EyeOff}
-          label="Hide 30 d"
-          onPress={() => done({ ids: [item.id], action: 'hide' })}
-        />
-        <Action
-          icon={Check}
-          label="Done"
-          onPress={() => done({ ids: [item.id], action: 'done' })}
-        />
       </View>
       {text ? (
         <View className="gap-2">
