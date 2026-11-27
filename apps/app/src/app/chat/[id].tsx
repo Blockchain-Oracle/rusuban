@@ -67,6 +67,7 @@ function ChatThread() {
           times={Object.fromEntries(rows.map((r) => [r.id, r.createdAt ?? Date.now()]))}
           prompt={prompt}
           itemId={item}
+          underHeader={Platform.OS !== 'web'}
           empty={
             <Text className="py-10 text-center text-[15px] text-muted">
               Ask anything. It reads your apps and the web, and asks before it sends or changes

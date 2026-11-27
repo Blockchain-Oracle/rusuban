@@ -349,6 +349,7 @@ export function Thread({
   starters = false,
   width = 820,
   aboveTabBar = false,
+  underHeader = false,
 }: {
   id: string;
   initial: UIMessage[];
@@ -367,6 +368,8 @@ export function Thread({
    * keeps clear of it (until the keyboard is up and the tab bar is hidden behind it).
    */
   aboveTabBar?: boolean;
+  /** A screen with the system header (a thread on iPhone): content starts below its glass. */
+  underHeader?: boolean;
 }) {
   const agent = useAgent();
   const insets = useSafeAreaInsets();
@@ -466,6 +469,7 @@ export function Thread({
     >
       <ScrollView
         ref={scroll as never}
+        contentInsetAdjustmentBehavior={underHeader ? 'automatic' : 'never'}
         onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
         contentContainerClassName="mx-auto w-full gap-5 px-5 pb-6"
         contentContainerStyle={{ maxWidth: width }}
