@@ -149,7 +149,8 @@ export function NoteCard({
   const [settled, setSettled] = useState<string | null>(null);
   // A note that just arrived types itself in (once); the tour, when open, holds it back.
   const [fresh] = useState(() => (note ? claimTyping(message.id, note.at ?? at) : false));
-  const { tourOpen } = useFirstRun();
+  // Held until this device's preferences are read (the tour may be about to open) and while it is.
+  const { tourOpen, loaded } = useFirstRun();
   useEffect(() => {
     if (fresh) play('receive');
   }, [fresh]);
@@ -228,7 +229,7 @@ export function NoteCard({
           <TypedText
             text={text}
             active={fresh}
-            paused={tourOpen}
+            paused={tourOpen || !loaded}
             className="text-[15.5px] leading-[23px] text-ink"
           />
         </Pressable>

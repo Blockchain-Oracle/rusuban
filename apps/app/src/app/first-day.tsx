@@ -19,6 +19,7 @@ import {
   useNextEvents,
 } from '@/lib/items';
 import { headline } from '@/lib/money';
+import { goHome } from '@/lib/nav';
 import { RequirePaired } from '@/lib/session';
 import { secure } from '@/lib/storage';
 
@@ -60,7 +61,7 @@ function FirstDay() {
 
   const finish = async (to: '/' | null) => {
     await secure.set(FIRST_DAY_SEEN, '1');
-    if (to) router.replace(to);
+    if (to) goHome();
   };
 
   return (

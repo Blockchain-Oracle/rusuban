@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { startTrial } from '@/lib/cloud';
+import { goHome } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { openSite } from '@/lib/site';
 
@@ -68,7 +69,7 @@ export default function Try() {
         if (!alive.current) return;
         clearInterval(tick);
         setStep(STEPS.length - 1);
-        setTimeout(() => router.replace('/'), 500);
+        setTimeout(goHome, 500);
       } catch (err) {
         clearInterval(tick);
         if (!alive.current) return;

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { loginStart, loginVerify } from '@/lib/cloud';
+import { goHome } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 
 const SEND_ERRORS: Record<string, string> = {
@@ -62,7 +63,7 @@ export default function SignIn() {
     try {
       const r = await loginVerify(email.trim(), code);
       await adopt({ url: r.agentUrl, token: r.token });
-      router.replace('/');
+      goHome();
     } catch (err) {
       const c = err instanceof ApiError ? err.code : '';
       setError(CODE_ERRORS[c] ?? "Couldn't sign you in. Try again.");

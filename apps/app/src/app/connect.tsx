@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
+import { goHome } from '@/lib/nav';
 import { useSession } from '@/lib/session';
 import { SITE_URL } from '@/lib/site';
 
@@ -86,7 +87,8 @@ export default function Connect() {
     setError(null);
     try {
       await pair({ url: url.trim(), code: code.trim(), name: name.trim() || 'My device' });
-      router.replace(Platform.OS === 'web' ? '/' : '/notifications');
+      if (Platform.OS === 'web') goHome();
+      else router.replace('/notifications');
     } catch (err) {
       if (err instanceof ApiError && err.status === 429)
         setError('Too many tries. Wait 10 minutes.');

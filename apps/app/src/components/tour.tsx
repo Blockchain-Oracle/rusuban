@@ -52,12 +52,9 @@ export function Tour() {
   const [connecting, setConnecting] = useState<ConnectTarget | null>(null);
   const phone = useWindowDimensions().width < 640;
 
+  // Opens as soon as this device's preferences are read; the sheet fades in over Home.
   useEffect(() => {
-    if (loaded && !prefs.tourDone && !tourOpen) {
-      // A beat after Home paints, so the tour arrives on top of the real screen.
-      const t = setTimeout(openTour, 600);
-      return () => clearTimeout(t);
-    }
+    if (loaded && !prefs.tourDone && !tourOpen) openTour();
   }, [loaded, prefs.tourDone, tourOpen]);
 
   if (connecting)
