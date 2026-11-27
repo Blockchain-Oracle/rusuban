@@ -1,7 +1,17 @@
 import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
-import { ArrowUpRight, Check, Sparkles } from 'lucide-react-native';
+import {
+  ArrowUpRight,
+  CalendarPlus,
+  Check,
+  Clock3,
+  Eye,
+  MessageSquare,
+  Phone,
+  Reply,
+  Search,
+} from 'lucide-react-native';
 import { Platform, Pressable, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { BrandLogo } from '@/components/brand-logo';
@@ -17,6 +27,24 @@ import {
   useItemAction,
 } from '@/lib/items';
 import { justSwiped, swipeStarted } from '@/lib/swipe';
+
+/** The icon that says what a step does (a reply arrow for a reply, a calendar for a date…). */
+export function StepIcon({ s, size }: { s: Suggestion; size: number }) {
+  const Icon =
+    s.kind === 'snooze'
+      ? Clock3
+      : s.kind === 'done'
+        ? Check
+        : {
+            reply: Reply,
+            schedule: CalendarPlus,
+            research: Search,
+            call: Phone,
+            watch: Eye,
+            brief: MessageSquare,
+          }[s.key];
+  return <Icon size={size} color="#FFFFFF" strokeWidth={2.2} />;
+}
 
 /**
  * An item's one suggested step and how to run it: a thread with the item attached (most send the
@@ -111,7 +139,7 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
             accessibilityRole="button"
             className="flex-row items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 active:opacity-80 web:hover:bg-primary/90"
           >
-            {suggestion.kind === 'chat' ? <Sparkles size={13} color="#FFFFFF" /> : null}
+            <StepIcon s={suggestion} size={13} />
             <Text className="font-sans-medium text-[13px] text-primary-ink">
               {suggestion.label}
             </Text>

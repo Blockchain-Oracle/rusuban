@@ -1,9 +1,9 @@
 import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowDownToLine, Check, ExternalLink, Sparkles, X } from 'lucide-react-native';
+import { ArrowDownToLine, Check, ExternalLink, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
-import { useItemStep } from '@/components/item-row';
+import { StepIcon, useItemStep } from '@/components/item-row';
 import { LogoTile } from '@/components/logo-tile';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { Text } from '@/components/ui/text';
@@ -168,7 +168,7 @@ function Detail({ item }: { item: Item }) {
             accessibilityRole="button"
             className="flex-row items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 active:opacity-80 web:hover:bg-primary/90"
           >
-            {suggestion.kind === 'chat' ? <Sparkles size={14} color="#FFFFFF" /> : null}
+            <StepIcon s={suggestion} size={14} />
             <Text className="font-sans-medium text-[14px] text-primary-ink">
               {suggestion.label}
             </Text>
