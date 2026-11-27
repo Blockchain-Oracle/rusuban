@@ -8,6 +8,9 @@ export const WAKING_AFTER_MS = 400;
 /** A Sprite pauses after about 30 s with no requests; anything heard more recently means awake. */
 const AWAKE_FOR_MS = 25_000;
 const TIMEOUT_MS = 30_000;
+/** How long a waking agent's self-check is waited out (8 × 1.5 s), so a tap isn't lost to it. */
+const BUSY_RETRIES = 8;
+const BUSY_WAIT_MS = 1_500;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -63,20 +66,28 @@ export async function api<T>(
 ): Promise<T> {
   begin();
   try {
-    const res = await fetch(`${agent.url}${path}`, {
-      method: init.method ?? (init.body ? 'POST' : 'GET'),
-      headers: {
-        ...(agent.token ? { authorization: `Bearer ${agent.token}` } : {}),
-        ...(init.body ? { 'content-type': 'application/json' } : {}),
-      },
-      body: init.body ? JSON.stringify(init.body) : undefined,
-      signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
-    });
-    markAlive();
-    if (res.status === 204) return undefined as T;
-    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-    if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');
-    return data;
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(`${agent.url}${path}`, {
+        method: init.method ?? (init.body ? 'POST' : 'GET'),
+        headers: {
+          ...(agent.token ? { authorization: `Bearer ${agent.token}` } : {}),
+          ...(init.body ? { 'content-type': 'application/json' } : {}),
+        },
+        body: init.body ? JSON.stringify(init.body) : undefined,
+        signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
+      });
+      markAlive();
+      if (res.status === 204) return undefined as T;
+      const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+      // Just woken, the agent checks itself for a few seconds and turns changes away before
+      // they run: the same request is safe to send again once it's ready.
+      if (res.status === 503 && data.error === 'agent_busy' && attempt < BUSY_RETRIES) {
+        await new Promise((r) => setTimeout(r, BUSY_WAIT_MS));
+        continue;
+      }
+      if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');
+      return data;
+    }
   } finally {
     end();
   }

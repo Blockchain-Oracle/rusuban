@@ -208,6 +208,8 @@ function ResearchSection() {
         />
         <Pressable
           onPress={send}
+          accessibilityRole="button"
+          accessibilityLabel="Start the research"
           disabled={question.trim().length < 8 || start.isPending}
           className={cn(
             'flex-row items-center gap-1.5 rounded-xl px-3.5 py-2 active:opacity-80',

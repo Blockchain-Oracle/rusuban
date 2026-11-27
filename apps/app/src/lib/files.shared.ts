@@ -23,18 +23,23 @@ export class AttachError extends Error {
 }
 
 export async function upload(agent: Agent, form: FormData): Promise<Attached> {
-  const res = await fetch(`${agent.url}/api/files`, {
-    method: 'POST',
-    headers: agent.token ? { authorization: `Bearer ${agent.token}` } : {},
-    body: form,
-    signal: AbortSignal.timeout(120_000),
-  });
-  const data = (await res.json().catch(() => ({}))) as {
-    id?: string;
-    name?: string;
-    pages?: number | null;
-    error?: string;
-  };
+  let res: Response;
+  let data: { id?: string; name?: string; pages?: number | null; error?: string };
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(`${agent.url}/api/files`, {
+      method: 'POST',
+      headers: agent.token ? { authorization: `Bearer ${agent.token}` } : {},
+      body: form,
+      signal: AbortSignal.timeout(120_000),
+    });
+    data = await res.json().catch(() => ({}));
+    // A just-woken agent turns changes away for a few seconds while it checks itself.
+    if (res.status === 503 && data.error === 'agent_busy' && attempt < 8) {
+      await new Promise((r) => setTimeout(r, 1_500));
+      continue;
+    }
+    break;
+  }
   if (!res.ok || !data.id) throw new AttachError(data.error ?? 'failed');
   return { id: data.id, name: data.name ?? 'File', pages: data.pages ?? null };
 }
