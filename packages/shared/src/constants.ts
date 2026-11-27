@@ -121,6 +121,16 @@ export const PAYMENTS = {
   listMax: 200,
 } as const;
 
+/**
+ * The one command someone who set up their own agent runs again: the public installer, with
+ * just the step they need (pair a device, add or change a key). Never a path in this repository.
+ */
+export const INSTALLER = {
+  url: 'https://rusuban.xyz/install.sh',
+  step: (step: string, extra = '') =>
+    `curl -fsSL https://rusuban.xyz/install.sh | sh -s -- --step=${step}${extra ? ` ${extra}` : ''}`,
+} as const;
+
 export const WATCHER_MIN_CADENCE_MINUTES = 15;
 export const ITEM_HIDE_DAYS = 30;
 

@@ -10,6 +10,10 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { SITE_URL } from '@/lib/site';
+
+/** What someone who set up their own agent runs for a new code: the same installer, its pairing step. */
+const PAIR_COMMAND = `curl -fsSL ${SITE_URL || 'https://rusuban.xyz'}/install.sh | sh -s -- --step=pair`;
 
 const MESSAGES: Record<string, string> = {
   invalid_code: "That code didn't work. Codes last 10 minutes and work once: make a new one.",
@@ -55,6 +59,13 @@ export default function Connect() {
   const [code, setCode] = useState(params.code ?? '');
   const [linked, setLinked] = useState(Boolean(params.url && params.code));
   const [byHand, setByHand] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copyCommand = () => {
+    if (Platform.OS !== 'web' || !navigator.clipboard) return;
+    void navigator.clipboard.writeText(PAIR_COMMAND);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
   const [name, setName] = useState(
     Platform.OS === 'web' ? 'Web browser' : (Device.deviceName ?? Device.modelName ?? 'My phone'),
   );
@@ -130,14 +141,46 @@ export default function Connect() {
           <Text className="text-[13px] text-muted">The code works once and lasts 10 minutes.</Text>
         </View>
       ) : (
-        <View className="gap-3 rounded-card border border-line bg-surface p-5">
-          <Text className="text-[13px] font-sans-medium text-muted">On your computer, run</Text>
-          <View className="rounded-tile bg-night px-4 py-3">
-            <Text className="font-mono text-[13px] text-white">pnpm setup:owner --step=pair</Text>
+        <View className="gap-4 rounded-card border border-line bg-surface p-5">
+          <View className="gap-1">
+            <Text className="font-sans-medium text-[15px] text-ink">
+              Already using Rusuban on another device?
+            </Text>
+            <Text className="text-[14px] leading-5 text-muted">
+              Open You → Devices → Add a device there. It shows a QR code to scan and a link to open
+              here.
+            </Text>
           </View>
-          <Text className="text-[13px] leading-5 text-muted">
-            It prints a QR code and a link. A code lasts 10 minutes and works once.
-          </Text>
+          <View className="gap-2">
+            <Text className="font-sans-medium text-[15px] text-ink">Set it up yourself?</Text>
+            <Text className="text-[14px] leading-5 text-muted">
+              On the Mac you set it up from, run the installer's pairing step:
+            </Text>
+            <Pressable
+              onPress={copyCommand}
+              accessibilityRole="button"
+              accessibilityLabel="Copy the pairing command"
+              className="rounded-tile bg-night px-4 py-3 active:opacity-80"
+            >
+              <Text selectable className="font-mono text-[13px] leading-5 text-white">
+                {PAIR_COMMAND}
+              </Text>
+              {Platform.OS === 'web' ? (
+                <Text className="mt-1 text-[12px] text-white/60">
+                  {copied ? 'Copied' : 'Click to copy'}
+                </Text>
+              ) : null}
+            </Pressable>
+          </View>
+          <Pressable
+            onPress={() => router.replace('/try')}
+            accessibilityRole="link"
+            className="self-start py-1 active:opacity-70"
+          >
+            <Text className="text-[14px] text-primary">
+              No agent yet? Try it now, free and no sign-up →
+            </Text>
+          </Pressable>
         </View>
       )}
 

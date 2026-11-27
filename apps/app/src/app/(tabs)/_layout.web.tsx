@@ -26,6 +26,7 @@ import { GetAppNudge } from '@/components/get-app';
 import { LogoTile } from '@/components/logo-tile';
 import { TrialGate, TrialPill } from '@/components/trial';
 import { Text } from '@/components/ui/text';
+import { SidebarExtras, TopBar } from '@/components/web-shell';
 import { usePendingApprovals } from '@/lib/approvals';
 import { useApps } from '@/lib/apps';
 import { cn } from '@/lib/cn';
@@ -136,146 +137,12 @@ function Shell() {
               <NavItem icon={UserRound} label="You" />
             </TabTrigger>
           </TabList>
-          <Pressable
-            onPress={() => router.push('/threads')}
-            className="-mt-4 flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:hover:bg-tab-card"
-          >
-            <MessageSquare size={18} color="#A3A3A3" />
-            <Text className="flex-1 text-[15px] text-muted">Threads</Text>
-          </Pressable>
-          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
-          <View className="gap-1">
-            {YOU_LINKS.map((l) => (
-              <Pressable
-                key={l.label}
-                onPress={() => router.push(l.href)}
-                className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
-              >
-                <l.icon size={16} color="#A3A3A3" />
-                <Text className="text-[14px] text-muted">{l.label}</Text>
-              </Pressable>
-            ))}
-            <Pressable
-              onPress={() => openSite('/docs')}
-              accessibilityRole="link"
-              className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
-            >
-              <BookOpen size={16} color="#A3A3A3" />
-              <Text className="flex-1 text-[14px] text-muted">Docs</Text>
-              <ArrowUpRight size={13} color="#A3A3A3" />
-            </Pressable>
-          </View>
-          {accounts.length ? (
-            <>
-              <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">
-                Your apps
-              </Text>
-              <View className="gap-1">
-                {accounts.map((a) => (
-                  <Pressable
-                    key={a.id}
-                    onPress={() => router.push('/you/connections')}
-                    className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
-                    accessibilityLabel={`${a.name}: ${a.state}`}
-                  >
-                    <LogoTile slug={a.logo} name={a.name} size={22} />
-                    <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
-                      {a.name}
-                    </Text>
-                    <View
-                      className={cn(
-                        'h-1.5 w-1.5 rounded-full',
-                        a.state === 'connected'
-                          ? 'bg-success'
-                          : a.state === 'error'
-                            ? 'bg-orange'
-                            : 'bg-line',
-                      )}
-                    />
-                  </Pressable>
-                ))}
-                {linked.map((a) => (
-                  <Pressable
-                    key={a.slug}
-                    onPress={() => router.push('/you/apps')}
-                    className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
-                    accessibilityLabel={`${a.name}: ${a.status}`}
-                  >
-                    <LogoTile slug={a.slug} name={a.name} uri={a.logo} size={22} />
-                    <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
-                      {a.name}
-                    </Text>
-                    <View
-                      className={cn(
-                        'h-1.5 w-1.5 rounded-full',
-                        a.status === 'active' ? 'bg-success' : 'bg-orange',
-                      )}
-                    />
-                  </Pressable>
-                ))}
-                <Pressable
-                  onPress={() => router.push('/you/apps')}
-                  className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
-                  accessibilityRole="link"
-                  accessibilityLabel="Add an app"
-                >
-                  <View className="h-[22px] w-[22px] items-center justify-center rounded-tile border border-dashed border-line">
-                    <Plus size={13} color="#A3A3A3" />
-                  </View>
-                  <Text className="flex-1 text-[13px] text-muted">Add an app</Text>
-                </Pressable>
-              </View>
-            </>
-          ) : null}
+          <SidebarExtras />
         </View>
       )}
       <View className="flex-1 bg-canvas">
         {narrow ? <GetAppNudge narrow /> : null}
-        {narrow ? (
-          <View className="h-14 flex-row items-center justify-between border-b border-line bg-surface px-4">
-            <View className="flex-row items-center gap-2.5">
-              <Mark size={28} />
-              <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
-            </View>
-            <View className="flex-row items-center gap-2">
-              <Pressable
-                onPress={() => router.push('/threads')}
-                accessibilityLabel="Threads"
-                className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
-              >
-                <MessageSquare size={16} color="#A3A3A3" />
-              </Pressable>
-              <Pressable
-                onPress={() => router.push('/search')}
-                accessibilityLabel="Search"
-                className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
-              >
-                <Search size={16} color="#A3A3A3" />
-              </Pressable>
-              <TrialPill />
-              <AgentPill state="awake" />
-            </View>
-          </View>
-        ) : (
-          <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-8">
-            <Text className="text-[14px] text-muted">{today()}</Text>
-            <View className="flex-row items-center gap-3">
-              <Pressable
-                onPress={() => router.push('/search')}
-                accessibilityLabel="Search"
-                className="w-[280px] flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 web:hover:border-muted"
-              >
-                <Search size={15} color="#A3A3A3" />
-                <Text className="flex-1 text-[13px] text-muted">Search</Text>
-                <Text className="rounded-md bg-tab-card px-1.5 py-0.5 text-[11px] text-muted">
-                  ⌘K
-                </Text>
-              </Pressable>
-              <TrialPill />
-              <AgentPill state="awake" />
-            </View>
-          </View>
-        )}
+        <TopBar narrow={narrow} />
         <DottedCanvas>
           <TabSlot style={{ flex: 1 }} />
         </DottedCanvas>

@@ -1,0 +1,325 @@
+import { type Href, router, usePathname } from 'expo-router';
+import {
+  Activity,
+  ArrowUpRight,
+  BookOpen,
+  Brain,
+  Briefcase,
+  CheckCircle2,
+  ChevronLeft,
+  Home,
+  Inbox,
+  MessageSquare,
+  Plus,
+  Repeat,
+  Search,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import { AgentPill } from '@/components/agent-pill';
+import { Mark } from '@/components/brand/mark';
+import { DottedCanvas } from '@/components/canvas';
+import { GetAppNudge } from '@/components/get-app';
+import { LogoTile } from '@/components/logo-tile';
+import { TrialPill } from '@/components/trial';
+import { Text } from '@/components/ui/text';
+import { usePendingApprovals } from '@/lib/approvals';
+import { useApps } from '@/lib/apps';
+import { cn } from '@/lib/cn';
+import { today } from '@/lib/format';
+import { useNeedsYou } from '@/lib/items';
+import { useMoney } from '@/lib/money';
+import { openSite } from '@/lib/site';
+import { useConnections } from '@/lib/you';
+
+/**
+ * The web app's frame, shared by the tab screens and the pages that open on their own (Threads,
+ * a chat): the sidebar and the top bar are the same everywhere, so nobody lands on a page with
+ * no way around. In the Mac app there is no browser toolbar at all, which is why this matters.
+ */
+
+/** Below this width (a phone browser) the sidebar gives way to a top bar and bottom tabs. */
+export const NARROW = 820;
+
+const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
+  { href: '/you/activity', label: 'Activity', icon: Activity },
+  { href: '/you/routines', label: 'Routines', icon: Repeat },
+  { href: '/you/memory', label: 'Memory', icon: Brain },
+  { href: '/you/rules', label: 'Rules', icon: ShieldCheck },
+];
+
+/** Under the main nav: Threads, the You shortcuts, Docs, and your apps with their state. */
+export function SidebarExtras() {
+  const path = usePathname();
+  const onThreads = path === '/threads' || path.startsWith('/chat/');
+  const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
+  // Apps connected from the catalogue sit beside the built-in accounts.
+  const linked = (useApps().data?.items ?? []).filter((a) => a.status !== 'removed');
+  return (
+    <>
+      <Pressable
+        onPress={() => router.navigate('/threads')}
+        accessibilityRole="link"
+        className={cn(
+          '-mt-4 flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:hover:bg-tab-card',
+          onThreads && 'bg-tab-card',
+        )}
+      >
+        <MessageSquare size={18} color={onThreads ? '#097BFF' : '#A3A3A3'} />
+        <Text
+          className={cn(
+            'flex-1 text-[15px]',
+            onThreads ? 'font-sans-medium text-ink' : 'text-muted',
+          )}
+        >
+          Threads
+        </Text>
+      </Pressable>
+      <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
+      <View className="gap-1">
+        {YOU_LINKS.map((l) => (
+          <Pressable
+            key={l.label}
+            onPress={() => router.push(l.href)}
+            className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+          >
+            <l.icon size={16} color="#A3A3A3" />
+            <Text className="text-[14px] text-muted">{l.label}</Text>
+          </Pressable>
+        ))}
+        <Pressable
+          onPress={() => openSite('/docs')}
+          accessibilityRole="link"
+          className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+        >
+          <BookOpen size={16} color="#A3A3A3" />
+          <Text className="flex-1 text-[14px] text-muted">Docs</Text>
+          <ArrowUpRight size={13} color="#A3A3A3" />
+        </Pressable>
+      </View>
+      {accounts.length ? (
+        <>
+          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">Your apps</Text>
+          <View className="gap-1">
+            {accounts.map((a) => (
+              <Pressable
+                key={a.id}
+                onPress={() => router.push('/you/connections')}
+                className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                accessibilityLabel={`${a.name}: ${a.state}`}
+              >
+                <LogoTile slug={a.logo} name={a.name} size={22} />
+                <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
+                  {a.name}
+                </Text>
+                <View
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    a.state === 'connected'
+                      ? 'bg-success'
+                      : a.state === 'error'
+                        ? 'bg-orange'
+                        : 'bg-line',
+                  )}
+                />
+              </Pressable>
+            ))}
+            {linked.map((a) => (
+              <Pressable
+                key={a.slug}
+                onPress={() => router.push('/you/apps')}
+                className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                accessibilityLabel={`${a.name}: ${a.status}`}
+              >
+                <LogoTile slug={a.slug} name={a.name} uri={a.logo} size={22} />
+                <Text className="flex-1 text-[13px] text-ink" numberOfLines={1}>
+                  {a.name}
+                </Text>
+                <View
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    a.status === 'active' ? 'bg-success' : 'bg-orange',
+                  )}
+                />
+              </Pressable>
+            ))}
+            <Pressable
+              onPress={() => router.push('/you/apps')}
+              className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+              accessibilityRole="link"
+              accessibilityLabel="Add an app"
+            >
+              <View className="h-[22px] w-[22px] items-center justify-center rounded-tile border border-dashed border-line">
+                <Plus size={13} color="#A3A3A3" />
+              </View>
+              <Text className="flex-1 text-[13px] text-muted">Add an app</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** The bar above the content: date, search and the agent's state (a compact one on phones). */
+export function TopBar({
+  narrow,
+  back,
+}: {
+  narrow: boolean;
+  back?: { label: string; href: Href };
+}) {
+  return (
+    <>
+      {narrow ? (
+        <View className="h-14 flex-row items-center justify-between border-b border-line bg-surface px-4">
+          <View className="flex-row items-center gap-2.5">
+            <Mark size={28} />
+            <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
+          </View>
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={() => router.push('/threads')}
+              accessibilityLabel="Threads"
+              className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
+            >
+              <MessageSquare size={16} color="#A3A3A3" />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/search')}
+              accessibilityLabel="Search"
+              className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
+            >
+              <Search size={16} color="#A3A3A3" />
+            </Pressable>
+            <TrialPill />
+            <AgentPill state="awake" />
+          </View>
+        </View>
+      ) : (
+        <View className="h-16 flex-row items-center justify-between border-b border-line bg-surface px-8">
+          <Text className="text-[14px] text-muted">{today()}</Text>
+          <View className="flex-row items-center gap-3">
+            <Pressable
+              onPress={() => router.push('/search')}
+              accessibilityLabel="Search"
+              className="w-[280px] flex-row items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 web:hover:border-muted"
+            >
+              <Search size={15} color="#A3A3A3" />
+              <Text className="flex-1 text-[13px] text-muted">Search</Text>
+              <Text className="rounded-md bg-tab-card px-1.5 py-0.5 text-[11px] text-muted">
+                ⌘K
+              </Text>
+            </Pressable>
+            <TrialPill />
+            <AgentPill state="awake" />
+          </View>
+        </View>
+      )}
+    </>
+  );
+}
+
+function BackLink({ label, href }: { label: string; href: Href }) {
+  return (
+    <Pressable
+      onPress={() => (router.canGoBack() ? router.back() : router.replace(href))}
+      accessibilityRole="link"
+      accessibilityLabel={`Back to ${label}`}
+      className="flex-row items-center gap-1 rounded-xl py-1.5 pr-2 active:opacity-60"
+    >
+      <ChevronLeft size={18} color="#A3A3A3" />
+      <Text className="text-[14px] text-muted">{label}</Text>
+    </Pressable>
+  );
+}
+
+const PRIMARY: { href: Href; match: (p: string) => boolean; label: string; icon: typeof Home }[] = [
+  { href: '/', match: (p) => p === '/', label: 'Home', icon: Home },
+  { href: '/inbox', match: (p) => p.startsWith('/inbox'), label: 'Inbox', icon: Inbox },
+  {
+    href: '/approvals',
+    match: (p) => p.startsWith('/approvals'),
+    label: 'Approvals',
+    icon: CheckCircle2,
+  },
+  { href: '/jobs', match: (p) => p.startsWith('/jobs'), label: 'Work', icon: Briefcase },
+  { href: '/you', match: (p) => p.startsWith('/you'), label: 'You', icon: UserRound },
+];
+
+/**
+ * A page outside the tabs (Threads, a chat) inside the same frame: the full sidebar on a wide
+ * screen, and on a phone browser a top bar whose first control goes back.
+ */
+export function WebFrame({
+  children,
+  back,
+}: {
+  children: ReactNode;
+  back: { label: string; href: Href };
+}) {
+  const { width } = useWindowDimensions();
+  const path = usePathname();
+  const pending = usePendingApprovals().data?.items.length ?? 0;
+  const needs = useNeedsYou().data?.items.length ?? 0;
+  const openCases = useMoney().data?.openCount ?? 0;
+  const counts: Record<string, number> = {
+    '/inbox': needs,
+    '/approvals': pending,
+    '/jobs': openCases,
+  };
+  const narrow = width < NARROW;
+  return (
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      {narrow ? null : (
+        <View className="w-[248px] gap-6 border-r border-line bg-surface px-4 py-6">
+          <View className="flex-row items-center gap-3 px-2">
+            <Mark size={32} />
+            <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
+          </View>
+          <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">General</Text>
+          <View className="gap-1">
+            {PRIMARY.map((n) => {
+              const on = n.match(path);
+              const count = counts[n.href as string];
+              return (
+                <Pressable
+                  key={n.label}
+                  onPress={() => router.navigate(n.href)}
+                  accessibilityRole="link"
+                  className={cn(
+                    'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:hover:bg-tab-card',
+                    on && 'bg-tab-card',
+                  )}
+                >
+                  <n.icon size={18} color={on ? '#097BFF' : '#A3A3A3'} />
+                  <Text
+                    className={cn(
+                      'flex-1 text-[15px]',
+                      on ? 'font-sans-medium text-ink' : 'text-muted',
+                    )}
+                  >
+                    {n.label}
+                  </Text>
+                  {count ? (
+                    <View className="min-w-[22px] items-center rounded-md bg-primary px-1.5 py-0.5">
+                      <Text className="font-sans-medium text-[12px] text-primary-ink">{count}</Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </View>
+          <SidebarExtras />
+        </View>
+      )}
+      <View className="flex-1 bg-canvas">
+        <TopBar narrow={narrow} back={back} />
+        <DottedCanvas>{children}</DottedCanvas>
+        {narrow ? null : <GetAppNudge narrow={false} />}
+      </View>
+    </View>
+  );
+}

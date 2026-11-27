@@ -1,4 +1,4 @@
-import { MS, REWIND, SPRITE } from '@rusuban/shared';
+import { INSTALLER, MS, REWIND, SPRITE } from '@rusuban/shared';
 import { insideSprite } from '@rusuban/sprites';
 import { and, desc, eq, gte, lt, type SQL, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -644,7 +644,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       // Only one owner device: the card could never be confirmed. Pair from the Mac instead.
       return c.json({
         needsMac: true,
-        command: `sprite exec -s ${SPRITE.agentName} -- node --env-file=/home/sprite/rusuban/agent.env --env-file-if-exists=/home/sprite/rusuban/secrets.env /home/sprite/rusuban/agent/server.mjs pair --label "${body.data.label.replace(/["$`\\]/g, '')}"`,
+        command: INSTALLER.step('pair'),
       });
     const card = proposeDeviceCard(db, { requestedByDeviceId: me.id, label: body.data.label });
     return c.json({ card: { id: card.id } }, 202);

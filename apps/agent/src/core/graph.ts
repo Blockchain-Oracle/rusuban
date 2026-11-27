@@ -1,3 +1,4 @@
+import { INSTALLER } from '@rusuban/shared';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/client.ts';
 import { prepEnabled } from '../modules/notes/prep.ts';
@@ -24,7 +25,8 @@ export interface Condition {
   level: 'warning' | 'info';
 }
 
-const SETUP = 'cli:node apps/installer/dist/install.mjs --step=connectors';
+/** The installer's connectors step, run again on the owner's Mac (the public command). */
+const SETUP = `cli:${INSTALLER.step('connectors')}`;
 
 export const CONDITIONS = {
   'no-jev': {
@@ -57,7 +59,7 @@ export const CONDITIONS = {
   },
   'ollama-off': {
     copy: 'Notes are written with OpenAI; add Ollama to write them with open models',
-    fix: `${SETUP} --replace=ollama`,
+    fix: `cli:${INSTALLER.step('connectors', '--replace=ollama')}`,
     fixCopy: 'Add Ollama in setup',
     where: ['settings'],
     level: 'info',

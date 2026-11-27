@@ -3,7 +3,7 @@
 //! window that hides instead of quitting so the agent stays one click away.
 
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, RunEvent, WindowEvent,
 };
@@ -51,6 +51,36 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![set_needs_you, notify])
         .setup(|app| {
+            // The window has no browser toolbar: Back, Forward, Home and Reload live in a Go menu
+            // (⌘[ ⌘] ⇧⌘H ⌘R), beside the standard menus that keep copy and paste working.
+            let menu = Menu::default(app.handle())?;
+            let go = Submenu::with_items(
+                app,
+                "Go",
+                true,
+                &[
+                    &MenuItem::with_id(app, "back", "Back", true, Some("CmdOrCtrl+["))?,
+                    &MenuItem::with_id(app, "forward", "Forward", true, Some("CmdOrCtrl+]"))?,
+                    &MenuItem::with_id(app, "home", "Home", true, Some("CmdOrCtrl+Shift+H"))?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+R"))?,
+                ],
+            )?;
+            menu.insert(&go, 3)?;
+            app.set_menu(menu)?;
+            app.on_menu_event(|app, event| {
+                let js = match event.id.as_ref() {
+                    "back" => "history.back()",
+                    "forward" => "history.forward()",
+                    "home" => "location.assign('/')",
+                    "reload" => "location.reload()",
+                    _ => return,
+                };
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.eval(js);
+                }
+            });
+
             let open = MenuItem::with_id(app, "open", "Open Rusuban", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Rusuban", true, Some("CmdOrCtrl+Q"))?;
             let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
