@@ -22,6 +22,8 @@ export interface PushMessage {
   body: string;
   /** App route to open on tap, e.g. `/approval/<id>`. */
   url?: string;
+  /** A note about an item: the phone offers Reply (typed in the notification) and Done. */
+  note?: { itemId: string };
 }
 
 export interface PushOptions {
@@ -98,7 +100,10 @@ async function deliver(db: Db, msg: PushMessage, opts: PushOptions): Promise<Sen
     .all()
     .map((r) => r.token);
   const summary: SendSummary = { sent: 0, failed: 0 };
-  const data = msg.url ? { url: msg.url } : {};
+  const data = {
+    ...(msg.url ? { url: msg.url } : {}),
+    ...(msg.note ? { itemId: msg.note.itemId, kind: 'note' } : {}),
+  };
 
   const expoRows = rows.filter((r) => r.kind === 'expo' && Expo.isExpoPushToken(r.token));
   const messages: ExpoPushMessage[] = expoRows.map((r) => ({
@@ -107,6 +112,7 @@ async function deliver(db: Db, msg: PushMessage, opts: PushOptions): Promise<Sen
     body: msg.body,
     data,
     sound: 'default',
+    ...(msg.note ? { categoryId: 'note' } : {}),
   }));
   let offset = 0;
   for (const chunk of expo.chunkPushNotifications(messages)) {

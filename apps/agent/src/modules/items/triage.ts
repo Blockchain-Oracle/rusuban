@@ -10,6 +10,7 @@ import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
+import { sendPush } from '../../core/push.ts';
 import { onDrain, type WorkerContext } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { type ItemBucket, items } from '../../db/schema.ts';
@@ -284,6 +285,17 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
         actions: ['open'],
         tone: bucket === 'needs_you' ? 'needs' : 'info',
       });
+    if (bucket === 'needs_you' && ctx.config.PUBLIC_URL)
+      void sendPush(
+        ctx.db,
+        {
+          title: item.sender ?? item.title,
+          body: written?.note ?? item.title,
+          url: '/',
+          note: { itemId: item.id },
+        },
+        { publicUrl: ctx.config.PUBLIC_URL },
+      ).catch(() => undefined);
     if (bucket === 'needs_you' && item.source !== 'agentmail') queuePrep(ctx.db, item);
   }
   // A line per sorted item for Activity and the live view (which shows only source and bucket).

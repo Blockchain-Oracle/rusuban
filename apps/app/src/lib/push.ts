@@ -47,6 +47,6 @@ export async function enablePush(agent: Agent): Promise<PushState> {
 }
 
 /** The service worker opens the URL itself on web. */
-export function routePushTaps(): () => void {
+export function routePushTaps(_agent: Agent | null): () => void {
   return () => {};
 }

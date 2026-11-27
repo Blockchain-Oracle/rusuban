@@ -47,10 +47,53 @@ export async function enablePush(agent: Agent): Promise<PushState> {
   return 'granted';
 }
 
-/** Opens the screen a notification points at, including the one that launched the app. */
-export function routePushTaps(): () => void {
+/** A note about an item can be answered from the notification: Reply (typed) or Done. */
+void Notifications.setNotificationCategoryAsync('note', [
+  {
+    identifier: 'reply',
+    buttonTitle: 'Reply',
+    textInput: { submitButtonTitle: 'Send', placeholder: 'Tell Rusuban what to do' },
+    options: { opensAppToForeground: true },
+  },
+  { identifier: 'done', buttonTitle: 'Done', options: { opensAppToForeground: false } },
+]).catch(() => undefined);
+
+const ITEM_ID = /^[a-z]+:[\w.:@-]{1,200}$/;
+
+/**
+ * Opens the screen a notification points at (including the one that launched the app), and
+ * carries out a note's Reply or Done: a reply goes into the agent's thread with the item attached,
+ * Done marks the item done.
+ */
+export function routePushTaps(agent: Agent | null): () => void {
+  const seen = new Set<string>();
   const open = (r: Notifications.NotificationResponse | null) => {
-    const url = r?.notification.request.content.data?.url;
+    if (!r) return;
+    const key = `${r.notification.request.identifier}:${r.actionIdentifier}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const data = r.notification.request.content.data ?? {};
+    const itemId =
+      typeof data.itemId === 'string' && ITEM_ID.test(data.itemId) ? data.itemId : null;
+    if (agent && itemId && r.actionIdentifier === 'done') {
+      void api(agent, `/api/items/${encodeURIComponent(itemId)}/done`, {
+        method: 'POST',
+        body: {},
+      });
+      return;
+    }
+    if (agent && itemId && r.actionIdentifier === 'reply' && r.userText?.trim()) {
+      void fetch(`${agent.url}/api/chat`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${agent.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ conversationId: 'agent', text: r.userText.trim(), itemId }),
+      })
+        .then((res) => res.body?.cancel())
+        .catch(() => undefined);
+      router.push('/');
+      return;
+    }
+    const url = data.url;
     if (typeof url === 'string' && url.startsWith('/')) router.push(url as never);
   };
   open(Notifications.getLastNotificationResponse());

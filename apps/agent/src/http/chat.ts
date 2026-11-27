@@ -38,6 +38,8 @@ const chatBody = z.union([
   z.object({
     conversationId: z.string().min(1).max(100).optional(),
     text: z.string().trim().min(1).max(20_000),
+    /** The item it's about (a reply typed into a notification). */
+    itemId: itemRef.shape.itemId.optional(),
   }),
 ]);
 
@@ -63,7 +65,11 @@ export function chatRoutes({ db, worker }: Deps) {
       message = { id: last.id, text, ...(ref.success ? { itemId: ref.data.itemId } : {}) };
     } else {
       conversationId = ensureConversation(db, parsed.data.conversationId, parsed.data.text);
-      message = { id: crypto.randomUUID(), text: parsed.data.text };
+      message = {
+        id: crypto.randomUUID(),
+        text: parsed.data.text,
+        ...(parsed.data.itemId ? { itemId: parsed.data.itemId } : {}),
+      };
     }
     addUserMessage(db, conversationId, message);
     const run = queueRun(db, conversationId, 'you');

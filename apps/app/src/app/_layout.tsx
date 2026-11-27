@@ -19,7 +19,7 @@ import { useAppearance } from '@/lib/appearance';
 import { useLiveFeed } from '@/lib/live';
 import { routePushTaps } from '@/lib/push';
 import { QueryProvider } from '@/lib/query';
-import { SessionProvider } from '@/lib/session';
+import { SessionProvider, useSession } from '@/lib/session';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -73,7 +73,8 @@ function useWebDark(): boolean {
 
 function Shell() {
   useLiveFeed();
-  useEffect(() => routePushTaps(), []);
+  const { agent } = useSession();
+  useEffect(() => routePushTaps(agent ?? null), [agent]);
   const system = useSystemScheme();
   const { setColorScheme } = useColorScheme();
   const webDark = useWebDark();
