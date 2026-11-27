@@ -21,6 +21,7 @@ import { domainAllowed } from './modules/errands/errands.ts';
  *   node --env-file=agent.env server.mjs brain-check    (one streamed agent turn with a tool)
  *   node --env-file=agent.env server.mjs run-now <timer> (e.g. poll.box: due now, runs on the next drain)
  *   node --env-file=agent.env server.mjs workshop-check (signed status of the workshop Sprite)
+ *   node --env-file=agent.env server.mjs push-note      (the latest needs-you note to your phones again)
  *   node --env-file=agent.env server.mjs measure-writers [--count 20] [--models a,b] (Ollama vs the fast model on real notes)
  */
 export async function runCli(db: Db, config: Config, args: string[]): Promise<number> {
@@ -61,6 +62,47 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     });
     console.log(`revoked ${id}`);
     return 0;
+  }
+  // Sends the latest open needs-you note to the owner's phones again, with Reply and Done, so the
+  // notification actions can be tried without waiting for new mail. Ignores quiet hours.
+  if (command === 'push-note') {
+    const { AGENT_THREAD } = await import('@rusuban/shared');
+    const { and, desc, eq } = await import('drizzle-orm');
+    const { messages } = await import('./db/schema.ts');
+    const { getItem } = await import('./modules/items/store.ts');
+    const { sendPush } = await import('./core/push.ts');
+    if (!config.PUBLIC_URL) {
+      console.error('PUBLIC_URL is not set');
+      return 1;
+    }
+    const rows = db
+      .select()
+      .from(messages)
+      .where(and(eq(messages.conversationId, AGENT_THREAD.id), eq(messages.role, 'assistant')))
+      .orderBy(desc(messages.createdAt))
+      .limit(200)
+      .all();
+    for (const m of rows) {
+      const parts = m.parts as {
+        type: string;
+        text?: string;
+        data?: { kind?: string; itemId?: string; tone?: string };
+      }[];
+      const note = parts.find((p) => p.type === 'data-note')?.data;
+      if (note?.kind !== 'item' || note.tone !== 'needs' || !note.itemId) continue;
+      const item = getItem(db, note.itemId);
+      if (!item || item.status !== 'open') continue;
+      const body = parts.find((p) => p.type === 'text')?.text ?? item.title;
+      const r = await sendPush(
+        db,
+        { title: item.sender ?? item.title, body, url: '/', note: { itemId: item.id } },
+        { publicUrl: config.PUBLIC_URL, scheduled: true },
+      );
+      console.log(`sent to ${r.sent} device(s), ${r.failed} failed: "${item.title.slice(0, 60)}"`);
+      return r.sent ? 0 : 1;
+    }
+    console.error('no open needs-you note to send');
+    return 1;
   }
   // Ollama vs the brain provider's fast model, writing the same notes on real items.
   if (command === 'measure-writers') {
