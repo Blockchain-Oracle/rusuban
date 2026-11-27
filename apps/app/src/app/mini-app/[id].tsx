@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Copy, LayoutDashboard, Link2 } from 'lucide-react-native';
+import { Check, Copy, LayoutDashboard, Link2, Maximize2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, TextInput, View } from 'react-native';
 import { AppFrame } from '@/components/app-frame';
@@ -104,11 +104,22 @@ function Detail({
 
       {d.doc ? (
         <View className="gap-2">
-          {d.preview ? (
-            <Text className="text-[12px] text-muted">
-              Preview with your data · only you can see it
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="flex-1 text-[12px] text-muted">
+              {d.preview
+                ? 'Preview with your data · only you can see it'
+                : `Live v${a.publishedVersion ?? 1}`}
             </Text>
-          ) : null}
+            <Pressable
+              onPress={() => router.push({ pathname: '/page/[id]', params: { id: a.id } })}
+              accessibilityRole="button"
+              accessibilityLabel="Open the live page full screen"
+              className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
+            >
+              <Maximize2 size={13} color="#097BFF" />
+              <Text className="text-[13px] text-ink">Full screen</Text>
+            </Pressable>
+          </View>
           <View className="rounded-[24px] border border-line bg-canvas">
             <AppFrame doc={d.doc} height={frameHeight} title={a.title} />
           </View>
