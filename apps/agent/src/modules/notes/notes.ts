@@ -35,6 +35,8 @@ export interface NoteData {
   related?: string[];
   /** When the thing itself happened (an email's arrival), shown instead of the note's own time. */
   at?: number;
+  /** The domain of who it's from (or of a watched page), so the app shows that service's logo. */
+  domain?: string;
 }
 
 const HREF = /^\/[\w\-/]{1,120}$/;
@@ -221,6 +223,18 @@ export function isRepeat(db: Db, item: Item): boolean {
   return Boolean(earlier);
 }
 
+function domainOf(item: Item): string | undefined {
+  if (item.senderAddress?.includes('@')) return item.senderAddress.split('@')[1]?.toLowerCase();
+  if (item.url) {
+    try {
+      return new URL(item.url).hostname.toLowerCase();
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
 /** The note for an item, posted into the agent thread. */
 export function postItemNote(
   db: Db,
@@ -238,6 +252,7 @@ export function postItemNote(
     tone: bucket === 'needs_you' ? 'needs' : 'info',
     related: written.related_ids?.length ? written.related_ids : undefined,
     at: item.occurredAt,
+    domain: domainOf(item),
   });
 }
 

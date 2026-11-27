@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandLogo } from '@/components/brand-logo';
 import { DottedCanvas } from '@/components/canvas';
 import { ItemRow } from '@/components/item-row';
-import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
+import { brandOf, brandsIn } from '@/lib/brands';
 import { cn } from '@/lib/cn';
-import { groupItems, type Item, SOURCE_LOGO } from '@/lib/items';
+import { groupItems, type Item } from '@/lib/items';
 import { useAgent } from '@/lib/session';
 
 type Bucket = 'needs_you' | 'can_wait' | 'ignore';
@@ -41,15 +42,16 @@ function useBucket(bucket: Bucket) {
  */
 export default function Inbox() {
   const [tab, setTab] = useState<Bucket>('needs_you');
-  const [source, setSource] = useState<Item['source'] | null>(null);
+  /** The service filter (Google, Slack, Box…): only services with something in this tab show. */
+  const [source, setSource] = useState<string | null>(null);
   const buckets = {
     needs_you: useBucket('needs_you'),
     can_wait: useBucket('can_wait'),
     ignore: useBucket('ignore'),
   };
   const items = buckets[tab].data?.items ?? [];
-  const sources = [...new Set(items.map((i) => i.source))];
-  const shown = source ? items.filter((i) => i.source === source) : items;
+  const brands = brandsIn(items);
+  const shown = source ? items.filter((i) => brandOf(i).key === source) : items;
   const groups = groupItems(shown);
   const meta = TABS.find((t) => t.bucket === tab) ?? TABS[0];
 
@@ -98,7 +100,7 @@ export default function Inbox() {
               );
             })}
           </View>
-          {sources.length > 1 ? (
+          {brands.length > 1 ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -111,24 +113,25 @@ export default function Inbox() {
                   source === null ? 'border-primary bg-primary/10' : 'border-line bg-surface',
                 )}
               >
-                <Text className="font-sans-medium text-[13px] text-ink">All apps</Text>
+                <Text className="font-sans-medium text-[13px] text-ink">
+                  All apps <Text className="text-[13px] text-muted">{items.length}</Text>
+                </Text>
               </Pressable>
-              {sources.map((s) => {
-                const logo = SOURCE_LOGO[s];
-                return (
-                  <Pressable
-                    key={s}
-                    onPress={() => setSource(s)}
-                    className={cn(
-                      'flex-row items-center gap-1.5 rounded-full border py-1 pl-1 pr-3',
-                      source === s ? 'border-primary bg-primary/10' : 'border-line bg-surface',
-                    )}
-                  >
-                    <LogoTile slug={logo.slug} name={logo.name} size={22} />
-                    <Text className="font-sans-medium text-[13px] text-ink">{logo.name}</Text>
-                  </Pressable>
-                );
-              })}
+              {brands.map((b) => (
+                <Pressable
+                  key={b.key}
+                  onPress={() => setSource(b.key)}
+                  className={cn(
+                    'flex-row items-center gap-2 rounded-full border py-1 pl-1 pr-3',
+                    source === b.key ? 'border-primary bg-primary/10' : 'border-line bg-surface',
+                  )}
+                >
+                  <BrandLogo brand={b} size={24} />
+                  <Text className="font-sans-medium text-[13px] text-ink">
+                    {b.name} <Text className="text-[13px] text-muted">{b.count}</Text>
+                  </Text>
+                </Pressable>
+              ))}
             </ScrollView>
           ) : null}
           <View className="gap-1 rounded-card border border-line bg-surface p-2">

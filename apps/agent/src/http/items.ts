@@ -6,6 +6,7 @@ import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { getSetting } from '../core/settings.ts';
 import { briefs } from '../db/schema.ts';
+import { brandLogo } from '../modules/brands/logos.ts';
 import { briefTimeAndZone, buildBrief } from '../modules/items/brief.ts';
 import type { AgentInbox } from '../modules/items/sources.ts';
 import {
@@ -60,6 +61,16 @@ export function itemRoutes({ db, config }: Deps) {
   app.get('/calendar/next', (c) => {
     const now = clock.now();
     return c.json({ items: upcomingEvents(db, now - 15 * MS.minute, now + 36 * MS.hour) });
+  });
+
+  // The logo of a service a note or row is about (GitHub, Coinbase…), cached on the agent.
+  app.get('/brand-logo/:slug', async (c) => {
+    const svg = await brandLogo(config.DATA_DIR, c.req.param('slug'));
+    if (!svg) return c.json({ error: 'not_found' }, 404);
+    return c.body(new Uint8Array(svg), 200, {
+      'content-type': 'image/svg+xml',
+      'cache-control': 'private, max-age=604800',
+    });
   });
 
   app.get('/inbox', (c) =>

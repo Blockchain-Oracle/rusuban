@@ -21,8 +21,10 @@ import {
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Mark } from '@/components/brand/mark';
+import { BrandLogo } from '@/components/brand-logo';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
+import { brandFromDomain } from '@/lib/brands';
 import { cn } from '@/lib/cn';
 import { SOURCE_LOGO, useItemAction } from '@/lib/items';
 
@@ -49,6 +51,8 @@ export interface NoteData {
   related?: string[];
   /** When the thing itself happened (an email's arrival). */
   at?: number;
+  /** Who it's from, as a domain (for the service's own logo). */
+  domain?: string;
 }
 
 export const noteOf = (m: UIMessage): NoteData | null =>
@@ -98,6 +102,8 @@ const clock = (at: number) => {
 };
 
 function NoteIcon({ note }: { note: NoteData }) {
+  if (note.kind === 'item' && note.domain)
+    return <BrandLogo brand={brandFromDomain(note.domain, note.title)} size={36} />;
   const src = note.source ? SOURCE_LOGO[note.source as keyof typeof SOURCE_LOGO] : undefined;
   if (note.kind === 'item' && src) return <LogoTile slug={src.slug} name={src.name} size={36} />;
   if (note.kind === 'welcome')

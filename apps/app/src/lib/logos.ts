@@ -12,6 +12,7 @@ export const LOGOS: Record<string, number> = {
   "gemini": require('@rusuban/brand/logos/gemini.svg'),
   "github": require('@rusuban/brand/logos/github.svg'),
   "gmail": require('@rusuban/brand/logos/gmail.svg'),
+  "google": require('@rusuban/brand/logos/google.svg'),
   "google-calendar": require('@rusuban/brand/logos/google-calendar.svg'),
   "google-drive": require('@rusuban/brand/logos/google-drive.svg'),
   "ollama": require('@rusuban/brand/logos/ollama.svg'),

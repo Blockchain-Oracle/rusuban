@@ -3,8 +3,9 @@ import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
 import { Check, Clock3, ExternalLink, EyeOff } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
-import { LogoTile } from '@/components/logo-tile';
+import { BrandLogo } from '@/components/brand-logo';
 import { Text } from '@/components/ui/text';
+import { brandOf } from '@/lib/brands';
 import { timeAgo } from '@/lib/format';
 import { canReply, type Item, SOURCE_LOGO, useItemAction } from '@/lib/items';
 
@@ -32,13 +33,15 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
         accessibilityRole="button"
         className="flex-row items-start gap-3 active:opacity-70"
       >
-        <LogoTile slug={logo.slug} name={logo.name} size={36} />
+        <BrandLogo brand={brandOf(item)} size={36} />
         <View className="flex-1 gap-0.5">
           <View className="flex-row items-center gap-2">
             <Text className="flex-1 font-sans-medium text-[15px] text-ink" numberOfLines={1}>
               {item.sender ?? logo.name}
             </Text>
-            <Text className="text-[12px] text-muted">{timeAgo(item.occurredAt)}</Text>
+            <Text className="text-[12px] text-muted">
+              {logo.name} · {timeAgo(item.occurredAt)}
+            </Text>
           </View>
           <View className="flex-row items-center gap-2">
             <Text className="shrink text-[14px] text-ink" numberOfLines={1}>
