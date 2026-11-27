@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { GatewayClient } from '@rusuban/sprites';
 import { agentmailReplyKind, replyTarget } from '../src/approvals/kinds-visitor.ts';
 import { setSetting } from '../src/core/settings.ts';
+import { upsertItem } from '../src/modules/items/store.ts';
 import { setup } from './helpers.ts';
 
 /** A gateway that answers AgentMail message lookups from a map. */
@@ -21,7 +22,22 @@ function fakeGw(messages: Record<string, { from: string; subject: string }>): Ga
 test('visitor replies always ask and bind to the sender AgentMail reports', async () => {
   const { db, config } = setup();
   setSetting(db, 'agentmail.inbox', { inboxId: 'in-1', email: 'rusuban@agentmail.to' });
-  const gw = fakeGw({ 'm-1': { from: 'Judge Person <judge@example.com>', subject: 'Hello' } });
+  const gw = fakeGw({
+    'm-1': { from: 'Judge Person <judge@example.com>', subject: 'Hello' },
+    'm-9': { from: 'Someone Else <else@example.com>', subject: 'Not ours' },
+  });
+  // Only mail this agent received can be answered (a shared inbox holds other agents' mail).
+  upsertItem(db, {
+    source: 'agentmail',
+    externalId: 'm-1',
+    title: 'Hello',
+    occurredAt: Date.now(),
+    detail: {},
+  });
+  assert.equal(
+    await agentmailReplyKind.resolve?.({ messageId: 'm-9', body: 'x' }, { gw, config, db }),
+    null,
+  );
   assert.equal(
     agentmailReplyKind.floor?.({ messageId: 'm-1', body: 'x' }),
     'Replies to visitors always ask.',
