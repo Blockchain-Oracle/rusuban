@@ -251,7 +251,14 @@ export async function scanPage(ctx: WorkerContext): Promise<number> {
     messages.map((m) => m.messageId),
   );
   const todo = messages.filter((m) => !seen.has(m.messageId));
-  const deps: CaseDeps = { db, config, gw, fast: brain?.fast ?? null, log };
+  const deps: CaseDeps = {
+    db,
+    config,
+    gw,
+    fast: brain?.fast ?? null,
+    drafter: brain?.drafter ?? null,
+    log,
+  };
 
   await retryLater(deps, gw, owner);
   const queue = [...todo];
@@ -345,7 +352,14 @@ onTimer('case.chase', async (timer, ctx) => {
   if (!gw) return clock.now() + MS.hour;
   const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
   const result = await draftMessage(
-    { db: ctx.db, config: ctx.config, gw, fast: brain?.fast ?? null, log: ctx.log },
+    {
+      db: ctx.db,
+      config: ctx.config,
+      gw,
+      fast: brain?.fast ?? null,
+      drafter: brain?.drafter ?? null,
+      log: ctx.log,
+    },
     c,
     'chase',
   );

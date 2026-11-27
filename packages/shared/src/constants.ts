@@ -101,6 +101,8 @@ export const MONEY = {
  * Settings → Models. OpenAI ids are from the owner's live model list (2026-11-25).
  */
 export const MODEL = {
+  /** The drafter per provider (drafts the owner reviews): gpt-oss:120b measured best on Ollama. */
+  drafter: { ollama: 'gpt-oss:120b' },
   byProvider: {
     openai: { brain: 'gpt-5.5', fast: 'gpt-5.4-mini' },
     anthropic: { brain: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5' },

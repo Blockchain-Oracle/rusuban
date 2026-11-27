@@ -133,7 +133,7 @@ onDrain('visitors', async (ctx) => {
     try {
       const delimiter = newDelimiter();
       const { text } = await generateText({
-        model: brain.fast,
+        model: brain.drafter,
         system: draftRules(publicFirstName(db) ?? 'the owner'),
         prompt: wrapUntrusted(delimiter, 'email', item.id, [
           `Subject: ${item.title}`,

@@ -163,6 +163,8 @@ export interface CaseDeps {
   config: Config;
   gw: GatewayClient;
   fast: LanguageModel | null;
+  /** Writes the claim the owner reviews (Ollama when connected). */
+  drafter?: LanguageModel | null;
   log: (m: string) => void;
 }
 
@@ -350,7 +352,7 @@ async function draft(deps: CaseDeps, c: Case, purpose: 'claim' | 'chase'): Promi
   const ownerName = getSetting<string>(db, 'owner.name');
   const delimiter = newDelimiter();
   const { output } = await generateText({
-    model: deps.fast,
+    model: deps.drafter ?? deps.fast,
     output: Output.object({ schema: z.object({ body: z.string().min(20).max(2_000) }) }),
     prompt: [
       PURPOSE[purpose],

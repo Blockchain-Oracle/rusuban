@@ -88,7 +88,7 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
     if (!gw) return c.json({ error: 'gateway_unavailable' }, 503);
     const brain = await loadBrain(db, config, log);
     const result = await draftMessage(
-      { db, config, gw, fast: brain?.fast ?? null, log },
+      { db, config, gw, fast: brain?.fast ?? null, drafter: brain?.drafter ?? null, log },
       row,
       row.sentAt ? 'chase' : 'claim',
     );

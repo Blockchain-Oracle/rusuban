@@ -31,6 +31,12 @@ export interface Brain {
   fast: LanguageModel;
   /** The brain provider's own fast model, when the fast writer runs elsewhere (Ollama). */
   fastBackup?: LanguageModel;
+  /**
+   * Writes drafts the owner reviews before anything is sent (visitor replies, money claims):
+   * Ollama when it is connected (measured 27 Nov: right for drafts, not yet for notes), else `fast`.
+   */
+  drafter: LanguageModel;
+  drafterId: string;
 }
 
 /** Builds both models for a provider from its SDK base URL (gateway base + API path). */
@@ -95,9 +101,11 @@ export async function loadBrain(
   const ids = { ...MODEL.byProvider[provider], ...overrides };
   const baseURL = `${gw.baseUrl(provider)}${MODEL.apiPath[provider]}`;
   const m = modelsFor(provider, baseURL, ids);
-  // The fast writer (notes, why lines, drafts) runs on Ollama whenever its connector is there,
-  // unless the owner pins it to the brain's provider (Settings → Models).
+  // Notes and why lines stay on the brain's own fast model unless the owner picks another writer
+  // (measured on 20 real notes, 27 Nov: OpenAI mini 95% of facts right, the best Ollama model 75%).
+  // Ollama writes the drafts the owner reviews before sending.
   const writer = fastWriter(db, gw, provider);
+  const drafter = draftWriter(db, gw, provider);
   // Every call is metered here, chat and background drafts alike.
   return {
     provider,
@@ -124,7 +132,30 @@ export async function loadBrain(
           }),
         }
       : {}),
+    drafterId: drafter?.id ?? ids.fast,
+    drafter: drafter
+      ? wrapLanguageModel({
+          model: drafter.model as WrappableModel,
+          middleware: meter(db, drafter.provider, drafter.id),
+        })
+      : wrapLanguageModel({
+          model: m.fast as WrappableModel,
+          middleware: meter(db, provider, ids.fast),
+        }),
   };
+}
+
+/** Drafts on Ollama when connected (setting `models.drafter`: 'ollama' by default, or 'brain'). */
+function draftWriter(
+  db: Db,
+  gw: NonNullable<Awaited<ReturnType<typeof gateway>>>,
+  brainProvider: BrainProvider,
+): { provider: BrainProvider; id: string; model: LanguageModel } | null {
+  const pick = (getSetting<string>(db, 'models.drafter') ?? 'ollama') as BrainProvider | 'brain';
+  if (pick === 'brain' || pick === brainProvider || !gw.has(pick)) return null;
+  const id = MODEL.drafter[pick as keyof typeof MODEL.drafter] ?? MODEL.byProvider[pick].fast;
+  const baseURL = `${gw.baseUrl(pick)}${MODEL.apiPath[pick]}`;
+  return { provider: pick, id, model: modelsFor(pick, baseURL, { brain: id, fast: id }).fast };
 }
 
 /** The fast writer on another provider: Ollama when connected and not switched off. */
@@ -133,7 +164,8 @@ function fastWriter(
   gw: NonNullable<Awaited<ReturnType<typeof gateway>>>,
   brainProvider: BrainProvider,
 ): { provider: BrainProvider; id: string; model: LanguageModel } | null {
-  const pick = (getSetting<string>(db, 'models.writer') ?? 'ollama') as BrainProvider | 'brain';
+  // Notes stay on the brain's provider unless the owner chooses otherwise (see the measurement).
+  const pick = (getSetting<string>(db, 'models.writer') ?? 'brain') as BrainProvider | 'brain';
   if (pick === 'brain' || pick === brainProvider || !gw.has(pick)) return null;
   const overrides = getSetting<ModelOverrides>(db, 'models')?.[pick] ?? {};
   const id = overrides.fast ?? MODEL.byProvider[pick].fast;
