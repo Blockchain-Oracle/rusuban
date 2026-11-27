@@ -36,6 +36,7 @@ import { createRoutine } from '../modules/routines/routines.ts';
 import { scheduleSchema, scheduleText } from '../modules/routines/schedule.ts';
 import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
 import { linkedTools } from './tools-linked.ts';
+import { researchTools } from './tools-research.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
@@ -73,6 +74,7 @@ export const READ_TOOLS = [
   'web_search',
   'web_read',
   'read_app',
+  'read_file',
 ];
 
 const READ_LIMIT = 6_000;
@@ -810,6 +812,7 @@ export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
     ...linked,
     ...internalTools(scope),
     ...codeTools(scope),
+    ...researchTools(scope, stableId),
     ...proposeTools(scope),
   };
 }

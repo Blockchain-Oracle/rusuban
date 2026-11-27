@@ -13,6 +13,7 @@ import { pairRoutes } from './http/pair.ts';
 import { publicRoutes } from './http/public.ts';
 import { activeShare } from './modules/apps/apps.ts';
 import { framed, SHARE_CSP } from './modules/apps/render.ts';
+import { UPLOAD_MAX_BYTES } from './modules/uploads/uploads.ts';
 
 /** A request after this much silence means the Sprite had gone to sleep (it idles out at ~30 s). */
 const WAKE_GAP_MS = MS.minute;
@@ -34,12 +35,19 @@ export function createApp(deps: Deps) {
     await next();
   });
 
-  app.use(
-    '*',
-    bodyLimit({
-      maxSize: HTTP.bodyLimitBytes,
-      onError: (c) => c.json({ error: 'too_large' }, 413),
-    }),
+  // Attached files get a larger limit of their own; everything else stays small.
+  const smallBodies = bodyLimit({
+    maxSize: HTTP.bodyLimitBytes,
+    onError: (c) => c.json({ error: 'too_large' }, 413),
+  });
+  const fileBodies = bodyLimit({
+    maxSize: UPLOAD_MAX_BYTES + 64 * 1024,
+    onError: (c) => c.json({ error: 'too_large' }, 413),
+  });
+  app.use('*', (c, next) =>
+    c.req.method === 'POST' && c.req.path === '/api/files'
+      ? fileBodies(c, next)
+      : smallBodies(c, next),
   );
 
   const appCors = cors({

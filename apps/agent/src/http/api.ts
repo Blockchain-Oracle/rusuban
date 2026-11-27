@@ -18,9 +18,11 @@ import { chatRoutes } from './chat.ts';
 import { codeRoutes } from './code.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 import { errandRoutes } from './errands.ts';
+import { fileRoutes } from './files.ts';
 import { itemRoutes } from './items.ts';
 import { moneyRoutes } from './money.ts';
 import { deviceView } from './pair.ts';
+import { researchRoutes } from './research.ts';
 import { watcherRoutes } from './watchers.ts';
 import { youRoutes } from './you.ts';
 
@@ -227,6 +229,8 @@ export function apiRoutes(deps: Deps) {
   app.route('/', codeRoutes(deps));
   app.route('/', youRoutes(deps));
   app.route('/', appsRoutes(deps));
+  app.route('/', researchRoutes(deps));
+  app.route('/', fileRoutes(deps));
   // Tasks: everything the agent is working on, one status each, and what's scheduled next.
   app.get('/tasks', (c) =>
     c.json({ items: listTasks(deps.db), scheduled: listScheduled(deps.db, deps.config) }),

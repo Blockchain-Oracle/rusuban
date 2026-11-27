@@ -1,7 +1,7 @@
 import { desc, ne } from 'drizzle-orm';
 import type { Config } from '../../config.ts';
 import type { Db } from '../../db/client.ts';
-import { calls, cases, codeTasks, errands, miniApps, watchers } from '../../db/schema.ts';
+import { calls, cases, codeTasks, errands, miniApps, research, watchers } from '../../db/schema.ts';
 import { listConnections } from '../connections/connections.ts';
 import { listRoutines } from '../routines/routines.ts';
 
@@ -14,7 +14,7 @@ export type TaskStatus = 'needs_input' | 'ready' | 'working' | 'idle' | 'done' |
 
 export interface TaskView {
   id: string;
-  kind: 'code' | 'errand' | 'watcher' | 'call' | 'page' | 'case';
+  kind: 'code' | 'errand' | 'watcher' | 'call' | 'page' | 'case' | 'research';
   title: string;
   status: TaskStatus;
   at: number;
@@ -166,6 +166,24 @@ export function listTasks(db: Db): TaskView[] {
       status,
       at: c.updatedAt,
       href: `/case/${c.id}`,
+    });
+  }
+
+  for (const r of db
+    .select()
+    .from(research)
+    .orderBy(desc(research.updatedAt))
+    .limit(PER_KIND)
+    .all()) {
+    const status: TaskStatus =
+      r.status === 'running' ? 'working' : r.status === 'done' ? 'done' : 'failed';
+    out.push({
+      id: r.id,
+      kind: 'research',
+      title: clip(`Research: ${r.question}`),
+      status,
+      at: r.updatedAt,
+      href: `/research/${r.id}`,
     });
   }
 

@@ -664,6 +664,8 @@ export interface ErrandPlan {
   budgetMinor: number | null;
   currency: string | null;
   shopping: boolean;
+  /** A read-only look (the chat's browse): no card, and code refuses anything that submits. */
+  readOnly?: boolean;
 }
 
 export const errands = sqliteTable(
@@ -986,4 +988,75 @@ export const paymentChecks = sqliteTable('payment_checks', {
   verdict: text('verdict').notNull(),
   paymentId: text('payment_id'),
   at: integer('at').notNull().default(nowMs),
+});
+
+// ── R4: research ───────────────────────────────────────────
+
+export type ResearchStatus = 'running' | 'done' | 'failed';
+
+/** One source a research job found and read. */
+export interface ResearchSource {
+  /** S1, S2… as the brief cites them. */
+  id: string;
+  title: string;
+  url: string;
+  kind: 'web' | 'paper' | 'pdf';
+  /** Where it came from: Exa, OpenAlex or arXiv. */
+  via: 'exa' | 'openalex' | 'arxiv' | 'browserbase';
+  authors: string | null;
+  year: number | null;
+  /** Pages read, for a PDF. */
+  pages: number | null;
+  read: boolean;
+}
+
+/** One claim in a brief, with the exact words it rests on. */
+export interface ResearchFinding {
+  claim: string;
+  sourceId: string;
+  quote: string;
+  /** The PDF page the quote was found on (checked in code, not taken from the model). */
+  page: number | null;
+}
+
+export interface ResearchBrief {
+  answer: string;
+  findings: ResearchFinding[];
+  caveats: string | null;
+  /** Quotes the writer gave that couldn't be found word for word in their source, so were dropped. */
+  dropped: number;
+}
+
+export const research = sqliteTable(
+  'research',
+  {
+    id: text('id').primaryKey(),
+    question: text('question').notNull(),
+    status: text('status').$type<ResearchStatus>().notNull().default('running'),
+    conversationId: text('conversation_id'),
+    steps: text('steps', { mode: 'json' })
+      .$type<{ at: number; text: string }[]>()
+      .notNull()
+      .default([]),
+    sources: text('sources', { mode: 'json' }).$type<ResearchSource[]>().notNull().default([]),
+    brief: text('brief', { mode: 'json' }).$type<ResearchBrief>(),
+    error: text('error'),
+    /** The brief as a file in the owner's Box (Rusuban/Research), when Box is connected. */
+    boxFileId: text('box_file_id'),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [index('research_updated_idx').on(t.updatedAt)],
+);
+
+/** Files the owner attached in chat: the text only (PDFs page by page); the file itself isn't kept. */
+export const uploads = sqliteTable('uploads', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  totalPages: integer('total_pages'),
+  pages: text('pages', { mode: 'json' }).$type<string[]>(),
+  text: text('text'),
+  createdAt: createdAt(),
 });

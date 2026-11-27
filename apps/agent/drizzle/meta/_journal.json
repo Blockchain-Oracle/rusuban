@@ -78,6 +78,20 @@
       "when": 1795798334079,
       "tag": "0010_r4b_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1795813546016,
+      "tag": "0011_r4_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795813785639,
+      "tag": "0012_r4_uploads",
+      "breakpoints": true
     }
   ]
 }
