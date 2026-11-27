@@ -723,11 +723,13 @@ async function notify(db: Db, config: Config, id: string, title: string) {
   const e = getErrand(db, id);
   if (e) {
     const result = e.result && e.status === 'done' ? ` ${e.result}` : '';
+    const goal = e.plan.goal.slice(0, 140).replace(/[.\s]+$/, '');
     reportJob(db, {
       kind: 'errand',
       source: 'web',
       title: e.plan.goal.slice(0, 80),
-      text: `${title}: ${e.plan.goal.slice(0, 140)}.${result}`,
+      // A finished look leads with what it found; the goal is the agent's own wording of the ask.
+      text: e.plan.readOnly && result ? `${title}.${result}` : `${title}: ${goal}.${result}`,
       href: `/errand/${id}`,
       tone: e.status === 'done' ? 'good' : e.status === 'failed' ? 'bad' : 'needs',
       conversationId: e.conversationId,
@@ -736,7 +738,14 @@ async function notify(db: Db, config: Config, id: string, title: string) {
   if (!config.PUBLIC_URL) return;
   await sendPush(
     db,
-    { title, body: 'Open the errand to see it live', url: `/errand/${id}` },
+    {
+      title,
+      body:
+        e?.status === 'done' && e.result
+          ? e.result.slice(0, 160)
+          : 'Open the errand to see it live',
+      url: `/errand/${id}`,
+    },
     {
       publicUrl: config.PUBLIC_URL,
     },
