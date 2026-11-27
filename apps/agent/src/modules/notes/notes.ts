@@ -111,15 +111,34 @@ export function postNote(
   return first;
 }
 
+/**
+ * What the writer returns. Limits are said, not enforced by the schema: a model that writes one
+ * word too many or names a next step slightly differently still gives a usable note, and code
+ * trims and filters it below (any model, OpenAI or Ollama, is held to the same result).
+ */
 const noteSchema = z.object({
-  /** One or two short sentences: who says what, and what it means for the owner. */
-  note: z.string().max(AGENT_THREAD.maxNoteChars),
-  /** At most 14 words: what the owner needs to do and why (shown on the item). */
-  why: z.string().max(140),
-  actions: z.array(z.enum(NOTE_ACTIONS)).max(3),
-  /** Ids of the earlier items the note says this one connects to. */
-  related_ids: z.array(z.string()).max(5),
+  note: z
+    .string()
+    .describe(`One or two short sentences, at most ${AGENT_THREAD.maxNoteChars} characters`),
+  why: z.string().describe('At most 14 words: what the owner needs to do and why'),
+  actions: z.array(z.string()).describe(`Up to 3 of: ${NOTE_ACTIONS.join(', ')}`),
+  related_ids: z.array(z.string()).describe('Ids of the earlier items this one connects to'),
 });
+
+export interface WrittenNote {
+  note: string;
+  why: string;
+  actions: NoteAction[];
+  related_ids: string[];
+}
+
+/** Cut to a length at a word, with an ellipsis when anything was cut. */
+const clamp = (s: string, max: number) => {
+  const t = s.trim().replace(/\s+/g, ' ');
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max * 0.6)).trimEnd()}…`;
+};
 
 /** What the writer sees about an earlier item (all of it from other people: wrapped as data). */
 export interface RelatedItem {
@@ -180,7 +199,7 @@ export async function writeItemNote(
   item: Item,
   bucket: string,
   related: RelatedItem[] = [],
-): Promise<z.infer<typeof noteSchema> | null> {
+): Promise<WrittenNote | null> {
   const delimiter = newDelimiter();
   const d = item.detail as { text?: string; description?: string; start?: string };
   const text = String(d.text || d.description || item.preview || '').slice(0, 2_500);
@@ -210,11 +229,19 @@ export async function writeItemNote(
     });
     // Only ids we offered can come back (the model never invents a link).
     const offered = new Set(related.map((r) => r.id));
+    const actions = [
+      ...new Set(
+        output.actions
+          .map((a) => a.trim().toLowerCase())
+          .filter((a): a is NoteAction => (NOTE_ACTIONS as readonly string[]).includes(a)),
+      ),
+    ].slice(0, 3);
+    if (!output.note.trim()) return null;
     return {
-      ...output,
-      note: output.note.trim(),
-      why: output.why.trim(),
-      related_ids: output.related_ids.filter((id) => offered.has(id)),
+      note: clamp(output.note, AGENT_THREAD.maxNoteChars),
+      why: clamp(output.why, 140),
+      actions,
+      related_ids: output.related_ids.filter((id) => offered.has(id)).slice(0, 5),
     };
   } catch {
     return null;
