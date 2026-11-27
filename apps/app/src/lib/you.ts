@@ -416,7 +416,13 @@ export interface Connection {
   what: string;
   source: boolean;
   provider: string;
+  /** How it's reached: your own Sprites connector, Composio, an app you connected, or Rusuban Cloud's. */
+  via: 'sprites' | 'composio' | 'app' | 'cloud';
   state: 'connected' | 'error' | 'off' | 'missing';
+  /** Connected under You → Apps: disconnecting goes through that app. */
+  linkedApp: string | null;
+  /** Not set up, but one tap away: the app (its Composio slug) to connect. */
+  connectApp: string | null;
   connectionId: string | null;
   checkedAt: number | null;
   checkNote: string | null;

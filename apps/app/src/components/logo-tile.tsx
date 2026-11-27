@@ -6,6 +6,12 @@ import { APP_LOGOS } from '@/lib/app-logos';
 import { cn } from '@/lib/cn';
 import { LOGOS } from '@/lib/logos';
 
+/** Composio's slugs for apps that have a bundled logo under another name. */
+const ALIAS: Record<string, string> = {
+  googlecalendar: 'google-calendar',
+  googledrive: 'google-drive',
+};
+
 /**
  * Real service logos in white rounded tiles. Files come from packages/brand/logos; any other
  * service (a connected app, a sender's company) uses its logo from Composio's logo service or the
@@ -25,7 +31,7 @@ export function LogoTile({
   /** A logo URL (https) for services without a bundled file. */
   uri?: string | null;
 }) {
-  const asset = LOGOS[slug];
+  const asset = LOGOS[slug] ?? LOGOS[ALIAS[slug] ?? ''];
   const [failed, setFailed] = useState(false);
   const remote = !asset && !failed ? (uri ?? APP_LOGOS.get(slug) ?? null) : null;
   return (

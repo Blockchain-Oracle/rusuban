@@ -156,6 +156,8 @@ function apply(event: string, payload: unknown) {
     case 'apps':
       void queryClient.invalidateQueries({ queryKey: ['apps'] });
       void queryClient.invalidateQueries({ queryKey: ['you', 'summary'] });
+      // Box, Slack or GitHub connected as an app also show as connected under Connections.
+      void queryClient.invalidateQueries({ queryKey: ['you', 'connections'] });
       break;
     case 'connections':
       void queryClient.invalidateQueries({ queryKey: ['you', 'connections'] });

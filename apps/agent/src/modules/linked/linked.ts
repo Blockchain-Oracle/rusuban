@@ -268,6 +268,11 @@ function activate(db: Db, config: Config, slug: string): LinkedApp {
   setSourceOff(db, source, false);
   if (isBuiltInToolkit(slug)) {
     useAsBuiltIn(config, slug, row.accountId);
+    // The last check said "no account": that's no longer true, so it mustn't show as a problem.
+    const checks = getSetting<Record<string, unknown>>(db, 'connections.checks') ?? {};
+    delete checks[source];
+    setSetting(db, 'connections.checks', checks);
+    appendEvent(db, GLOBAL_STREAM, 'connections', { at: clock.now(), id: source });
     scheduleTimer(db, { kind: `poll.${source}`, dueAt: clock.now() + 5 * MS.second });
   } else scheduleTimer(db, { kind: 'poll.app', ref: slug, dueAt: clock.now() + 5 * MS.second });
   recordActivity(db, {

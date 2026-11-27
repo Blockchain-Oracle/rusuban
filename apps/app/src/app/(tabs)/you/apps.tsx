@@ -11,6 +11,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Loading, Note, Page, Pill } from '@/components/you-ui';
@@ -21,10 +22,8 @@ import {
   REFUSED,
   signInOpener,
   useAppAction,
-  useAppStatus,
   useApps,
   useCatalog,
-  useConnectApp,
 } from '@/lib/apps';
 import { useWorkspace } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
@@ -43,10 +42,8 @@ export default function AppsScreen() {
   const search = useDebounced(query.trim(), 300);
   const [category, setCategory] = useState<string | null>(null);
   const catalog = useCatalog(search, search ? null : category);
-  const connect = useConnectApp();
-  const [problem, setProblem] = useState<{ slug: string; text: string } | null>(null);
-  const [watching, setWatching] = useState<string | null>(null);
-  const status = useAppStatus(watching);
+  // The app being connected: a sheet explains it, opens its sign-in and waits for it.
+  const [target, setTarget] = useState<ConnectTarget | null>(null);
   const { width } = useWindowDimensions();
   const cols = width >= 760 ? 2 : 1;
   const ws = useWorkspace().data;
@@ -56,31 +53,13 @@ export default function AppsScreen() {
   const limit = mine.data?.limit ?? 0;
   const rows = useMemo(() => catalog.data?.pages.flatMap((p) => p.items) ?? [], [catalog.data]);
 
-  // Stop watching once the sign-in finished (or failed); the list refreshes on its own.
-  useEffect(() => {
-    if (status.data && status.data.status !== 'linking') setWatching(null);
-  }, [status.data]);
-
-  const start = (app: CatalogApp | LinkedApp) => {
-    setProblem(null);
-    const opener = signInOpener();
-    connect.mutate(app.slug, {
-      onSuccess: (r) => {
-        if (r.app.status === 'linking' && r.app.redirectUrl) {
-          opener.go(r.app.redirectUrl);
-          setWatching(app.slug);
-        } else opener.close();
-      },
-      onError: (e) => {
-        opener.close();
-        const code = e instanceof ApiError ? e.code : 'error';
-        setProblem({
-          slug: app.slug,
-          text: REFUSED[code] ?? 'Couldn’t start connecting. Try again.',
-        });
-      },
+  const start = (app: CatalogApp | LinkedApp) =>
+    setTarget({
+      slug: app.slug,
+      name: app.name,
+      logo: app.logo,
+      auth: 'auth' in app ? app.auth : undefined,
     });
-  };
 
   return (
     <Page muted="Apps," title="one tap to connect" width={1000}>
@@ -158,14 +137,7 @@ export default function AppsScreen() {
             key={app.slug}
             style={{ width: cols === 2 ? '48.8%' : '100%', flexGrow: cols === 2 ? 0 : 1 }}
           >
-            <AppCard
-              app={app}
-              busy={connect.isPending && connect.variables === app.slug}
-              blocked={connect.isPending}
-              waiting={watching === app.slug}
-              problem={problem?.slug === app.slug ? problem.text : null}
-              onConnect={() => start(app)}
-            />
+            <AppCard app={app} onConnect={() => start(app)} />
           </View>
         ))}
       </View>
@@ -182,6 +154,7 @@ export default function AppsScreen() {
           </Text>
         </Pressable>
       ) : null}
+      <ConnectSheet target={target} onClose={() => setTarget(null)} />
     </Page>
   );
 }
@@ -196,22 +169,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** One catalogue card: logo, name, what it is, and the one thing you can do with it now. */
-function AppCard({
-  app,
-  busy,
-  blocked,
-  waiting,
-  problem,
-  onConnect,
-}: {
-  app: CatalogApp;
-  busy: boolean;
-  /** Another app is starting its sign-in: one at a time, so each tab gets its own page. */
-  blocked: boolean;
-  waiting: boolean;
-  problem: string | null;
-  onConnect: () => void;
-}) {
+function AppCard({ app, onConnect }: { app: CatalogApp; onConnect: () => void }) {
   return (
     <View className="min-h-[118px] gap-2.5 rounded-card border border-line bg-surface p-4">
       <View className="flex-row items-center gap-3">
@@ -231,37 +189,18 @@ function AppCard({
               .join(' · ') || `${app.tools} tools`}
           </Text>
         </View>
-        <CardAction
-          app={app}
-          busy={busy}
-          blocked={blocked}
-          waiting={waiting}
-          onConnect={onConnect}
-        />
+        <CardAction app={app} onConnect={onConnect} />
       </View>
       {app.description ? (
         <Text className="text-[13px] leading-5 text-muted" numberOfLines={2}>
           {app.description}
         </Text>
       ) : null}
-      {problem ? <Text className="text-[13px] leading-5 text-orange">{problem}</Text> : null}
     </View>
   );
 }
 
-function CardAction({
-  app,
-  busy,
-  blocked,
-  waiting,
-  onConnect,
-}: {
-  app: CatalogApp;
-  busy: boolean;
-  blocked: boolean;
-  waiting: boolean;
-  onConnect: () => void;
-}) {
+function CardAction({ app, onConnect }: { app: CatalogApp; onConnect: () => void }) {
   if (app.state === 'connected' || app.state === 'built_in' || app.state === 'via_sprites')
     return (
       <View className="flex-row items-center gap-1 rounded-full bg-success/15 px-2.5 py-1">
@@ -271,7 +210,7 @@ function CardAction({
         </Text>
       </View>
     );
-  if (app.state === 'linking' || waiting)
+  if (app.state === 'linking')
     return (
       <View className="flex-row items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1">
         <ActivityIndicator size="small" color="#097BFF" />
@@ -287,16 +226,13 @@ function CardAction({
   return (
     <Pressable
       onPress={onConnect}
-      disabled={busy || blocked}
       accessibilityRole="button"
       accessibilityLabel={`Connect ${app.name}`}
       className={cn(
         'flex-row items-center gap-1.5 rounded-full px-3.5 py-1.5 active:opacity-80',
-        app.state === 'failed' ? 'bg-orange/15' : 'bg-primary',
-        (busy || blocked) && 'opacity-60',
+        app.state === 'failed' ? 'bg-orange/15' : 'bg-primary web:hover:bg-primary/90',
       )}
     >
-      {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}
       <Text
         className={cn(
           'font-sans-medium text-[13px]',

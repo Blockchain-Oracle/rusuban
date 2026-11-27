@@ -6,12 +6,14 @@ import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway, invalidateGateway } from '../../core/gateway.ts';
+import { isCloud } from '../../core/mode.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
 import { setSourceOff, sourcesOff } from '../../core/sources.ts';
 import { scheduleTimer } from '../../core/timers.ts';
 import type { Db } from '../../db/client.ts';
 import { connectionsCache, type ItemSource, items } from '../../db/schema.ts';
 import { composioExecute } from '../../integrations/composio.ts';
+import { activeApp } from '../linked/linked.ts';
 import { forgetSource } from '../memory/memory.ts';
 import { serviceCalls } from '../usage/usage.ts';
 
@@ -287,12 +289,42 @@ const TOOLKIT: Record<string, 'gmail' | 'googlecalendar' | 'googledrive'> = {
   drive: 'googledrive',
 };
 
+/**
+ * Accounts that can also be connected in one tap through Composio (You → Apps), by the app's
+ * Composio slug: what a row that isn't set up offers instead of a trip to the installer.
+ */
+export const CONNECT_APP: Record<string, string> = {
+  gmail: 'gmail',
+  calendar: 'googlecalendar',
+  drive: 'googledrive',
+  box: 'box',
+  slack: 'slack',
+  github: 'github',
+};
+
+/** Check errors in plain words (a tool name and a stack trace mean nothing to the owner). */
+function plainNote(note: string | null | undefined): string | null {
+  if (!note) return null;
+  if (/no \w+ account connected/i.test(note)) return null;
+  if (/endpoint not allowed|not_allowed/i.test(note))
+    return 'Its connector doesn’t allow this yet.';
+  if (/401|403|unauthori[sz]ed|forbidden|invalid.*key|expired/i.test(note))
+    return 'Its sign-in or key was refused. Connect it again.';
+  if (/timeout|timed out|ECONN|fetch failed|5\d\d/i.test(note))
+    return 'It didn’t answer the last check.';
+  return note
+    .replace(/^Error:\s*/, '')
+    .replace(/^[A-Z0-9_]+:\s*/, '')
+    .slice(0, 140);
+}
+
 export function listConnections(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS'>) {
   const cache = db.select().from(connectionsCache).all();
   const byProvider = new Map(cache.map((c) => [c.provider, c]));
   const checks = getSetting<Record<string, CheckResult>>(db, CHECKS_SETTING) ?? {};
   const calls = serviceCalls(db);
   const off = new Set(sourcesOff(db));
+  const cloud = isCloud();
   const itemCounts = new Map<string, number>(
     db
       .select({ source: items.source, n: sql<number>`count(*)` })
@@ -309,10 +341,16 @@ export function listConnections(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS
     // Cloud workspace shares the Composio key, not anyone's accounts).
     const toolkit = TOOLKIT[c.id];
     const noAccount = Boolean(toolkit && config && !config.COMPOSIO_ACCOUNTS[toolkit]);
-    const state: ConnectionState = off.has(c.id)
-      ? 'off'
-      : !conn || noAccount
-        ? 'missing'
+    // An account connected under You → Apps (a Cloud agent has no Sprites connector of its own
+    // for Box, Slack or GitHub, and connects Gmail the same way) counts as connected here too.
+    const app = CONNECT_APP[c.id];
+    const linked = app ? activeApp(db, app) : undefined;
+    const missing = linked ? false : !conn || noAccount;
+    // With nothing to read, "not set up" (and its Connect button) beats "turned off here".
+    const state: ConnectionState = missing
+      ? 'missing'
+      : off.has(c.id)
+        ? 'off'
         : check && !check.ok && clock.now() - check.at < MS.day
           ? 'error'
           : 'connected';
@@ -323,18 +361,31 @@ export function listConnections(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS
       group: c.group,
       what: c.what,
       source: Boolean(c.source),
-      provider: c.provider,
+      provider: linked ? 'composio' : c.provider,
+      /** How it's reached: your own connector, Composio (an app you connected), or Rusuban Cloud's. */
+      via: linked
+        ? 'app'
+        : cloud && c.group !== 'accounts'
+          ? 'cloud'
+          : c.provider === 'composio'
+            ? 'composio'
+            : 'sprites',
       state,
+      /** The app it is under You → Apps when connected that way (disconnect goes through Apps). */
+      linkedApp: linked ? app : null,
+      /** Not set up but one tap away: the app to connect under You → Apps. */
+      connectApp: state === 'missing' ? (app ?? null) : null,
       connectionId: conn?.connectionId ?? null,
-      checkedAt: check?.at ?? conn?.checkedAt ?? null,
-      checkNote: check?.note ?? null,
+      checkedAt: state === 'missing' ? null : (check?.at ?? conn?.checkedAt ?? null),
+      checkNote: state === 'missing' ? null : plainNote(check?.note),
       lastUsedAt: used?.lastAt ?? null,
       callsThisMonth: used?.calls ?? 0,
       items: c.source ? (itemCounts.get(c.id) ?? 0) : 0,
-      /** The owner removes the connector itself from their Mac (their Sprites token). */
-      removeCommand: conn?.connectionId
-        ? `sprite api /v1/oauth/connections/${conn.connectionId} -- -X DELETE`
-        : null,
+      /** The owner removes the connector itself from their Mac (their Sprites token); never on Cloud. */
+      removeCommand:
+        !cloud && conn?.connectionId && !linked
+          ? `sprite api /v1/oauth/connections/${conn.connectionId} -- -X DELETE`
+          : null,
     };
   });
 }
