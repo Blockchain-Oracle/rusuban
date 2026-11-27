@@ -53,13 +53,23 @@ export function modelsFor(
       return { brain: p(ids.brain), fast: p(ids.fast) };
     }
     case 'ollama': {
-      const p = createOpenAICompatible({
+      // Ollama Cloud returns JSON to a schema (notes, why lines); the SDK only asks for it so.
+      const base = {
         name: 'ollama',
         baseURL,
         apiKey: PLACEHOLDER_KEY,
         includeUsage: true,
+        supportsStructuredOutputs: true,
+      };
+      const p = createOpenAICompatible(base);
+      // The fast writer answers without a thinking pass: measured on Ollama Cloud, 0.5–1.2 s instead
+      // of 2–30 s, same valid JSON (Kimi models keep theirs; without it they drop the schema).
+      const quick = createOpenAICompatible({
+        ...base,
+        transformRequestBody: (body) =>
+          /^kimi/.test(String(body.model)) ? body : { reasoning_effort: 'none', ...body },
       });
-      return { brain: p(ids.brain), fast: p(ids.fast) };
+      return { brain: p(ids.brain), fast: quick(ids.fast) };
     }
   }
 }

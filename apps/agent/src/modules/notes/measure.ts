@@ -31,7 +31,7 @@ import { type RelatedItem, relatedItems, writeItemNote } from './notes.ts';
  */
 
 /** Ollama Cloud models tried by default. */
-export const WRITER_CANDIDATES = ['glm-5.3', 'deepseek-v4.1-flash', 'kimi-k3'];
+export const WRITER_CANDIDATES = ['deepseek-v4.1-flash', 'gpt-oss:120b', 'glm-5.3', 'kimi-k3'];
 
 type WrappableModel = Parameters<typeof wrapLanguageModel>[0]['model'];
 interface Tokens {
