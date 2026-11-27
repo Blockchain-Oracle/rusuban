@@ -17,6 +17,7 @@ export interface Item {
   occurredAt: number;
   detail: Record<string, unknown>;
   bucket: 'pending' | 'needs_you' | 'can_wait' | 'ignore';
+  status?: 'open' | 'done' | 'hidden' | 'snoozed';
   urgency: number | null;
   why: string | null;
   triage: Record<string, unknown> | null;

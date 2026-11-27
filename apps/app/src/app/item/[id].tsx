@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowDownToLine, Check, Clock3, ExternalLink, EyeOff, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { MeetingPrep } from '@/components/meeting-prep';
@@ -33,9 +33,20 @@ export default function ItemDetailScreen() {
   );
 }
 
+/** Back where you came from; opened straight from a notification, Home. */
+const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
 function ItemDetail() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `done=1` comes from a notification's Done button: mark it done once, then show it.
+  const { id, done } = useLocalSearchParams<{ id: string; done?: string }>();
   const q = useItem(id);
+  const act = useItemAction();
+  const fired = useRef(false);
+  useEffect(() => {
+    if (done !== '1' || fired.current || !q.data) return;
+    fired.current = true;
+    if (q.data.status !== 'done') act.mutate({ ids: [q.data.id], action: 'done' });
+  }, [done, q.data, act]);
   const body = (
     <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
       <View className="flex-row items-center justify-between">
@@ -54,7 +65,7 @@ function ItemDetail() {
           <View />
         )}
         <Pressable
-          onPress={() => router.back()}
+          onPress={close}
           hitSlop={12}
           accessibilityLabel="Close"
           className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
@@ -62,6 +73,12 @@ function ItemDetail() {
           <X size={18} color="#A3A3A3" />
         </Pressable>
       </View>
+      {done === '1' && q.data ? (
+        <View className="flex-row items-center gap-2 rounded-tile bg-success/10 px-3 py-2.5">
+          <Check size={15} color="#2BB673" strokeWidth={2.4} />
+          <Text className="text-[14px] text-ink">Marked done.</Text>
+        </View>
+      ) : null}
       {q.data ? <Detail item={q.data} /> : null}
       {q.isError ? (
         q.error instanceof ApiError && q.error.status === 404 ? (
@@ -84,11 +101,7 @@ function ItemDetail() {
   if (Platform.OS !== 'web') return <View className="flex-1 bg-canvas">{body}</View>;
   return (
     <View className="flex-1 flex-row">
-      <Pressable
-        onPress={() => router.back()}
-        className="flex-1 bg-black/40"
-        accessibilityLabel="Close"
-      />
+      <Pressable onPress={close} className="flex-1 bg-black/40" accessibilityLabel="Close" />
       <View className="w-full max-w-[560px] border-l border-line bg-canvas shadow-2xl">{body}</View>
     </View>
   );
@@ -114,8 +127,7 @@ function Detail({ item }: { item: Item }) {
     attendees?: string[];
     description?: string;
   };
-  const done = (a: Parameters<typeof act.mutate>[0]) =>
-    act.mutate(a, { onSuccess: () => router.back() });
+  const done = (a: Parameters<typeof act.mutate>[0]) => act.mutate(a, { onSuccess: close });
   const ask = () =>
     router.replace({ pathname: '/chat/[id]', params: { id: randomUUID(), item: item.id } });
   const chip = BUCKET_CHIP[item.bucket];
@@ -211,9 +223,7 @@ function Detail({ item }: { item: Item }) {
           <Action
             icon={ArrowDownToLine}
             label="This can wait"
-            onPress={() =>
-              move.mutate({ id: item.id, bucket: 'can_wait' }, { onSuccess: () => router.back() })
-            }
+            onPress={() => move.mutate({ id: item.id, bucket: 'can_wait' }, { onSuccess: close })}
           />
         ) : null}
         <Action

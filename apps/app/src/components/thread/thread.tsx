@@ -173,6 +173,15 @@ export function Thread({
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const input = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [attached, setAttached] = useState(itemId);
+  // A notification's Reply opens Home with its item: attach it and put the cursor in the composer.
+  const seededItem = useRef(itemId);
+  useEffect(() => {
+    if (itemId && itemId !== seededItem.current) {
+      seededItem.current = itemId;
+      setAttached(itemId);
+    }
+    if (itemId) setTimeout(() => input.current?.focus(), 300);
+  }, [itemId]);
 
   const ask = (words: string, item?: string) => {
     setText(words);

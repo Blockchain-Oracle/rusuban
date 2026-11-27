@@ -32,7 +32,8 @@ const timeOf = (iso: string) =>
 export default function Home() {
   const { width } = useWindowDimensions();
   // Work's New menu opens Home with a starter's key; the composer starts with its words.
-  const { starter } = useLocalSearchParams<{ starter?: string }>();
+  // A web notification's Reply opens Home with `item`: the composer starts with it attached.
+  const { starter, item } = useLocalSearchParams<{ starter?: string; item?: string }>();
   const history = useHistory(AGENT_THREAD);
   const wide = Platform.OS === 'web' && width >= RAIL_MIN;
   const rows = history.data?.items ?? [];
@@ -50,6 +51,7 @@ export default function Home() {
                 times={times}
                 starters
                 prompt={starterText(starter)}
+                itemId={item}
                 width={760}
                 header={<HomeHeader />}
                 empty={<FirstRun />}
