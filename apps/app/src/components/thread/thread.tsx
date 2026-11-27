@@ -406,6 +406,10 @@ export function Thread({
     }
   }, [history.data, busy, chat]);
   const [text, setText] = useState(prompt ?? '');
+  // The latest words, read at send time: Enter right after a paste can arrive before React has
+  // re-rendered with them, and the closure's `text` would still be the old (empty) value.
+  const latest = useRef(text);
+  latest.current = text;
   // A new starter (from Work's New, or a note's chip) refills the composer even if Home is open.
   // `promptKey` changes on every tap, so the same starter twice still refills.
   const seeded = useRef(`${prompt}|${promptKey ?? ''}`);
@@ -459,7 +463,7 @@ export function Thread({
   };
   const send = () => {
     // A file on its own still sends: the agent reads it and says what it is.
-    const t = text.trim() || (file ? 'Read this file.' : '');
+    const t = latest.current.trim() || (file ? 'Read this file.' : '');
     if (!t || busy || uploading) return;
     setText('');
     play('send');
@@ -640,7 +644,10 @@ export function Thread({
           <TextInput
             ref={input}
             value={text}
-            onChangeText={setText}
+            onChangeText={(v) => {
+              latest.current = v;
+              setText(v);
+            }}
             placeholder="Ask your agent anything…"
             placeholderTextColor="#A3A3A3"
             multiline
