@@ -96,10 +96,13 @@ export function apiRoutes(deps: Deps) {
    * break clients that parse every event).
    */
   app.get('/stream', (c) => {
-    const asked = Number(c.req.query('after') ?? c.req.header('last-event-id') ?? 0) || 0;
+    const newest = latestSeq(db, GLOBAL_STREAM);
+    // `latest`: a client that has just read everything follows from the end (replaying a week of
+    // events into a fresh page made it reload every screen hundreds of times).
+    const raw = c.req.query('after') ?? c.req.header('last-event-id') ?? '0';
+    const asked = raw === 'latest' ? newest : Number(raw) || 0;
     // A cursor ahead of the log (after a Rewind restored an older database) would wait forever
     // for numbers that were reused; the client is told to reload and follows from the end.
-    const newest = latestSeq(db, GLOBAL_STREAM);
     const reset = asked > newest;
     const after = reset ? newest : asked;
     return streamSSE(c, async (stream) => {

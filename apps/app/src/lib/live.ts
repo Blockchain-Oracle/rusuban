@@ -56,48 +56,67 @@ function chimeIfNew(id: string, createdAt: unknown) {
   if (typeof createdAt === 'number' && Date.now() - createdAt < 30_000) play('notify');
 }
 
+/**
+ * Invalidations from the live feed, gathered for a moment and sent once per query: a burst of
+ * events (catching up after sleep, a run's many steps) then costs one reload per screen, not
+ * one per event.
+ */
+const pendingKeys = new Map<string, readonly unknown[]>();
+let flushTimer: ReturnType<typeof setTimeout> | undefined;
+const FLUSH_MS = 150;
+function invalidate(queryKey: readonly unknown[]) {
+  pendingKeys.set(JSON.stringify(queryKey), queryKey);
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = undefined;
+    const keys = [...pendingKeys.values()];
+    pendingKeys.clear();
+    for (const key of keys) void queryClient.invalidateQueries({ queryKey: key as unknown[] });
+  }, FLUSH_MS);
+}
+
 function apply(event: string, payload: unknown) {
   // Inside the Mac app: notes and cards become native notifications (lib/desktop.ts).
   desktopEvent(event, payload);
   // Anything that moves a piece of work moves the Tasks panel too.
-  if (WORK_EVENTS.has(event)) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+  if (WORK_EVENTS.has(event)) invalidate(['tasks']);
   switch (event) {
     case 'approval': {
       const a = payload as Row & { status: string };
       queryClient.setQueryData(['approval', a.id], a);
       if (a.status === 'pending') chimeIfNew(a.id, a.createdAt);
-      void queryClient.invalidateQueries({ queryKey: ['case'] });
-      void queryClient.invalidateQueries({ queryKey: ['errand'] });
-      void queryClient.invalidateQueries({ queryKey: ['call'] });
-      void queryClient.invalidateQueries({ queryKey: ['code-task'] });
-      void queryClient.invalidateQueries({ queryKey: ['mini-app'] });
+      invalidate(['case']);
+      invalidate(['errand']);
+      invalidate(['call']);
+      invalidate(['code-task']);
+      invalidate(['mini-app']);
       // Rule and device cards change the Rules and Devices screens.
-      void queryClient.invalidateQueries({ queryKey: ['you'] });
+      invalidate(['you']);
       queryClient.setQueryData<{ items: Row[] }>(['approvals', 'pending'], (old) => {
         const items = (old?.items ?? []).filter((x) => x.id !== a.id);
         return { items: a.status === 'pending' ? [a, ...items] : items };
       });
-      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      invalidate(['home']);
       break;
     }
     case 'item': {
       // An open detail panel follows changes made on another device.
       const it = payload as { id?: string };
       if (it.id) queryClient.setQueryData(['item', it.id], payload);
-      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      invalidate(['home']);
       break;
     }
     case 'brief':
-      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      invalidate(['home']);
       break;
     case 'research':
       // The prefix covers the list and every open brief.
-      void queryClient.invalidateQueries({ queryKey: ['research'] });
+      invalidate(['research']);
       break;
     case 'errand': {
       const e = payload as { id?: string };
-      if (e.id) void queryClient.invalidateQueries({ queryKey: ['errand', e.id] });
-      void queryClient.invalidateQueries({ queryKey: ['errands'] });
+      if (e.id) invalidate(['errand', e.id]);
+      invalidate(['errands']);
       break;
     }
     case 'code_task': {
@@ -110,7 +129,7 @@ function apply(event: string, payload: unknown) {
         moved = old.task.status !== t.status;
         return { ...old, task: { ...old.task, ...t } };
       });
-      if (moved) void queryClient.invalidateQueries({ queryKey: ['code-task', t.id] });
+      if (moved) invalidate(['code-task', t.id]);
       queryClient.setQueryData<{ items: Row[] }>(['code-tasks'], (old) =>
         old
           ? {
@@ -133,7 +152,7 @@ function apply(event: string, payload: unknown) {
           return { ...old, app: { ...old.app, ...a } };
         },
       );
-      if (moved) void queryClient.invalidateQueries({ queryKey: ['mini-app', a.id] });
+      if (moved) invalidate(['mini-app', a.id]);
       queryClient.setQueryData<{ items: Row[] }>(['mini-apps'], (old) =>
         old
           ? {
@@ -147,73 +166,72 @@ function apply(event: string, payload: unknown) {
     }
     case 'watcher': {
       const w = payload as { id?: string };
-      if (w.id) void queryClient.invalidateQueries({ queryKey: ['watcher', w.id] });
-      void queryClient.invalidateQueries({ queryKey: ['watchers'] });
+      if (w.id) invalidate(['watcher', w.id]);
+      invalidate(['watchers']);
       break;
     }
     case 'call': {
       const k = payload as { id?: string; caseId?: string | null };
-      if (k.id) void queryClient.invalidateQueries({ queryKey: ['call', k.id] });
-      if (k.caseId) void queryClient.invalidateQueries({ queryKey: ['case', k.caseId] });
-      void queryClient.invalidateQueries({ queryKey: ['calls'] });
+      if (k.id) invalidate(['call', k.id]);
+      if (k.caseId) invalidate(['case', k.caseId]);
+      invalidate(['calls']);
       break;
     }
     case 'case': {
       const c = payload as { id?: string };
-      if (c.id) void queryClient.invalidateQueries({ queryKey: ['case', c.id] });
-      void queryClient.invalidateQueries({ queryKey: ['cases'] });
-      void queryClient.invalidateQueries({ queryKey: ['money'] });
+      if (c.id) invalidate(['case', c.id]);
+      invalidate(['cases']);
+      invalidate(['money']);
       break;
     }
     case 'activity':
-      void queryClient.invalidateQueries({ queryKey: ['activity'] });
-      void queryClient.invalidateQueries({ queryKey: ['home'] });
-      void queryClient.invalidateQueries({ queryKey: ['you'] });
+      invalidate(['activity']);
+      invalidate(['home']);
+      invalidate(['you']);
       break;
     case 'routine':
-      void queryClient.invalidateQueries({ queryKey: ['you', 'routines'] });
+      invalidate(['you', 'routines']);
       break;
     case 'memory':
-      void queryClient.invalidateQueries({ queryKey: ['you', 'memory'] });
-      void queryClient.invalidateQueries({ queryKey: ['you', 'summary'] });
+      invalidate(['you', 'memory']);
+      invalidate(['you', 'summary']);
       break;
     case 'rule':
-      void queryClient.invalidateQueries({ queryKey: ['you', 'rules'] });
+      invalidate(['you', 'rules']);
       break;
     case 'payments':
-      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+      invalidate(['payments']);
       break;
     case 'apps':
-      void queryClient.invalidateQueries({ queryKey: ['apps'] });
-      void queryClient.invalidateQueries({ queryKey: ['you', 'summary'] });
+      invalidate(['apps']);
+      invalidate(['you', 'summary']);
       // Box, Slack or GitHub connected as an app also show as connected under Connections.
-      void queryClient.invalidateQueries({ queryKey: ['you', 'connections'] });
+      invalidate(['you', 'connections']);
       break;
     case 'connections':
-      void queryClient.invalidateQueries({ queryKey: ['you', 'connections'] });
-      void queryClient.invalidateQueries({ queryKey: ['you', 'memory'] });
+      invalidate(['you', 'connections']);
+      invalidate(['you', 'memory']);
       break;
     case 'rewind':
       void queryClient.invalidateQueries();
       break;
     case 'conversation':
       // A thread deleted on another device leaves every list.
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      invalidate(['conversations']);
       break;
     case 'run':
     case 'message': {
       const p = payload as { conversationId?: string };
-      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      invalidate(['conversations']);
       // A run starting or ending in the agent thread changes which notes say "Preparing…".
-      if (event === 'run') void queryClient.invalidateQueries({ queryKey: ['preparing'] });
-      if (p.conversationId)
-        void queryClient.invalidateQueries({ queryKey: ['messages', p.conversationId] });
+      if (event === 'run') invalidate(['preparing']);
+      if (p.conversationId) invalidate(['messages', p.conversationId]);
       break;
     }
     case 'ready':
       if ((payload as { reset?: boolean }).reset) void queryClient.invalidateQueries();
       // Cards are what the owner acts on: after any gap, read the waiting ones fresh.
-      else void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      else invalidate(['approvals']);
       break;
   }
 }
@@ -235,7 +253,13 @@ export function useLiveFeed() {
       if (!active) return;
       controller = new AbortController();
       try {
-        const res = await openStream(agent, `/api/stream?after=${lastSeq}`, controller.signal);
+        // A fresh page has just read everything, so it follows from the end of the log; after a
+        // drop it picks up from the last event it saw.
+        const res = await openStream(
+          agent,
+          `/api/stream?after=${lastSeq || 'latest'}`,
+          controller.signal,
+        );
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
         attempt = 0;
         const reader = res.body.getReader();
