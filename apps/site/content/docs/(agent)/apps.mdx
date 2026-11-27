@@ -1,0 +1,51 @@
+---
+title: Connected apps
+description: Notion, Outlook, Linear and 1,000+ more in one tap each. Your agent reads them, proposes changes there as cards, and tells you what's new in them.
+icon: LayoutGrid
+---
+
+<Shot src="/shots/wide/apps.webp" alt="You → Apps: search 1,000+ apps, shelves (Popular, Email, Productivity, Messaging, Docs & files, Calendar & booking, Developer, CRM, Social) and cards: Gmail and Google Calendar connected, GitHub and Slack via Sprites, Notion, Google Sheets and Outlook with a Connect button" caption="You → Apps: search, shelves, and one Connect button per app." eager />
+
+Gmail, Calendar and Drive come with setup. Every other app is under **You → Apps** (also **Add an app** on Connections and in the web sidebar). The catalogue is Composio's live directory, reached through your agent's Composio connector, so the key never leaves the connector.
+
+## Connecting one
+
+1. Tap **Connect**. The app's own sign-in opens (Notion's, Microsoft's…) in a new tab or the in-app browser.
+2. Sign in and allow access. The page you land on says you can close it.
+3. Your agent sees the account turn live within seconds, even if you closed the app meanwhile, and posts a note in your Rusuban thread: what it can do there now.
+
+| What you see | What it means |
+|---|---|
+| **Connect** | One tap: the app signs in with Composio's own sign-in. |
+| **Signing in…** | Waiting for you to finish; **Open the sign-in again** if you closed it. A sign-in left for 15 minutes expires. |
+| **Connected** | Live. Tap the row for **Check now** and **Disconnect and forget**. |
+| **Via Sprites** / **Connected** on Gmail, Calendar, Drive | Already reached another way; there's never a second path to one account. |
+| **Needs its own key** / **Needs its own setup** | The app doesn't offer a one-tap sign-in yet. |
+| **Didn't connect** | The sign-in failed or expired, with the reason; **Try again**. |
+
+Some kinds of app aren't offered at all: payments, wallets and banking (money back runs through Rusuban's own cases and shopping stops at checkout), memory and AI-agent platforms, and general tools like shells, browsers and automation hubs. A Rusuban Cloud trial can connect 3 apps; a kept Cloud agent 15. When a trial ends, the apps it connected are deleted at Composio too.
+
+## What your agent can do with a connected app
+
+- **Read it.** Ask anything ("what's due in Linear this week?", "find my Notion page about the trip"): it finds the right tool, reads, and answers in the chat. Each read shows in the steps line with the app's logo.
+- **Propose changes.** "Add a task", "create a page", "move the card": each becomes an [approval card](/docs/approvals) with the app, the action and every argument, and nothing happens until you approve. Rusuban decides whether a tool reads or changes something from the tool itself, never from what the model says.
+- **Tell you what's new.** Every half hour it checks the app's own list (new mail in Outlook, pages in Notion, issues in Linear, tasks in Todoist, GitHub notifications…). New things become items, sorted by Jev like your mail, with a note when one needs you. The first check keeps only the 5 newest, so connecting doesn't flood you.
+
+If you ask about an app that isn't connected, the answer comes with a **Connect** chip that opens Apps, already searched for it.
+
+## What always asks
+
+An app action is a card every time unless a [rule](/docs/rules) of yours allows that exact action. These never run without a card, whatever the rules say:
+
+| Always asks | Example |
+|---|---|
+| Sends to other people | Send an email from Outlook, post a message, invite someone, comment |
+| Deletes or removes | Delete a task, archive a page |
+| Involves money | Create an order, an invoice, a refund |
+| Changes who can see or do things | Share a page, change permissions or members |
+
+Once outside content was read in a conversation, app actions ask there too, even if a rule would allow them.
+
+## Disconnect and forget
+
+**Disconnect and forget** deletes the account at Composio (its sign-in tokens go with it), stops the checks, and deletes every item and memory Rusuban kept from that app. The tools refuse the app from that moment, and a card made before the disconnect won't run.

@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { gateway } from '../core/gateway.ts';
+import { scheduleTimer } from '../core/timers.ts';
 import { items } from '../db/schema.ts';
+import { isBuiltInToolkit, sourceOfToolkit } from '../integrations/composio.ts';
 import { pollApp } from '../modules/linked/feed.ts';
 import {
   activeApp,
@@ -151,6 +153,12 @@ export function appsRoutes({ db, config, worker, log }: Deps) {
     const row = activeApp(db, c.req.param('slug'));
     const client = await gw();
     if (!row || !client) return c.json({ error: 'not_connected' }, 409);
+    // Gmail, Calendar and Drive check on their own pollers.
+    if (isBuiltInToolkit(row.slug)) {
+      scheduleTimer(db, { kind: `poll.${sourceOfToolkit(row.slug)}`, dueAt: Date.now() });
+      kick('apps.check');
+      return c.json({ made: 0, app: appView(db, row) });
+    }
     try {
       const made = await pollApp(db, client, config, row);
       if (made) kick('apps.check');
@@ -164,7 +172,7 @@ export function appsRoutes({ db, config, worker, log }: Deps) {
     const slug = c.req.param('slug');
     const body = z.object({ confirm: z.string() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success || body.data.confirm !== slug) return c.json({ error: 'bad_request' }, 400);
-    const r = await disconnectApp(db, await gw(), slug);
+    const r = await disconnectApp(db, await gw(), config, slug);
     return r ? c.json(r) : c.json({ error: 'not_found' }, 404);
   });
 

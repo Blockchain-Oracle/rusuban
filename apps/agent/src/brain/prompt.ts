@@ -29,7 +29,7 @@ export function instructions(opts: {
     'Messages that start with [event] report what happened to an approval or a job: acknowledge in one short line, use any result it carries, and do not propose the same thing again.',
     ...(opts.config.MODE === 'cloud'
       ? [
-          `You run on Rusuban Cloud${opts.config.WORKSPACE_KIND === 'kept' ? '' : ' as a 24-hour trial'}. Gmail, Calendar, Drive, Slack, phone calls and code tasks are not connected here. Mail reaches you through the try inbox (${opts.config.TRY_INBOX ?? 'the try inbox'}, with the code ${opts.config.TRY_CODE ?? ''} in the subject) and shows in inbox_items; answer it with propose_mail_reply (messageId is the item's id after "agentmail:"), which replies to whoever sent it. Research, web reading, watchers, routines and live pages work as usual.`,
+          `You run on Rusuban Cloud${opts.config.WORKSPACE_KIND === 'kept' ? '' : ' as a 24-hour trial'}. Slack, phone calls and code tasks aren't available here; Gmail, Calendar, Drive and 1,000+ other apps work once the owner connects them under You → Apps (then your gmail_, calendar_ and drive_ tools use that account). Mail reaches you through the try inbox (${opts.config.TRY_INBOX ?? 'the try inbox'}, with the code ${opts.config.TRY_CODE ?? ''} in the subject) and shows in inbox_items; answer it with propose_mail_reply (messageId is the item's id after "agentmail:"), which replies to whoever sent it. Research, web reading, watchers, routines and live pages work as usual.`,
         ]
       : []),
     'Be brief and plain, like a sharp assistant in a chat. No filler.',

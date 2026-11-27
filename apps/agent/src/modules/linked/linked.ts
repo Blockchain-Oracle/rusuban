@@ -12,7 +12,7 @@ import { scheduleTimer } from '../../core/timers.ts';
 import { onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { items, type LinkedAppStatus, linkedApps, timers } from '../../db/schema.ts';
-import { isBuiltInToolkit } from '../../integrations/composio.ts';
+import { isBuiltInToolkit, sourceOfToolkit } from '../../integrations/composio.ts';
 import {
   accountStatus,
   type CatalogEntry,
@@ -190,7 +190,7 @@ export async function startLink(
         set: { ...base, status: 'linking', accountId: null },
       })
       .run();
-    return { app: activate(db, slug) };
+    return { app: activate(db, config, slug) };
   }
   const authConfigId = await ensureAuthConfig(gw, slug);
   const link = await linkAccount(gw, {
@@ -218,8 +218,23 @@ export async function startLink(
   return { app: linkedApp(db, slug) as LinkedApp };
 }
 
+/**
+ * Gmail, Calendar or Drive connected here (a Cloud agent has no installer to do it) runs on the
+ * same paths as the installer's accounts: its account goes into the running config, so the Gmail
+ * tools, pollers, money scan and send cards all use it. At boot `restoreLinkedAccounts` puts it back.
+ */
+function useAsBuiltIn(config: Config, slug: string, accountId: string | null): void {
+  if (!isBuiltInToolkit(slug)) return;
+  if (accountId) config.COMPOSIO_ACCOUNTS[slug] = accountId;
+  else delete config.COMPOSIO_ACCOUNTS[slug];
+}
+
+export function restoreLinkedAccounts(db: Db, config: Config): void {
+  for (const a of activeApps(db)) if (a.accountId) useAsBuiltIn(config, a.slug, a.accountId);
+}
+
 /** The account is live: it becomes a source, the poller starts, and the agent says so. */
-function activate(db: Db, slug: string): LinkedApp {
+function activate(db: Db, config: Config, slug: string): LinkedApp {
   const row = touch(db, slug, {
     status: 'active',
     connectedAt: clock.now(),
@@ -227,8 +242,12 @@ function activate(db: Db, slug: string): LinkedApp {
     statusReason: null,
     feed: { tool: null, args: {}, seen: [], lastAt: null, lastError: null },
   });
-  setSourceOff(db, slug, false);
-  scheduleTimer(db, { kind: 'poll.app', ref: slug, dueAt: clock.now() + 5 * MS.second });
+  const source = sourceOfToolkit(slug);
+  setSourceOff(db, source, false);
+  if (isBuiltInToolkit(slug)) {
+    useAsBuiltIn(config, slug, row.accountId);
+    scheduleTimer(db, { kind: `poll.${source}`, dueAt: clock.now() + 5 * MS.second });
+  } else scheduleTimer(db, { kind: 'poll.app', ref: slug, dueAt: clock.now() + 5 * MS.second });
   recordActivity(db, {
     kind: 'app_connected',
     title: `Connected ${row.name}`,
@@ -263,7 +282,7 @@ export async function refreshLink(
       status: 'failed',
       statusReason: 'That sign-in belongs to someone else.',
     });
-  if (s.status === 'ACTIVE') return activate(db, slug);
+  if (s.status === 'ACTIVE') return activate(db, config, slug);
   if (STOPPED.has(s.status))
     return touch(db, slug, {
       status: s.status === 'EXPIRED' ? 'expired' : 'failed',
@@ -294,11 +313,14 @@ export async function cancelLink(db: Db, gw: GatewayClient, slug: string): Promi
 export async function disconnectApp(
   db: Db,
   gw: GatewayClient | null,
+  config: Config,
   slug: string,
 ): Promise<{ items: number; memories: number; composio: 'deleted' | 'kept' } | null> {
   const row = linkedApp(db, slug);
   if (!row || row.status === 'removed') return null;
-  setSourceOff(db, slug, true);
+  const source = sourceOfToolkit(slug);
+  setSourceOff(db, source, true);
+  useAsBuiltIn(config, slug, null);
   let composio: 'deleted' | 'kept' = 'deleted';
   if (row.accountId && gw) {
     try {
@@ -307,8 +329,8 @@ export async function disconnectApp(
       composio = 'kept';
     }
   } else if (row.accountId) composio = 'kept';
-  const memories = await forgetSource(db, gw, slug);
-  const removed = db.delete(items).where(eq(items.source, slug)).run().changes;
+  const memories = await forgetSource(db, gw, source);
+  const removed = db.delete(items).where(eq(items.source, source)).run().changes;
   db.update(timers)
     .set({ doneAt: clock.now(), claimedAt: null })
     .where(

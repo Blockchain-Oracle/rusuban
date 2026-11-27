@@ -20,6 +20,7 @@ import { wireCode } from './modules/code/code.ts';
 import { wireErrands } from './modules/errands/errands.ts';
 import { ensureBriefTimer } from './modules/items/brief.ts';
 import { sweepCodeRules } from './modules/items/triage.ts';
+import { restoreLinkedAccounts } from './modules/linked/linked.ts';
 import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.ts';
 import { ensureMoneyTimers } from './modules/money/scan.ts';
 import { ensureAgentThreadAtBoot } from './modules/notes/start.ts';
@@ -31,6 +32,8 @@ const db = openDb(dbFile(config.DATA_DIR));
 const log = (msg: string) => console.log(msg);
 setFallbackZone(config.OWNER_TIMEZONE);
 loadSourcesOff(db);
+// Gmail, Calendar or Drive connected under You → Apps run on the installer's paths.
+restoreLinkedAccounts(db, config);
 
 const command = process.argv[2];
 if (command) process.exit(await runCli(db, config, process.argv.slice(2)));

@@ -8,7 +8,7 @@ import { offNow } from '../../core/sources.ts';
 import { onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { type AppFeed, linkedApps } from '../../db/schema.ts';
-import { composioExecute } from '../../integrations/composio.ts';
+import { composioExecute, isBuiltInToolkit } from '../../integrations/composio.ts';
 import { findTools, getTool } from '../../integrations/composio-apps.ts';
 import { clip, minutes, toMs } from '../items/sources.ts';
 import { markPoll, upsertItem } from '../items/store.ts';
@@ -245,7 +245,8 @@ export async function pollApp(
 
 onTimer('poll.app', async (timer, ctx) => {
   const app = activeApp(ctx.db, timer.ref);
-  if (!app || offNow(app.slug)) return undefined;
+  // Gmail, Calendar and Drive have their own pollers.
+  if (!app || offNow(app.slug) || isBuiltInToolkit(app.slug)) return undefined;
   const gw = await gateway(ctx.db, ctx.log);
   if (!gw) return minutes(APPS.pollMinutes);
   try {
