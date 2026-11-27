@@ -9,9 +9,11 @@
   },
   "dependencies": {
     "@rusuban/shared": "workspace:*",
-    "@upstash/qstash": "2.13.0"
+    "@upstash/qstash": "2.13.0",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
+    "@types/qrcode": "1.5.5",
     "esbuild": "0.28.2"
   }
 }

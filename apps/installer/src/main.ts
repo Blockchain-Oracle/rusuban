@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { SPRITE, TICK } from '@rusuban/shared';
 import { Client as QStashClient } from '@upstash/qstash';
+import QRCode from 'qrcode';
 import {
   COMPOSIO_TOOLKITS,
   COMPOSIO_USER_ID,
@@ -1447,15 +1448,25 @@ async function pairFirstDevice(state: State): Promise<void> {
     return;
   }
   ok('pairing code ready (works once, for 10 minutes)');
-  console.log(`\n    Agent:  ${bold(state.agentUrl ?? '(URL unknown)')}`);
-  console.log(`    Code:   ${bold(code)}\n`);
-  info(
-    'Open Rusuban (web, iPhone or Android) → Connect your agent → paste the address and the code.',
+  const app = siteInfo(repoRoot()).app;
+  // The code rides in the link's #fragment, so it never reaches a server log.
+  const link =
+    app && state.agentUrl
+      ? `${app.replace(/\/$/, '')}/connect#a=${encodeURIComponent(state.agentUrl)}&c=${code}`
+      : null;
+  if (link) {
+    console.log(`\n    Scan with your phone's camera (or open the link on this computer):\n`);
+    const qr = await QRCode.toString(link, {
+      type: 'terminal',
+      small: true,
+      errorCorrectionLevel: 'M',
+    });
+    console.log(qr.replace(/^/gm, '    '));
+    console.log(`    ${bold(link)}\n`);
+  }
+  console.log(
+    `    By hand: agent ${bold(state.agentUrl ?? '(URL unknown)')} · code ${bold(code)}\n`,
   );
-  if (state.agentUrl)
-    info(
-      `On a phone with the app: rusuban://connect?url=${encodeURIComponent(state.agentUrl)}&code=${code}`,
-    );
 }
 
 /**

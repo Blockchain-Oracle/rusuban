@@ -279,7 +279,13 @@ importers:
       '@upstash/qstash':
         specifier: 2.13.0
         version: 2.13.0
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
     devDependencies:
+      '@types/qrcode':
+        specifier: 1.5.5
+        version: 1.5.5
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
