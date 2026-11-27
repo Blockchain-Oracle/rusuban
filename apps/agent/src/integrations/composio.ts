@@ -4,11 +4,13 @@ import { offNow } from '../core/sources.ts';
 
 /**
  * Composio tool execution through the gateway (a Custom API connector named "composio",
- * prefix /api/v3.1, envelope {data, successful, error, log_id}). Connected account ids come from
- * the agent config (written by the installer), because the Sprite cannot list accounts.
+ * prefix /api/v3.1, envelope {data, successful, error, log_id}). Gmail, Calendar and Drive use the
+ * accounts the installer wrote into the config; every other app passes the account id the agent
+ * stored when the owner connected it (never one a model supplied).
  */
 
-export type ComposioToolkit = 'gmail' | 'googlecalendar' | 'googledrive';
+export type BuiltInToolkit = 'gmail' | 'googlecalendar' | 'googledrive';
+export type ComposioToolkit = BuiltInToolkit | (string & {});
 
 export interface ComposioResult<T = unknown> {
   data?: T;
@@ -33,24 +35,30 @@ export interface ComposioCall {
   args: Record<string, unknown>;
   /** 0 for anything that changes the outside world (an executor retry could send twice). */
   retries: 0 | 1;
+  /** The connected account of an app linked in Rusuban (built-ins come from the config). */
+  account?: string;
 }
 
-/** The Rusuban source each toolkit belongs to (Connections can switch one off). */
-const TOOLKIT_SOURCE: Record<ComposioToolkit, string> = {
+/** The Rusuban source each built-in toolkit belongs to; a linked app is its own source. */
+const TOOLKIT_SOURCE: Record<BuiltInToolkit, string> = {
   gmail: 'gmail',
   googlecalendar: 'calendar',
   googledrive: 'drive',
 };
+
+export const isBuiltInToolkit = (t: string): t is BuiltInToolkit => t in TOOLKIT_SOURCE;
+export const sourceOfToolkit = (t: string) => (isBuiltInToolkit(t) ? TOOLKIT_SOURCE[t] : t);
 
 export async function composioExecute<T = unknown>(
   gw: GatewayClient,
   config: Config,
   call: ComposioCall,
 ): Promise<T> {
-  const source = TOOLKIT_SOURCE[call.toolkit];
+  const source = sourceOfToolkit(call.toolkit);
   if (offNow(source))
     throw new ComposioError(call.slug, `${source} is disconnected in Rusuban (Connections)`);
-  const account = config.COMPOSIO_ACCOUNTS[call.toolkit];
+  const account =
+    call.account ?? (isBuiltInToolkit(call.toolkit) ? config.COMPOSIO_ACCOUNTS[call.toolkit] : '');
   if (!account) throw new ComposioError(call.slug, `no ${call.toolkit} account connected`);
   const res = await gw.json<ComposioResult<T>>('composio', `/api/v3.1/tools/execute/${call.slug}`, {
     method: 'POST',

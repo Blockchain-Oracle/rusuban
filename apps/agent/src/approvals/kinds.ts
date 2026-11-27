@@ -14,6 +14,7 @@ import {
   placeCall,
 } from '../integrations/elevenlabs.ts';
 import { appPublishKind, appShareKind, codePrKind } from './kinds-code.ts';
+import { linkedActionKind } from './kinds-linked.ts';
 import { agentmailReplyKind } from './kinds-visitor.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
 
@@ -52,6 +53,8 @@ export interface ActionKind<A extends Record<string, unknown> = Record<string, u
   kind: string;
   /** Verb phrase for cards and activity: "Send an email". */
   title: string;
+  /** A title that depends on the arguments ("Create a page in Notion"); `title` otherwise. */
+  titleOf?: (a: A) => string;
   schema: z.ZodType<A>;
   /** Floor reason when this action must always ask (money, calls, deletes, new recipients…). */
   floor?: (a: A) => string | null;
@@ -710,6 +713,7 @@ export const ACTION_KINDS = new Map<string, ActionKind>(
     erase(appPublishKind),
     erase(appShareKind),
     erase(agentmailReplyKind),
+    erase(linkedActionKind),
   ].map((k) => [k.kind, k]),
 );
 

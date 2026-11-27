@@ -78,6 +78,30 @@ export const POLL_MINUTES = {
   agentmail: 5,
 } as const;
 
+/**
+ * Apps connected through Composio (R3): the catalogue, linking an account, the generic poller
+ * that turns what is new in an app into items, and how much one agent may connect.
+ */
+export const APPS = {
+  /** Toolkits per catalogue page. */
+  pageSize: 30,
+  /** Catalogue pages and tool lists are cached this long (Composio's rate limit is per minute). */
+  cacheMs: 60 * MS.minute,
+  /** A link the owner never finished is dropped after this. */
+  linkTtlMs: 15 * MS.minute,
+  /** How often a connected app is checked for what is new. */
+  pollMinutes: 30,
+  /** The first check keeps only this many of the newest things (the rest count as already seen). */
+  firstPollKeep: 5,
+  /** Ids remembered per app so a thing is never an item twice. */
+  seenMax: 400,
+  /** Tools shown per find_app_tool call, and arguments described per tool. */
+  findLimit: 6,
+  argsShown: 12,
+  /** Apps one agent may have connected: a Cloud trial, a kept Cloud agent, your own. */
+  maxConnected: { trial: 3, kept: 15, own: 50 },
+} as const;
+
 export const WATCHER_MIN_CADENCE_MINUTES = 15;
 export const ITEM_HIDE_DAYS = 30;
 

@@ -23,6 +23,7 @@ import { onDrain, type WorkerContext } from '../core/worker.ts';
 import type { Db } from '../db/client.ts';
 import { conversations, messages, runs } from '../db/schema.ts';
 import { getItem } from '../modules/items/store.ts';
+import { activeApps } from '../modules/linked/linked.ts';
 import { recall } from '../modules/memory/memory.ts';
 import { reportJob } from '../modules/notes/notes.ts';
 import { overLimit } from '../modules/usage/usage.ts';
@@ -416,7 +417,13 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       new ToolLoopAgent({
         model,
         instructions:
-          instructions({ config, ownerName, now: new Date(clock.now()), delimiter }) +
+          instructions({
+            config,
+            ownerName,
+            now: new Date(clock.now()),
+            delimiter,
+            apps: activeApps(db).map((a) => ({ name: a.name, slug: a.slug })),
+          }) +
           memoryNote +
           (routine
             ? `\nThis is one of the owner's scheduled routines; they are not watching. Do what it says, then answer in two or three short sentences they can read in a notification.${routine.does === 'tell' ? ' Only read and report: this routine may not propose any action.' : ' Anything outward you propose waits for their OK.'}`

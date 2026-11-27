@@ -124,7 +124,7 @@ export function previewFor(
   resolved?: Resolved | null,
 ) {
   return {
-    title: spec.title,
+    title: spec.titleOf?.(args) ?? spec.title,
     fields: resolved?.fields ?? spec.fields(args),
     reasons: gate.reasons,
     undoWindowMs: spec.undoWindowMs,

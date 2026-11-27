@@ -34,6 +34,7 @@ import { listCases } from '../modules/money/cases.ts';
 import { createRoutine } from '../modules/routines/routines.ts';
 import { scheduleSchema, scheduleText } from '../modules/routines/schedule.ts';
 import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
+import { linkedTools } from './tools-linked.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
@@ -69,6 +70,7 @@ export const READ_TOOLS = [
   'inbox_items',
   'web_search',
   'web_read',
+  'read_app',
 ];
 
 const READ_LIMIT = 6_000;
@@ -324,9 +326,11 @@ export const PROPOSE_TOOLS: Record<string, string> = {
   'errand.plan': 'propose_errand',
   // Rusuban Cloud only: answer mail that came in through the try inbox (from that inbox).
   'agentmail.reply': 'propose_mail_reply',
+  // Any connected app (built in tools-linked.ts, which fills what the card shows itself).
+  'linked.action': 'propose_app_action',
 };
 
-function summary(r: ProposeResult) {
+export function proposeSummary(r: ProposeResult) {
   switch (r.status) {
     case 'pending_approval':
       return {
@@ -363,7 +367,8 @@ function proposeTools(s: RunScope) {
   const tools: ToolSet = {};
   for (const [kind, name] of Object.entries(PROPOSE_TOOLS)) {
     const spec = ACTION_KINDS.get(kind);
-    if (!spec || kind === 'call.place' || kind === 'errand.plan') continue;
+    if (!spec || kind === 'call.place' || kind === 'errand.plan' || kind === 'linked.action')
+      continue;
     if (kind === 'agentmail.reply' && !isCloud()) continue;
     tools[name] = tool({
       description: `${spec.title}. Creates an approval card for the owner; nothing happens until they approve.`,
@@ -402,7 +407,7 @@ function proposeTools(s: RunScope) {
           resolved,
         });
         if (result.status === 'auto_approved' && s.kick) armSend(s.kick, result.sendAt, s.log);
-        return summary(result);
+        return proposeSummary(result);
       },
     });
   }
@@ -750,9 +755,12 @@ function codeTools(s: RunScope) {
 
 /** `read`: a routine that only reports gets the read tools alone. */
 export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
-  if (mode === 'read') return { ...readTools(scope) };
+  const linked = linkedTools(scope);
+  if (mode === 'read')
+    return { ...readTools(scope), find_app_tool: linked.find_app_tool, read_app: linked.read_app };
   return {
     ...readTools(scope),
+    ...linked,
     ...internalTools(scope),
     ...codeTools(scope),
     ...proposeTools(scope),

@@ -393,7 +393,16 @@ export const rules = sqliteTable(
 
 // ── S04: needs-you items, briefs, memory ────────────────────
 
-export type ItemSource = 'gmail' | 'calendar' | 'drive' | 'agentmail' | 'box' | 'slack' | 'watcher';
+/** Built-in sources, or the slug of a connected app (notion, outlook…). */
+export type BuiltInSource =
+  | 'gmail'
+  | 'calendar'
+  | 'drive'
+  | 'agentmail'
+  | 'box'
+  | 'slack'
+  | 'watcher';
+export type ItemSource = BuiltInSource | (string & {});
 export type ItemBucket = 'pending' | 'needs_you' | 'can_wait' | 'ignore';
 export type ItemStatus = 'open' | 'done' | 'hidden' | 'snoozed';
 
@@ -891,3 +900,42 @@ export const routineRuns = sqliteTable(
   },
   (t) => [index('routine_runs_key_at_idx').on(t.key, t.at)],
 );
+
+export type LinkedAppStatus = 'linking' | 'active' | 'failed' | 'expired' | 'removed';
+
+/** Where the generic poller left off in a connected app. */
+export interface AppFeed {
+  /** The read tool that lists what is new, and its arguments (null = the app has none). */
+  tool: string | null;
+  args: Record<string, unknown>;
+  /** Ids already turned into items (newest last, capped). */
+  seen: string[];
+  lastAt: number | null;
+  lastError: string | null;
+}
+
+/**
+ * Apps the owner connected through Composio (R3): one row per toolkit. The connected
+ * account id lives here, never in a model's hands; Gmail, Calendar and Drive keep their
+ * installer-written accounts in the config.
+ */
+export const linkedApps = sqliteTable('linked_apps', {
+  /** Composio toolkit slug: notion, outlook, linear… */
+  slug: text('slug').primaryKey(),
+  name: text('name').notNull(),
+  logo: text('logo'),
+  status: text('status').$type<LinkedAppStatus>().notNull(),
+  authConfigId: text('auth_config_id'),
+  accountId: text('account_id'),
+  /** Where the owner finishes signing in (only while linking). */
+  redirectUrl: text('redirect_url'),
+  /** Why it failed or expired, in Composio's words. */
+  statusReason: text('status_reason'),
+  /** The toolkit's version when it was connected (tools run at "latest"). */
+  version: text('version'),
+  categories: text('categories', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  feed: text('feed', { mode: 'json' }).$type<AppFeed>(),
+  startedAt: integer('started_at').notNull().default(nowMs),
+  connectedAt: integer('connected_at'),
+  updatedAt: integer('updated_at').notNull().default(nowMs),
+});
