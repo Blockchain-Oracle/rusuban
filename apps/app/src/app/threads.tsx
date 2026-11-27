@@ -14,6 +14,7 @@ import { WebFrame } from '@/components/web-shell';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import { RequirePaired, useAgent } from '@/lib/session';
+import { justSwiped, swipeStarted } from '@/lib/swipe';
 
 interface Conversation {
   id: string;
@@ -113,7 +114,7 @@ function ThreadRow({ c, onDelete }: { c: Conversation; onDelete: () => void }) {
   const [hover, setHover] = useState(false);
   const row = (
     <Pressable
-      onPress={() => router.push(`/chat/${c.id}`)}
+      onPress={() => (justSwiped() ? undefined : router.push(`/chat/${c.id}`))}
       onHoverIn={() => setHover(true)}
       onHoverOut={() => setHover(false)}
       className="flex-row items-center gap-3 rounded-tile bg-surface px-3 py-3.5 active:bg-tab-card web:hover:bg-tab-card"
@@ -142,6 +143,7 @@ function ThreadRow({ c, onDelete }: { c: Conversation; onDelete: () => void }) {
       friction={2}
       rightThreshold={48}
       overshootRight={false}
+      onSwipeableOpenStartDrag={swipeStarted}
       renderRightActions={() => (
         <Pressable
           onPress={onDelete}

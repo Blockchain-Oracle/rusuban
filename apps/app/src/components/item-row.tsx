@@ -16,6 +16,7 @@ import {
   summaryOf,
   useItemAction,
 } from '@/lib/items';
+import { justSwiped, swipeStarted } from '@/lib/swipe';
 
 /**
  * An item's one suggested step and how to run it: a thread with the item attached (most send the
@@ -53,7 +54,11 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
     <View className="gap-3 rounded-tile bg-surface px-3 py-3">
       <View className="flex-row items-start gap-3">
         <Pressable
-          onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
+          onPress={() =>
+            justSwiped()
+              ? undefined
+              : router.push({ pathname: '/item/[id]', params: { id: item.id } })
+          }
           accessibilityRole="button"
           className="flex-1 flex-row items-start gap-3 active:opacity-70"
         >
@@ -132,6 +137,7 @@ export function ItemRow({ group, compact = false }: { group: Item[]; compact?: b
       friction={2}
       rightThreshold={64}
       overshootRight={false}
+      onSwipeableOpenStartDrag={swipeStarted}
       onSwipeableOpen={clear}
       renderRightActions={() => (
         <View className="my-1 w-24 items-center justify-center gap-1 rounded-tile bg-success">
