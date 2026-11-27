@@ -4,9 +4,11 @@ import {
   GitPullRequest,
   Globe,
   LayoutDashboard,
+  LayoutGrid,
   Phone,
   Plus,
   RefreshCw,
+  Search,
   Settings2,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -69,11 +71,12 @@ export default function JobsScreen() {
       <SafeAreaView edges={['top']} className="flex-1">
         <ScrollView contentContainerClassName="mx-auto w-full max-w-[900px] gap-5 px-5 pb-10 pt-6">
           <Text className="font-sans-medium text-[32px] leading-10 text-muted">
-            Jobs,{' '}
+            Work,{' '}
             <Text className="font-sans-medium text-[32px] leading-10 text-ink">
-              money, errands, calls and code
+              everything running for you
             </Text>
           </Text>
+          <NewRow onScan={() => scan.mutate()} />
 
           <View className="flex-row gap-3">
             <Stat label="Owed to you" value={owed?.main ?? '—'} more={owed?.more} />
@@ -224,7 +227,7 @@ function MiniAppsSection() {
   return (
     <View className="gap-2 rounded-card border border-line bg-surface p-2">
       <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
-        <Text className="font-sans-medium text-[15px] text-ink">Mini-apps</Text>
+        <Text className="font-sans-medium text-[15px] text-ink">Live pages</Text>
         <Pressable
           onPress={() => router.push('/mini-app/new')}
           className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
@@ -274,10 +277,15 @@ function MiniAppsSection() {
 function ErrandsSection() {
   const q = useErrands();
   const items = q.data?.items ?? [];
-  if (!items.length) return null;
   return (
     <View className="gap-1 rounded-card border border-line bg-surface p-2">
-      <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">Web errands</Text>
+      <SectionHead title="Web errands" starter="browse" />
+      {q.data && !items.length ? (
+        <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
+          A real browser does a task on the sites you allow: fill a form, compare prices, build a
+          cart. Clicks that buy, send or submit wait for your OK, and you can watch and take over.
+        </Text>
+      ) : null}
       {items.slice(0, 20).map((e) => (
         <Pressable
           key={e.id}
@@ -482,10 +490,15 @@ function NewWatcher({ onDone }: { onDone: () => void }) {
 function CallsSection() {
   const q = useCalls();
   const items = q.data?.items ?? [];
-  if (!items.length) return null;
   return (
     <View className="gap-1 rounded-card border border-line bg-surface p-2">
-      <Text className="px-3 pb-1 pt-3 font-sans-medium text-[15px] text-ink">Calls</Text>
+      <SectionHead title="Calls" starter="call" />
+      {q.data && !items.length ? (
+        <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
+          It phones a business for you from your number, says it's an AI assistant calling for you,
+          and brings back the transcript. Every call waits for your OK first.
+        </Text>
+      ) : null}
       {items.slice(0, 20).map((k) => (
         <Pressable
           key={k.id}
@@ -563,5 +576,49 @@ function CaseRow({ c }: { c: Case }) {
         </View>
       </View>
     </Pressable>
+  );
+}
+
+/** A section heading with its own New (it starts the request in your thread). */
+function SectionHead({ title, starter }: { title: string; starter: string }) {
+  return (
+    <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
+      <Text className="font-sans-medium text-[15px] text-ink">{title}</Text>
+      <Pressable
+        onPress={() => router.push({ pathname: '/', params: { starter } })}
+        className="flex-row items-center gap-1 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
+      >
+        <Plus size={13} color="#097BFF" />
+        <Text className="text-[13px] text-ink">New</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** Start any kind of work from one place. */
+function NewRow({ onScan }: { onScan: () => void }) {
+  const go = (starter: string) => router.push({ pathname: '/', params: { starter } });
+  const items: { label: string; icon: typeof Plus; onPress: () => void }[] = [
+    { label: 'Research', icon: Search, onPress: () => go('research') },
+    { label: 'Web errand', icon: Globe, onPress: () => go('browse') },
+    { label: 'Watch a page', icon: Eye, onPress: () => go('watch') },
+    { label: 'Call', icon: Phone, onPress: () => go('call') },
+    { label: 'Code task', icon: GitPullRequest, onPress: () => router.push('/code/new') },
+    { label: 'Live page', icon: LayoutGrid, onPress: () => router.push('/mini-app/new') },
+    { label: 'Find money owed', icon: RefreshCw, onPress: onScan },
+  ];
+  return (
+    <View className="flex-row flex-wrap gap-2">
+      {items.map((i) => (
+        <Pressable
+          key={i.label}
+          onPress={i.onPress}
+          className="flex-row items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-2 active:bg-tab-card"
+        >
+          <i.icon size={14} color="#097BFF" strokeWidth={2.2} />
+          <Text className="font-sans-medium text-[13px] text-ink">{i.label}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }

@@ -69,15 +69,23 @@ export function useHistory(id: string) {
 }
 
 /** Ways to start: each fills the composer with the start of a request, never sends it. */
-export const STARTERS: { label: string; text: string; icon: typeof Search }[] = [
-  { label: 'Research', text: 'Research ', icon: Search },
-  { label: 'Watch a price', text: 'Watch this page and tell me when the price drops: ', icon: Eye },
-  { label: 'Browse & do', text: 'Go to ', icon: Globe },
-  { label: 'Call a business', text: 'Call ', icon: Phone },
-  { label: 'Fix in my repo', text: 'In my repo, ', icon: GitPullRequest },
-  { label: 'Make a live page', text: 'Make me a live page of ', icon: LayoutGrid },
-  { label: 'Draft an email', text: 'Draft an email to ', icon: Mail },
+export const STARTERS: { key: string; label: string; text: string; icon: typeof Search }[] = [
+  { key: 'research', label: 'Research', text: 'Research ', icon: Search },
+  {
+    key: 'watch',
+    label: 'Watch a price',
+    text: 'Watch this page and tell me when the price drops: ',
+    icon: Eye,
+  },
+  { key: 'browse', label: 'Browse & do', text: 'Go to ', icon: Globe },
+  { key: 'call', label: 'Call a business', text: 'Call ', icon: Phone },
+  { key: 'code', label: 'Fix in my repo', text: 'In my repo, ', icon: GitPullRequest },
+  { key: 'page', label: 'Make a live page', text: 'Make me a live page of ', icon: LayoutGrid },
+  { key: 'email', label: 'Draft an email', text: 'Draft an email to ', icon: Mail },
 ];
+
+/** A starter's words by key (a URL carries only the key, never free text). */
+export const starterText = (key: string | undefined) => STARTERS.find((s) => s.key === key)?.text;
 
 const READ_LABEL: Record<string, string> = {
   gmail_search: 'Searched Gmail',
@@ -154,10 +162,11 @@ export function Thread({
     }
   }, [history.data, busy, chat]);
   const [text, setText] = useState(prompt ?? '');
-  const seeded = useRef(Boolean(prompt));
+  // A new starter (from Work's New, or a note's chip) refills the composer even if Home is open.
+  const seeded = useRef(prompt);
   useEffect(() => {
-    if (prompt && !seeded.current) {
-      seeded.current = true;
+    if (prompt && prompt !== seeded.current) {
+      seeded.current = prompt;
       setText(prompt);
     }
   }, [prompt]);

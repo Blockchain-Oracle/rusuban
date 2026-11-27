@@ -1,4 +1,4 @@
-import { type Href, router } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, CalendarDays, ChevronRight, Search } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { DottedCanvas } from '@/components/canvas';
 import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
-import { STARTERS, Thread, toUi, useHistory } from '@/components/thread/thread';
+import { STARTERS, starterText, Thread, toUi, useHistory } from '@/components/thread/thread';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
 import { greeting } from '@/lib/format';
@@ -30,6 +30,8 @@ const timeOf = (iso: string) =>
  */
 export default function Home() {
   const { width } = useWindowDimensions();
+  // Work's New menu opens Home with a starter's key; the composer starts with its words.
+  const { starter } = useLocalSearchParams<{ starter?: string }>();
   const history = useHistory(AGENT_THREAD);
   const wide = Platform.OS === 'web' && width >= RAIL_MIN;
   const rows = history.data?.items ?? [];
@@ -46,6 +48,7 @@ export default function Home() {
                 initial={toUi(rows)}
                 times={times}
                 starters
+                prompt={starterText(starter)}
                 width={760}
                 header={<HomeHeader />}
                 empty={<FirstRun />}
