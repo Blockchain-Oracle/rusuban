@@ -166,11 +166,16 @@ export function useAppAction() {
   const agent = useAgent();
   return useMutation({
     mutationFn: (a: { slug: string; action: 'check' | 'cancel' | 'disconnect' }) =>
-      api<{ made?: number; items?: number; memories?: number; composio?: 'deleted' | 'kept' }>(
-        agent,
-        `/api/apps/${a.slug}/${a.action}`,
-        { method: 'POST', body: a.action === 'disconnect' ? { confirm: a.slug } : {} },
-      ),
+      api<{
+        made?: number;
+        items?: number;
+        memories?: number;
+        notes?: number;
+        composio?: 'deleted' | 'retrying';
+      }>(agent, `/api/apps/${a.slug}/${a.action}`, {
+        method: 'POST',
+        body: a.action === 'disconnect' ? { confirm: a.slug } : {},
+      }),
     onSettled: () => void refresh(),
   });
 }

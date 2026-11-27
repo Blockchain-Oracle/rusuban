@@ -35,8 +35,11 @@ export interface ComposioCall {
   args: Record<string, unknown>;
   /** 0 for anything that changes the outside world (an executor retry could send twice). */
   retries: 0 | 1;
-  /** The connected account of an app linked in Rusuban (built-ins come from the config). */
-  account?: string;
+  /**
+   * The connected account of an app linked in Rusuban (built-ins come from the config); null for
+   * an app that needs no sign-in (its tools run without an account).
+   */
+  account?: string | null;
 }
 
 /** The Rusuban source each built-in toolkit belongs to; a linked app is its own source. */
@@ -57,13 +60,15 @@ export async function composioExecute<T = unknown>(
   const source = sourceOfToolkit(call.toolkit);
   if (offNow(source))
     throw new ComposioError(call.slug, `${source} is disconnected in Rusuban (Connections)`);
+  const noAccount = call.account === null;
   const account =
     call.account ?? (isBuiltInToolkit(call.toolkit) ? config.COMPOSIO_ACCOUNTS[call.toolkit] : '');
-  if (!account) throw new ComposioError(call.slug, `no ${call.toolkit} account connected`);
+  if (!account && !noAccount)
+    throw new ComposioError(call.slug, `no ${call.toolkit} account connected`);
   const res = await gw.json<ComposioResult<T>>('composio', `/api/v3.1/tools/execute/${call.slug}`, {
     method: 'POST',
     body: JSON.stringify({
-      connected_account_id: account,
+      ...(account ? { connected_account_id: account } : {}),
       user_id: config.COMPOSIO_USER_ID,
       version: 'latest',
       arguments: call.args,

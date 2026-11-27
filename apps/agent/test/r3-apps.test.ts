@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { linkedActionKind } from '../src/approvals/kinds-linked.ts';
 import { recordsIn, thingOf } from '../src/modules/linked/feed.ts';
-import { appFloor, isPermitted, labelForTool, toolEffect } from '../src/modules/linked/policy.ts';
+import {
+  appFloor,
+  destroysByArguments,
+  isPermitted,
+  labelForTool,
+  toolEffect,
+} from '../src/modules/linked/policy.ts';
 
 const t = (slug: string, tags: string[] = [], scopes: string[] = []) => ({ slug, tags, scopes });
 
@@ -14,10 +20,31 @@ test('a tool reads only when its name and its hints both say so', () => {
   // A read-sounding name with a write hint writes.
   assert.equal(toolEffect('trello', t('TRELLO_GET_AND_UPDATE', ['updateHint'])), 'write');
   assert.equal(toolEffect('notion', t('NOTION_CREATE_NOTION_PAGE', ['createHint'])), 'write');
-  // No hints at all: the name decides, then read-only scopes.
-  assert.equal(toolEffect('linear', t('LINEAR_LIST_LINEAR_ISSUES')), 'read');
-  assert.equal(toolEffect('x', t('X_SYNC_STUFF', [], ['files.read'])), 'read');
-  assert.equal(toolEffect('x', t('X_SYNC_STUFF')), 'write');
+  // No hints at all: it asks (fails closed), whatever the name or scopes say.
+  assert.equal(toolEffect('linear', t('LINEAR_LIST_LINEAR_ISSUES')), 'write');
+  assert.equal(toolEffect('x', t('X_SYNC_STUFF', [], ['files.read'])), 'write');
+  assert.equal(toolEffect('linear', t('LINEAR_LIST_LINEAR_ISSUES', ['readOnlyHint'])), 'read');
+});
+
+test('tools that run whatever they are handed always ask, even with a read hint', () => {
+  assert.equal(
+    toolEffect('monday', t('MONDAY_GET_MUTATION_COMPLEXITY', ['readOnlyHint'])),
+    'destructive',
+  );
+  assert.equal(
+    toolEffect('linear', t('LINEAR_RUN_GRAPHQL_QUERY', ['readOnlyHint'])),
+    'destructive',
+  );
+  assert.equal(toolEffect('x', t('X_PROXY_REQUEST')), 'destructive');
+  assert.equal(toolEffect('supabase', t('SUPABASE_EXECUTE_SQL', ['readOnlyHint'])), 'destructive');
+});
+
+test('an update that archives or trashes counts as a delete', () => {
+  assert.equal(destroysByArguments({ page_id: 'p', archived: true }), true);
+  assert.equal(destroysByArguments({ page_id: 'p', archived: false }), false);
+  assert.equal(destroysByArguments({ properties: { status: 'Cancelled' } }), true);
+  assert.equal(destroysByArguments({ title: 'Archive plan for Q1' }), false);
+  assert.equal(destroysByArguments({ in_trash: true }), true);
 });
 
 test('deletes are destructive whatever the hints say', () => {

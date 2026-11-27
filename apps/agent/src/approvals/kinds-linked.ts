@@ -25,24 +25,20 @@ export interface LinkedArgs extends Record<string, unknown> {
   why: string;
 }
 
-const ARG_FIELDS = 12;
-const VALUE_CHARS = 600;
-
-/** Arguments as label/value rows: names in words, values as text (never raw JSON for strings). */
+/**
+ * Every argument as a label/value row, in full: what is approved is exactly what runs, so nothing
+ * is cut or left out (a long value folds in a chat card and opens whole on the card itself).
+ */
 function argFields(args: Record<string, unknown>): CardField[] {
-  const rows = Object.entries(args)
+  return Object.entries(args)
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .slice(0, ARG_FIELDS)
     .map(([k, v]) => {
       const label = k.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
-      const value = typeof v === 'string' ? v : JSON.stringify(v);
       return {
         label: label.charAt(0).toUpperCase() + label.slice(1),
-        value: value.length > VALUE_CHARS ? `${value.slice(0, VALUE_CHARS)}…` : value,
+        value: typeof v === 'string' ? v : JSON.stringify(v, null, 2),
       };
     });
-  const more = Object.keys(args).length - rows.length;
-  return more > 0 ? [...rows, { label: 'And', value: `${more} more` }] : rows;
 }
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -92,7 +88,7 @@ export const linkedActionKind: ActionKind<LinkedArgs> = {
     const data = await composioExecute(ctx.gw, ctx.config, {
       slug: String(p.tool),
       toolkit: app,
-      account: row.accountId ?? undefined,
+      account: row.accountId,
       args: (p.arguments as Record<string, unknown>) ?? {},
       retries: 0,
     });

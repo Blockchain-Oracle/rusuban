@@ -225,12 +225,16 @@ function readTools(s: RunScope) {
     }),
     inbox_items: tool({
       description:
-        'List what you have already read and sorted from every source (Gmail, Calendar, Drive, Slack, Box, your own inbox, watchers): sender, title, bucket (needs_you, can_wait, ignore), why, when. Use it to connect things across sources or answer "what came in".',
+        'List what you have already read and sorted from every source (Gmail, Calendar, Drive, Slack, Box, your own inbox, watchers, connected apps): sender, title, bucket (needs_you, can_wait, ignore), why, when. Use it to connect things across sources or answer "what came in".',
       inputSchema: z.object({
         bucket: z.enum(['needs_you', 'can_wait', 'ignore']).optional(),
         source: z
-          .enum(['gmail', 'calendar', 'drive', 'slack', 'box', 'agentmail', 'watcher'])
-          .optional(),
+          .string()
+          .regex(/^[a-z0-9_]{2,60}$/)
+          .optional()
+          .describe(
+            'gmail, calendar, drive, slack, box, agentmail, watcher, or a connected app (notion, outlook…)',
+          ),
         days: z.number().int().min(1).max(30).default(3),
         limit: z.number().int().min(1).max(40).default(15),
       }),

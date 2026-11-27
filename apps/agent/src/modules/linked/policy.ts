@@ -52,10 +52,16 @@ export function actionOf(toolkit: string, tool: string): string {
 }
 
 /**
- * A tool reads only when its name says so AND Composio's hints agree (or it has none): both
- * must say "read", because asking about a read costs one tap and not asking about a write
- * costs an email sent or a page overwritten. Destructive hints and delete verbs are their own
- * class: they always ask.
+ * Tools that run whatever they are handed (a GraphQL document, a raw API request, SQL, a script):
+ * their name can't say what they do, so they always ask and never count as reads.
+ */
+const GENERIC =
+  /(?:^|_)(?:GRAPHQL|MUTATION|MUTATIONS|RAW|PROXY|EXECUTE|EXEC|RUN|SQL|QUERY_DATABASE|API_CALL|HTTP|REQUEST|SCRIPT|CODE|COMMAND|BATCH)(?:_|$)/;
+
+/**
+ * A tool reads only when its name says so AND Composio's hints say read-only: both must agree,
+ * and a tool without hints asks (one tap) rather than risk a write passing as a read. Deletes,
+ * destructive hints and generic executors are their own class: they always ask.
  */
 export function toolEffect(
   toolkit: string,
@@ -64,21 +70,40 @@ export function toolEffect(
   const action = actionOf(toolkit, tool.slug);
   if (
     tool.tags.includes('destructiveHint') ||
+    GENERIC.test(action) ||
     /(?:^|_)(?:DELETE|REMOVE|TRASH|ARCHIVE|PURGE|DESTROY|CLEAR|EMPTY|REVOKE|CANCEL)(?:_|$)/.test(
       action,
     )
   )
     return 'destructive';
-  const hinted = tool.tags.some((t) => t === 'readOnlyHint' || WRITE_HINTS.includes(t));
   const hintsRead =
     tool.tags.includes('readOnlyHint') && !tool.tags.some((t) => WRITE_HINTS.includes(t));
-  const scopesRead =
-    tool.scopes.length > 0 &&
-    tool.scopes.every((s) => /readonly|\.read$|:read$|read_only/i.test(s));
-  const nameRead = READ_VERBS.test(action);
-  if (nameRead && (hintsRead || !hinted)) return 'read';
-  if (!hinted && scopesRead) return 'read';
-  return 'write';
+  return READ_VERBS.test(action) && hintsRead ? 'read' : 'write';
+}
+
+/** Arguments that turn an update into a delete: archived/deleted/trashed true, status "deleted"… */
+const DESTROY_WORDS = /archiv|delet|trash|remov|purge|destroy|cancel/i;
+export function destroysByArguments(args: Record<string, unknown>, depth = 0): boolean {
+  if (depth > 4) return false;
+  for (const [k, v] of Object.entries(args)) {
+    if (
+      DESTROY_WORDS.test(k) &&
+      v !== false &&
+      v !== null &&
+      v !== undefined &&
+      v !== 0 &&
+      v !== ''
+    )
+      return true;
+    if (
+      typeof v === 'string' &&
+      /^(?:archived|deleted|trashed|removed|cancel(?:l)?ed|in_trash)$/i.test(v.trim())
+    )
+      return true;
+    if (v && typeof v === 'object' && destroysByArguments(v as Record<string, unknown>, depth + 1))
+      return true;
+  }
+  return false;
 }
 
 /** Why an app action must always ask, whatever the owner's rules say (null = rules may decide). */

@@ -912,6 +912,8 @@ export interface AppFeed {
   seen: string[];
   lastAt: number | null;
   lastError: string | null;
+  /** Checks that failed in a row (the next one waits longer). */
+  failures?: number;
 }
 
 /**

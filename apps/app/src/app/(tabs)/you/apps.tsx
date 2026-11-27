@@ -73,7 +73,7 @@ export default function AppsScreen() {
       },
       onError: (e) => {
         opener.close();
-        const code = e instanceof ApiError ? e.message : 'error';
+        const code = e instanceof ApiError ? e.code : 'error';
         setProblem({
           slug: app.slug,
           text: REFUSED[code] ?? 'Couldn’t start connecting. Try again.',
@@ -143,8 +143,8 @@ export default function AppsScreen() {
       {catalog.isLoading ? <Loading /> : null}
       {catalog.isError ? (
         <Note>
-          {catalog.error instanceof ApiError && REFUSED[catalog.error.message]
-            ? REFUSED[catalog.error.message]
+          {catalog.error instanceof ApiError && REFUSED[catalog.error.code]
+            ? REFUSED[catalog.error.code]
             : 'The catalogue didn’t load. Try again in a moment.'}
         </Note>
       ) : null}
@@ -161,6 +161,7 @@ export default function AppsScreen() {
             <AppCard
               app={app}
               busy={connect.isPending && connect.variables === app.slug}
+              blocked={connect.isPending}
               waiting={watching === app.slug}
               problem={problem?.slug === app.slug ? problem.text : null}
               onConnect={() => start(app)}
@@ -198,12 +199,15 @@ function useDebounced<T>(value: T, ms: number): T {
 function AppCard({
   app,
   busy,
+  blocked,
   waiting,
   problem,
   onConnect,
 }: {
   app: CatalogApp;
   busy: boolean;
+  /** Another app is starting its sign-in: one at a time, so each tab gets its own page. */
+  blocked: boolean;
   waiting: boolean;
   problem: string | null;
   onConnect: () => void;
@@ -227,7 +231,13 @@ function AppCard({
               .join(' · ') || `${app.tools} tools`}
           </Text>
         </View>
-        <CardAction app={app} busy={busy} waiting={waiting} onConnect={onConnect} />
+        <CardAction
+          app={app}
+          busy={busy}
+          blocked={blocked}
+          waiting={waiting}
+          onConnect={onConnect}
+        />
       </View>
       {app.description ? (
         <Text className="text-[13px] leading-5 text-muted" numberOfLines={2}>
@@ -242,11 +252,13 @@ function AppCard({
 function CardAction({
   app,
   busy,
+  blocked,
   waiting,
   onConnect,
 }: {
   app: CatalogApp;
   busy: boolean;
+  blocked: boolean;
   waiting: boolean;
   onConnect: () => void;
 }) {
@@ -275,13 +287,13 @@ function CardAction({
   return (
     <Pressable
       onPress={onConnect}
-      disabled={busy}
+      disabled={busy || blocked}
       accessibilityRole="button"
       accessibilityLabel={`Connect ${app.name}`}
       className={cn(
         'flex-row items-center gap-1.5 rounded-full px-3.5 py-1.5 active:opacity-80',
         app.state === 'failed' ? 'bg-orange/15' : 'bg-primary',
-        busy && 'opacity-60',
+        (busy || blocked) && 'opacity-60',
       )}
     >
       {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : null}

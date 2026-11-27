@@ -1,4 +1,4 @@
-import { APPS, MS } from '@rusuban/shared';
+import { AGENT_THREAD, APPS, MS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Config } from '../../config.ts';
@@ -7,11 +7,12 @@ import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
 import { isCloud } from '../../core/mode.ts';
+import { getSetting, setSetting } from '../../core/settings.ts';
 import { setSourceOff } from '../../core/sources.ts';
 import { scheduleTimer } from '../../core/timers.ts';
 import { onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
-import { items, type LinkedAppStatus, linkedApps, timers } from '../../db/schema.ts';
+import { items, type LinkedAppStatus, linkedApps, messages, timers } from '../../db/schema.ts';
 import { isBuiltInToolkit, sourceOfToolkit } from '../../integrations/composio.ts';
 import {
   accountStatus,
@@ -82,6 +83,16 @@ export function listLinked(db: Db): LinkedApp[] {
     .where(ne(linkedApps.status, 'removed'))
     .orderBy(sql`coalesce(${linkedApps.connectedAt}, ${linkedApps.startedAt}) desc`)
     .all();
+}
+
+/** Apps connected, plus sign-ins still open (other than `except`). */
+function inUse(db: Db, except?: string): number {
+  const now = clock.now();
+  return listLinked(db).filter(
+    (a) =>
+      a.slug !== except &&
+      (a.status === 'active' || (a.status === 'linking' && now - a.startedAt < APPS.linkTtlMs)),
+  ).length;
 }
 
 export function maxConnected(config: Pick<Config, 'WORKSPACE_KIND'>): number {
@@ -169,7 +180,16 @@ export async function startLink(
     state === 'needs_own_app'
   )
     return { refused: state };
-  if (activeApps(db).length >= maxConnected(config)) return { refused: 'limit' };
+  // A sign-in already open for this app is reused (a second tap or device gets the same page).
+  const open = linkedApp(db, slug);
+  if (
+    open?.status === 'linking' &&
+    open.redirectUrl &&
+    clock.now() - open.startedAt < APPS.linkTtlMs
+  )
+    return { app: open };
+  // Open sign-ins count toward the limit, so several started at once can't pass it.
+  if (inUse(db, slug) >= maxConnected(config)) return { refused: 'limit' };
 
   const base = {
     slug,
@@ -192,6 +212,8 @@ export async function startLink(
       .run();
     return { app: activate(db, config, slug) };
   }
+  // A retry after a failed or expired sign-in: the old half-made account goes first.
+  if (open?.accountId && open.status !== 'active') await revoke(db, gw, open.accountId);
   const authConfigId = await ensureAuthConfig(gw, slug);
   const link = await linkAccount(gw, {
     authConfigId,
@@ -275,14 +297,31 @@ export async function refreshLink(
 ): Promise<LinkedApp | null> {
   const row = linkedApp(db, slug);
   if (!row || row.status !== 'linking' || !row.accountId) return row ?? null;
-  const s = await accountStatus(gw, row.accountId);
+  const accountId = row.accountId;
+  const s = await accountStatus(gw, accountId);
+  // While Composio answered, the owner may have cancelled, retried or disconnected: only the
+  // same attempt (same account, still linking) may change.
+  const still = linkedApp(db, slug);
+  if (still?.status !== 'linking' || still.accountId !== accountId) return still ?? null;
   // The account must be this agent's and this app's: anything else is not ours to use.
   if ((s.userId && s.userId !== config.COMPOSIO_USER_ID) || (s.toolkit && s.toolkit !== slug))
     return touch(db, slug, {
       status: 'failed',
       statusReason: 'That sign-in belongs to someone else.',
     });
-  if (s.status === 'ACTIVE') return activate(db, config, slug);
+  if (s.status === 'ACTIVE') {
+    // Over the limit by now (other apps finished first): this one gives its place back.
+    if (inUse(db, slug) >= maxConnected(config)) {
+      await revoke(db, gw, accountId);
+      return touch(db, slug, {
+        status: 'failed',
+        accountId: null,
+        statusReason:
+          'You reached the number of apps this agent can connect. Disconnect one first.',
+      });
+    }
+    return activate(db, config, slug);
+  }
   if (STOPPED.has(s.status))
     return touch(db, slug, {
       status: s.status === 'EXPIRED' ? 'expired' : 'failed',
@@ -296,11 +335,46 @@ export async function refreshLink(
   return row;
 }
 
+// ── Revoking accounts (retried until Composio confirms) ──────────────────────────────────────
+
+const REVOKE_SETTING = 'apps.revokePending';
+
+/** Deletes an account at Composio; one that can't be deleted now is retried every 10 minutes. */
+async function revoke(db: Db, gw: GatewayClient | null, accountId: string): Promise<boolean> {
+  try {
+    if (!gw) throw new Error('no gateway');
+    await deleteAccount(gw, accountId);
+    return true;
+  } catch {
+    const pending = new Set(getSetting<string[]>(db, REVOKE_SETTING) ?? []);
+    pending.add(accountId);
+    setSetting(db, REVOKE_SETTING, [...pending]);
+    scheduleTimer(db, { kind: 'apps.revoke', dueAt: clock.now() + 10 * MS.minute });
+    return false;
+  }
+}
+
+onTimer('apps.revoke', async (_t, ctx) => {
+  const gw = await gateway(ctx.db, ctx.log);
+  const pending = getSetting<string[]>(ctx.db, REVOKE_SETTING) ?? [];
+  const left: string[] = [];
+  for (const id of pending) {
+    try {
+      if (!gw) throw new Error('no gateway');
+      await deleteAccount(gw, id);
+    } catch {
+      left.push(id);
+    }
+  }
+  setSetting(ctx.db, REVOKE_SETTING, left);
+  return left.length ? clock.now() + 10 * MS.minute : undefined;
+});
+
 /** Stops a link the owner gave up on (the half-made account goes too). */
 export async function cancelLink(db: Db, gw: GatewayClient, slug: string): Promise<boolean> {
   const row = linkedApp(db, slug);
   if (!row || row.status === 'active' || row.status === 'removed') return false;
-  if (row.accountId) await deleteAccount(gw, row.accountId).catch(() => undefined);
+  if (row.accountId) await revoke(db, gw, row.accountId);
   db.delete(linkedApps).where(eq(linkedApps.slug, slug)).run();
   appendEvent(db, GLOBAL_STREAM, 'apps', { slug, status: 'removed' });
   return true;
@@ -315,22 +389,23 @@ export async function disconnectApp(
   gw: GatewayClient | null,
   config: Config,
   slug: string,
-): Promise<{ items: number; memories: number; composio: 'deleted' | 'kept' } | null> {
+): Promise<{
+  items: number;
+  memories: number;
+  notes: number;
+  composio: 'deleted' | 'retrying';
+} | null> {
   const row = linkedApp(db, slug);
   if (!row || row.status === 'removed') return null;
   const source = sourceOfToolkit(slug);
   setSourceOff(db, source, true);
   useAsBuiltIn(config, slug, null);
-  let composio: 'deleted' | 'kept' = 'deleted';
-  if (row.accountId && gw) {
-    try {
-      await deleteAccount(gw, row.accountId);
-    } catch {
-      composio = 'kept';
-    }
-  } else if (row.accountId) composio = 'kept';
+  // A failed delete is retried in the background until Composio confirms it.
+  const composio: 'deleted' | 'retrying' =
+    !row.accountId || (await revoke(db, gw, row.accountId)) ? 'deleted' : 'retrying';
   const memories = await forgetSource(db, gw, source);
   const removed = db.delete(items).where(eq(items.source, source)).run().changes;
+  const notes = forgetNotes(db, source);
   db.update(timers)
     .set({ doneAt: clock.now(), claimedAt: null })
     .where(
@@ -354,9 +429,38 @@ export async function disconnectApp(
     startedBy: 'you',
     outcome: 'done',
     source: slug,
-    detail: { items: removed, memories, composio },
+    detail: { items: removed, memories, notes, composio },
   });
-  return { items: removed, memories, composio };
+  return { items: removed, memories, notes, composio };
+}
+
+/**
+ * The agent's notes about an app's things go with it (they quote its content). Chats you had
+ * keep their words; what the agent read there was shown to you, not stored as memory.
+ */
+function forgetNotes(db: Db, source: string): number {
+  const rows = db
+    .select({ id: messages.id, parts: messages.parts })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, AGENT_THREAD.id),
+        sql`json_extract(${messages.metadata}, '$.kind') = 'note'`,
+      ),
+    )
+    .all();
+  const ids = rows
+    .filter((m) =>
+      (m.parts as { type?: string; data?: { source?: string; itemId?: string } }[]).some(
+        (p) =>
+          p.type === 'data-note' &&
+          (p.data?.source === source || p.data?.itemId?.startsWith(`${source}:`)),
+      ),
+    )
+    .map((m) => m.id);
+  for (const id of ids) db.delete(messages).where(eq(messages.id, id)).run();
+  if (ids.length) appendEvent(db, GLOBAL_STREAM, 'message', { conversationId: AGENT_THREAD.id });
+  return ids.length;
 }
 
 // A link left open is checked in the background too, so it activates with the app closed.

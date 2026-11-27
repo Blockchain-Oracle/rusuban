@@ -3,6 +3,7 @@ import type { GatewayClient } from '@rusuban/sprites';
 import { eq } from 'drizzle-orm';
 import type { Config } from '../../config.ts';
 import { clock } from '../../core/clock.ts';
+import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
 import { offNow } from '../../core/sources.ts';
 import { onTimer } from '../../core/worker.ts';
@@ -12,7 +13,7 @@ import { composioExecute, isBuiltInToolkit } from '../../integrations/composio.t
 import { findTools, getTool } from '../../integrations/composio-apps.ts';
 import { clip, minutes, toMs } from '../items/sources.ts';
 import { markPoll, upsertItem } from '../items/store.ts';
-import { activeApp, type LinkedApp } from './linked.ts';
+import { activeApp, activeApps, type LinkedApp } from './linked.ts';
 import { toolEffect } from './policy.ts';
 
 /**
@@ -205,7 +206,7 @@ export async function pollApp(
   const data = await composioExecute(gw, config, {
     slug: feed.tool,
     toolkit: app.slug,
-    account: app.accountId ?? undefined,
+    account: app.accountId,
     args: feed.args,
     retries: 1,
   });
@@ -214,13 +215,15 @@ export async function pollApp(
     .filter((t): t is FeedThing => t !== null)
     .sort((a, b) => b.at - a.at);
   const seen = new Set(feed.seen);
-  const first = feed.lastAt === null;
+  // The first check keeps a handful of the newest; the rest were there before Rusuban.
+  const keep =
+    feed.lastAt === null ? new Set(things.slice(0, APPS.firstPollKeep).map((t) => t.id)) : null;
   let made = 0;
-  for (const [i, t] of things.entries()) {
+  // Oldest first, so the newest ids are the last ones kept when the list is capped.
+  for (const t of [...things].reverse()) {
     if (seen.has(t.id)) continue;
     seen.add(t.id);
-    // The first check keeps a handful of the newest; the rest were there before Rusuban.
-    if (first && i >= APPS.firstPollKeep) continue;
+    if (keep && !keep.has(t.id)) continue;
     const inserted = upsertItem(db, {
       source: app.slug,
       externalId: t.id,
@@ -239,32 +242,59 @@ export async function pollApp(
     seen: [...seen].slice(-APPS.seenMax),
     lastAt: clock.now(),
     lastError: null,
+    failures: 0,
   });
   return made;
 }
+
+/**
+ * How often an app is checked: every half hour for up to three apps, slower as more are
+ * connected (every app shares the Composio project's monthly calls), and backing off after errors.
+ */
+function nextCheck(db: Db, failures: number): number {
+  const apps = activeApps(db).filter((a) => !isBuiltInToolkit(a.slug)).length;
+  const base = APPS.pollMinutes * Math.max(1, Math.ceil(apps / 3));
+  return minutes(Math.min(base * 2 ** Math.min(failures, 4), 12 * 60));
+}
+
+/** Errors that mean the sign-in itself is gone: checking again won't help, reconnecting will. */
+const SIGNED_OUT =
+  /connected account|not.?found.*account|unauthori[sz]ed|invalid_grant|expired|revoked|\b401\b/i;
 
 onTimer('poll.app', async (timer, ctx) => {
   const app = activeApp(ctx.db, timer.ref);
   // Gmail, Calendar and Drive have their own pollers.
   if (!app || offNow(app.slug) || isBuiltInToolkit(app.slug)) return undefined;
   const gw = await gateway(ctx.db, ctx.log);
-  if (!gw) return minutes(APPS.pollMinutes);
+  if (!gw) return nextCheck(ctx.db, 0);
   try {
     const made = await pollApp(ctx.db, gw, ctx.config, app);
     markPoll(ctx.db, app.slug, true);
     if (made) await ctx.kick?.(`app:${app.slug}`);
   } catch (err) {
-    markPoll(ctx.db, app.slug, false, String(err));
+    const message = String(err).slice(0, 300);
+    markPoll(ctx.db, app.slug, false, message);
+    ctx.log(`[poll] ${app.slug}: ${message}`);
+    if (SIGNED_OUT.test(message)) {
+      // Stop checking and say so: the row shows "Reconnect" with the reason.
+      ctx.db
+        .update(linkedApps)
+        .set({
+          status: 'expired',
+          statusReason: 'The sign-in stopped working. Connect it again.',
+          updatedAt: clock.now(),
+        })
+        .where(eq(linkedApps.slug, app.slug))
+        .run();
+      appendEvent(ctx.db, GLOBAL_STREAM, 'apps', { slug: app.slug, status: 'expired' });
+      return undefined;
+    }
     const feed = activeApp(ctx.db, app.slug)?.feed;
-    if (feed)
-      saveFeed(ctx.db, app.slug, {
-        ...feed,
-        lastAt: feed.lastAt,
-        lastError: String(err).slice(0, 300),
-      });
-    ctx.log(`[poll] ${app.slug}: ${String(err)}`);
+    const failures = (feed?.failures ?? 0) + 1;
+    if (feed) saveFeed(ctx.db, app.slug, { ...feed, lastError: message, failures });
+    return nextCheck(ctx.db, failures);
   }
   return activeApp(ctx.db, app.slug)?.feed?.lastError === 'no_feed'
     ? undefined
-    : minutes(APPS.pollMinutes);
+    : nextCheck(ctx.db, 0);
 });

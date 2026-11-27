@@ -10,7 +10,7 @@ import { propose } from '../approvals/store.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { type AppTool, findTools, getTool } from '../integrations/composio-apps.ts';
 import { activeApp, activeApps } from '../modules/linked/linked.ts';
-import { labelForTool, toolEffect } from '../modules/linked/policy.ts';
+import { destroysByArguments, labelForTool, toolEffect } from '../modules/linked/policy.ts';
 import type { RunScope } from './tools.ts';
 import { proposeSummary } from './tools.ts';
 import { wrapUntrusted } from './untrusted.ts';
@@ -149,7 +149,7 @@ export function linkedTools(s: RunScope) {
         const data = await composioExecute(s.gw, s.config, {
           slug,
           toolkit: app,
-          account: row.accountId ?? undefined,
+          account: row.accountId,
           args,
           retries: 1,
         });
@@ -183,9 +183,12 @@ export function linkedTools(s: RunScope) {
         if (!row) return { error: notConnected(s, app), connect: { slug: app } };
         const checked = await checkedTool(s, app, slug, args);
         if ('error' in checked) return { error: checked.error };
-        const effect = toolEffect(app, checked.tool);
-        if (effect === 'read')
+        const classified = toolEffect(app, checked.tool);
+        if (classified === 'read')
           return { error: `${slug} only reads. Use read_app; no card is needed.` };
+        // An update that archives, trashes or cancels is a delete, whatever the tool is called.
+        const effect =
+          classified === 'write' && destroysByArguments(args) ? 'destructive' : classified;
         const spec = actionKind('linked.action');
         const action: LinkedArgs = {
           app,
