@@ -127,7 +127,7 @@ const prepMeta = (m: MessageRow | undefined): { itemId?: string } | null => {
   return meta?.kind === 'prep' ? meta : null;
 };
 const PREP_INSTRUCTIONS =
-  '\nThis is background preparation: a new item needs the owner and they are not watching. Read what you need (the item, its thread, the calendar, the web, memory) and prepare the single most useful next step: a reply or draft, a calendar change, a money claim, a watcher, or the facts they will need. Propose at most one action; it waits for their OK. Then write ONE short sentence for the owner saying what you prepared, or that nothing is needed and why. Never say anything was sent or done.';
+  '\nThis is background preparation: a new item needs the owner and they are not watching. Read what you need (the item, its thread, the calendar, the web, memory) and prepare the single most useful next step: a reply or draft, a calendar change, a money claim, a watcher, or the facts they will need. When it is an email that expects an answer, draft that answer as a reply card (propose_reply, or propose_mail_reply for mail that came through the try inbox) with the most sensible choice; if you had to pick between options, say which and why in the reply's first line to the owner, never wait for information the owner can fix on the card. Propose at most one action; it waits for their OK. Then write ONE short sentence for the owner saying what you prepared, or that nothing is needed and why. Never say anything was sent or done.';
 
 /** An outcome as a user-role event message with a structured data part. */
 export function addEventMessage(db: Db, conversationId: string, outcome: Record<string, unknown>) {
