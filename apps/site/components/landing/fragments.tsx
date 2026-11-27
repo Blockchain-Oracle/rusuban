@@ -1,4 +1,5 @@
-import { Badge, cx, Logo, Mark } from './ui';
+import { ArrowUp, ArrowUpRight, CalendarPlus, Check, Plus, Reply, Search } from 'lucide-react';
+import { cx, Logo, Mark } from './ui';
 
 /**
  * The product, drawn in HTML: the same cards the app shows (Home, Needs you, an approval card,
@@ -7,30 +8,31 @@ import { Badge, cx, Logo, Mark } from './ui';
  */
 
 export function NeedsYouCard({ className }: { className?: string }) {
+  // The Inbox row as the app draws it: who, the summary in one line, one next step, and a check.
   const rows = [
     {
       logo: 'gmail',
       name: 'Gmail',
-      title: 'Dana asked to move Thursday’s review',
-      why: 'She needs an answer today',
-      n: 8,
-      tone: 'red' as const,
+      who: 'Dana',
+      summary: 'Asks to move Thursday’s review to Friday; needs an answer today.',
+      step: 'Write a reply',
+      Icon: Reply,
     },
     {
       logo: 'slack',
       name: 'Slack',
-      title: '@you in #launch: final copy?',
-      why: 'Blocking the release',
-      n: 6,
-      tone: 'orange' as const,
+      who: '#launch',
+      summary: 'You’re asked to sign off the final copy before release.',
+      step: 'Look into it',
+      Icon: Search,
     },
     {
       logo: 'google-calendar',
       name: 'Calendar',
-      title: 'Two meetings overlap at 15:00',
-      why: 'Pick one to move',
-      n: 3,
-      tone: 'yellow' as const,
+      who: 'Two meetings',
+      summary: 'Design review and 1:1 both at 15:00 tomorrow.',
+      step: 'Move one',
+      Icon: CalendarPlus,
     },
   ];
   return (
@@ -42,19 +44,22 @@ export function NeedsYouCard({ className }: { className?: string }) {
     >
       <div className="mb-3 flex items-center justify-between">
         <span className="text-[13px] font-medium text-ink">Needs you</span>
-        <span className="rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-medium text-white">
-          3
-        </span>
+        <span className="text-[11px] text-muted">sorted by Jev</span>
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         {rows.map((r) => (
-          <div key={r.title} className="flex items-start gap-2.5">
+          <div key={r.who} className="flex items-start gap-2.5">
             <Logo slug={r.logo} name={r.name} size={28} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] text-ink">{r.title}</p>
-              <p className="text-[11px] text-muted">{r.why} · Jev 92%</p>
+              <p className="text-[12.5px] font-medium text-ink">{r.who}</p>
+              <p className="text-[11.5px] leading-[15px] text-muted">{r.summary}</p>
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-primary px-1.5 py-0.5 text-[10.5px] font-medium text-white">
+                <r.Icon size={10} strokeWidth={2.4} /> {r.step}
+              </span>
             </div>
-            <Badge n={r.n} tone={r.tone} />
+            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-line text-muted">
+              <Check size={10} strokeWidth={2.4} />
+            </span>
           </div>
         ))}
       </div>
@@ -197,7 +202,7 @@ export function AppWindow({ className }: { className?: string }) {
           {[
             ['Home', 0],
             ['Inbox', 12],
-            ['Approvals', 4],
+            ['Approvals', 2],
             ['Work', 3],
             ['You', 0],
           ].map(([label, n], i) => (
@@ -214,44 +219,104 @@ export function AppWindow({ className }: { className?: string }) {
               ) : null}
             </div>
           ))}
+          <p className="mt-3 px-2 text-[9px] uppercase tracking-[1.2px] text-muted">Threads</p>
+          {['Friday money check', 'Refund from Bolt'].map((t) => (
+            <p key={t} className="truncate px-2 py-1 text-[10.5px] text-muted">
+              # {t}
+            </p>
+          ))}
         </aside>
-        <div className="dots flex-1 bg-canvas p-4">
-          <p className="text-[20px] font-medium leading-6 text-muted">
-            Good morning, <span className="text-ink">Abu</span>
-          </p>
-          <p className="mb-3 text-[11px] text-muted">
-            3 things need you · 8 can wait · 2 on your calendar
-          </p>
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="col-span-2 rounded-xl border border-line bg-surface p-3">
-              <p className="mb-2 text-[11px] font-medium text-ink">Needs you</p>
-              {['Dana: move Thursday?', 'Spotify price rise', 'Bolt refund owed'].map((t, i) => (
-                <div key={t} className="mb-1.5 flex items-center gap-2 text-[11px] text-ink">
-                  <Badge
-                    n={[8, 6, 3][i] ?? 3}
-                    tone={(['red', 'orange', 'yellow'] as const)[i] ?? 'yellow'}
-                  />
-                  {t}
-                </div>
-              ))}
-            </div>
-            <div
-              className="rounded-xl p-3 text-black"
-              style={{ background: 'linear-gradient(135deg, #FC9C06, #FDC93A)' }}
-            >
-              <p className="text-[10px]">Money found</p>
-              <p className="text-[18px] font-semibold leading-6">$412</p>
-            </div>
-            <div className="rounded-xl bg-night p-3 text-white">
-              <p className="text-[10px] text-white/60">Done today</p>
-              <p className="text-[18px] font-semibold leading-6">17</p>
-            </div>
-            <div className="col-span-2 rounded-xl border border-line bg-surface p-3">
-              <p className="text-[10px] text-muted">Next on your calendar</p>
-              <p className="text-[11px] text-ink">10:00 Design review · notes ready</p>
-            </div>
+        {/* Home is the agent's own thread: its notes as things come in, then the ask box. */}
+        <div className="dots flex min-w-0 flex-1 flex-col gap-3 bg-canvas p-4">
+          <Note
+            logo="gmail"
+            name="Gmail"
+            who="Dana"
+            meta="Gmail · 08:12"
+            needs
+            text="Dana asks to move Thursday’s review to Friday at 10:00 and needs an answer today."
+            step={{ Icon: Reply, label: 'Write a reply' }}
+          />
+          <Note
+            logo="exa"
+            name="Research"
+            who="Research"
+            meta="09:40"
+            text="Research ready: intermittent fasting led to slightly more weight loss in short trials, none in long ones. 8 quotes checked against 5 sources."
+            step={{ Icon: ArrowUpRight, label: 'Open' }}
+          />
+          <div className="mt-auto flex items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2">
+            <Plus size={12} className="text-primary" />
+            <span className="flex-1 text-[11px] text-muted">Ask your agent anything…</span>
+            <span className="flex size-5 items-center justify-center rounded-md bg-tab text-muted">
+              <ArrowUp size={10} />
+            </span>
           </div>
         </div>
+        <div className="hidden w-[190px] shrink-0 flex-col gap-2.5 border-l border-line bg-canvas p-3 md:flex">
+          <div className="rounded-xl bg-primary p-3 text-white">
+            <p className="text-[10px] text-white/80">Waiting for your OK</p>
+            <p className="text-[20px] font-semibold leading-6">2</p>
+            <p className="truncate text-[10px] text-white/80">Reply to Dana · Call Bolt</p>
+          </div>
+          <div className="rounded-xl border border-line bg-surface p-2.5">
+            <p className="mb-1.5 text-[10.5px] font-medium text-ink">Tasks</p>
+            {[
+              ['Research: fasting vs calorie cuts', 'Done', 'bg-success'],
+              ['Watch: jacket under $120', 'Working', 'bg-cyan'],
+              ['Bolt refund $18', 'Needs you', 'bg-orange'],
+            ].map(([t, st, dot]) => (
+              <div key={t} className="mb-1.5">
+                <p className="truncate text-[10px] text-ink">{t}</p>
+                <p className="flex items-center gap-1 text-[9px] text-muted">
+                  <span className={cx('size-1.5 rounded-full', dot)} /> {st}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One of the agent's notes in its thread, as the app draws it. */
+function Note({
+  logo,
+  name,
+  who,
+  meta,
+  needs,
+  text,
+  step,
+}: {
+  logo: string;
+  name: string;
+  who: string;
+  meta: string;
+  needs?: boolean;
+  text: string;
+  step: { Icon: typeof Reply; label: string };
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <Logo slug={logo} name={name} size={24} />
+      <div className="min-w-0 flex-1">
+        <p className="mb-1 flex items-center gap-1.5 text-[10.5px]">
+          <span className="font-medium text-ink">{who}</span>
+          <span className="text-muted">{meta}</span>
+          {needs ? (
+            <span className="flex items-center gap-1 rounded-full bg-tab px-1.5 text-[9px] text-ink">
+              <span className="size-1.5 rounded-full bg-orange" /> Needs you
+            </span>
+          ) : null}
+        </p>
+        <p className="rounded-xl border border-line bg-surface px-2.5 py-2 text-[11px] leading-[15px] text-ink">
+          {text}
+        </p>
+        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 text-[10px] text-ink">
+          <step.Icon size={10} className="text-primary" /> {step.label}
+        </span>
       </div>
     </div>
   );

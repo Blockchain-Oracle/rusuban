@@ -25,15 +25,15 @@ Every provider key lives in a Sprites connector, limited to your Rusuban Sprites
 
 ## The workshop
 
-Code tasks and mini-app builds run on their own Sprite with no GitHub, mail or payment connector, an outbound allowlist, capabilities dropped, a minimal environment, repo-supplied agent settings moved aside, and install scripts off. Every request to it is signed and expires in five minutes; what comes back is untrusted, and the agent rebuilds the diff from GitHub's own files.
+Code tasks and live-page builds run on their own Sprite with no GitHub, mail or payment connector, an outbound allowlist, capabilities dropped, a minimal environment, repo-supplied agent settings moved aside, and install scripts off. Every request to it is signed and expires in five minutes; what comes back is untrusted, and the agent rebuilds the diff from GitHub's own files.
 
 <Callout type="warn">
 Code that a task runs can read the workshop's own files, including the coding agent's sign-in. What it can reach from there is model calls under your key and results the agent re-checks: it can't push, send or pay.
 </Callout>
 
-## Mini-apps
+## Live pages
 
-A mini-app is built from the data's shape, never the data, and runs in a sandboxed frame with `connect-src 'none'` and no same-origin access; a shared link is served with `sandbox allow-scripts` and a frozen snapshot. On a phone, the web view refuses all navigation.
+A live page is built from the data's shape, never the data, and runs in a sandboxed frame with `connect-src 'none'` and no same-origin access; a shared link is served with `sandbox allow-scripts` and a frozen snapshot. On a phone, the web view refuses all navigation.
 
 ## The live view
 

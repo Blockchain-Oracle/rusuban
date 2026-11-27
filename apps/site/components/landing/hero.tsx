@@ -92,7 +92,7 @@ export function Hero() {
           from={{ x: 0, y: 110 }}
           delay={1.5}
           drift={5}
-          className="-left-[17rem] top-[15rem] hidden min-[1440px]:block"
+          className="-left-[17rem] top-[19.5rem] hidden min-[1440px]:block"
         >
           <ConnectorsTile />
         </Fly>

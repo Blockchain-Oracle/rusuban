@@ -1,14 +1,18 @@
 ---
-title: Mini-apps
-description: 'Dashboards from your own data: built in the workshop from the shape of the data only, published after your OK, and run in a sandbox with no network.'
+title: Live pages
+description: 'Dashboards from your own data, shown right in the thread: built in the workshop from the shape of the data only, published after your OK, and run in a sandbox with no network.'
 icon: LayoutDashboard
 ---
 
-<Shot src="/shots/wide/mini-app-detail.webp" height={897} alt="A mini-app called Money recovered, Ready to preview, with a card: Rusuban wants to publish a mini-app; It can see Money back: merchants, amounts, stages and dates; Runs In a sandbox in your app: no network, read-only data; Version v1 · 15.1 KB; Because you said; Publishing a mini-app always asks; Approve, Deny" caption="A real mini-app waiting to be published, showing what it can see and how it runs." eager />
+<Shot src="/shots/wide/live-page.webp" alt="The Money recovered live page full screen: a slim bar with its name, Preview with your data · only you can see it, Details and Close; the page shows Recovery overview, November 2026, Recovered this month NGN 0.00 and US$0.00, Still owed NGN 7,353.33 and US$1.00" caption="A real live page, full screen, before it's published: a private preview with the owner's own data." eager />
+
+## In the thread
+
+Ask in any thread ("make me a live page of my refunds") and the page shows up right there: first its build steps, then the page itself, running in its sandbox, with **Full screen**. Until you approve publishing, what you see is your private preview, and the card says **Review and publish**.
 
 ## Ask for one
 
-In chat, or **Work → Live pages → New live page**: give it a name, say what it should show, and choose what it may see:
+In a thread, or **Work → Live pages → New live page**: give it a name, say what it should show, and choose what it may see:
 
 | It may see | |
 |---|---|
@@ -24,6 +28,8 @@ In chat, or **Work → Live pages → New live page**: give it a name, say what 
 The builder in the workshop sees only the **shape** of the data (a schema) and a made-up sample, never the real thing. It returns one self-contained page.
 
 ## Running it
+
+<Shot src="/shots/wide/mini-app-detail.webp" alt="Money recovered, Ready to preview: a publish card listing what it can see (Money back: merchants, amounts, stages and dates), how it runs (in a sandbox in your app: no network, read-only data) and its version (v1 · 15.1 KB), with Approve, Edit and Deny, and the preview with your data below it" caption="The publish card, with the preview under it. Publishing always asks." />
 
 After you **approve** publishing, it reads your current data each time you open it in the app, and runs in a sandboxed frame: scripts only, no network (`connect-src 'none'`), no forms, no access to the app around it. On a phone it runs in a web view that refuses to navigate anywhere.
 

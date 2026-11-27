@@ -4,7 +4,7 @@ description: The model can only propose. Every outward action is a card with the
 icon: ShieldCheck
 ---
 
-<Shot src="/shots/wide/code-detail.webp" height={897} alt="A code task panel with a card: Rusuban wants to open a pull request; Repo Blockchain-Oracle/rusuban-playground, Into main at eec52d7, Branch, Title Add a health endpoint with server uptime, Changes 2 files +13 −0, Checks Passed: npm test, a Description, Because you said, Code changes always ask, and Approve, Edit, Deny" caption="A real card: the pull request a code task wants to open, with the owner's own words under Because you said." eager />
+<Shot src="/shots/wide/code-detail.webp" alt="A code task panel with a card: Rusuban wants to open a pull request; Repo Blockchain-Oracle/rusuban-playground, Into main at eec52d7, the branch, Title Add a health endpoint with server uptime, Changes 2 files +13 −0, Checks Passed: npm test, the description, and Because you said" caption="A real card: the pull request a code task wants to open, with the owner's own words under Because you said." eager />
 
 ## What a card shows
 
@@ -25,7 +25,7 @@ icon: ShieldCheck
 
 The last two appear only on the full card, for actions that aren't on the [locked list](/docs/rules#always-asks); **allow in this chat** only for a card that came from a chat.
 
-<Shot src="/shots/wide/card-email-allow.webp" width={1200} height={1162} alt="A reply card: Rusuban wants to reply in a thread, with To, Thread, Message and Because you said blurred, Edited by you, After you approve you have 20 s to undo, Approve, Edit, Deny, and below them Approve, and allow in this chat, Approve, and always allow, Always allow is confirmed on another device" caption="A reply card the owner edited, with the two allow choices under Approve. Its text is blurred here." />
+<Shot src="/shots/wide/approvals.webp" alt="Approvals: a reply card, Rusuban wants to reply in a thread, with To and the message blurred, the thread Re: API Request Declined - Customer Email Not Found, After you approve, you have 20 s to undo, Approve, Edit and Deny, then Approve and allow in this chat, Approve and always allow, and Always allow is confirmed on another device" caption="A reply card with the two allow choices under Approve. Its text is blurred here." />
 
 ## Every kind of card
 
@@ -44,8 +44,8 @@ You ask for these in plain words: "move my 3 pm with Dana to Friday at 10", "dec
 | Run a web errand | | stop it from the errand page | ✓ |
 | Press a button on a site | | none | ✓ |
 | Open a pull request | | close the PR and delete its branch | ✓ |
-| Publish a mini-app | | unpublish that version | ✓ |
-| Share a mini-app | | turn the link off | ✓ |
+| Publish a live page | | unpublish that version | ✓ |
+| Share a live page | | turn the link off | ✓ |
 | Reply to a visitor | 20 s | none | ✓ |
 
 ## Before it sends
@@ -53,7 +53,7 @@ You ask for these in plain words: "move my 3 pm with Dana to Friday at 10", "dec
 <Diagram name="approval" alt="From your words to a sent email: propose, gate, card, approve, a 20-second undo window, re-hash the exact payload, send once, result back in chat" />
 
 1. **Bound to its content.** A card is stored with a hash of exactly what it will send. Right before sending, the payload is hashed again; if anything changed, it is **not run**.
-2. **The target is checked again** for replies, calendar changes, calls, pull requests and mini-apps (a new email has no target to re-check): the thread still exists and has no newer message, the recipient is the same, the event hasn't changed since the card was made, the repo's base and files are the same, the call still rings inside 08:00–21:00 where it lands.
+2. **The target is checked again** for replies, calendar changes, calls, pull requests and live pages (a new email has no target to re-check): the thread still exists and has no newer message, the recipient is the same, the event hasn't changed since the card was made, the repo's base and files are the same, the call still rings inside 08:00–21:00 where it lands.
 3. **Sent once, never retried.** If the service doesn't answer clearly (a timeout or a server error), the card says **May have run** and the agent tells you in the chat, instead of trying again and sending twice.
 4. **Recorded.** The result goes into the chat ("Done: …", "Okay, I didn't do it. Nothing was sent.") and into [Activity](/docs/activity-and-usage), and every send is copied to your [Box ledger](/docs/box).
 

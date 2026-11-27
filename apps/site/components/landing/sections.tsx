@@ -261,7 +261,7 @@ export function Bento() {
       <div className="mx-auto mb-12 flex max-w-[760px] flex-col items-center text-center">
         <Pill>What it does</Pill>
         <TwoTone
-          muted="Six jobs people hand to agents,"
+          muted="Seven jobs people hand to agents,"
           ink="done on your accounts."
           className="mt-5 text-[36px] leading-[1.1] md:text-[48px]"
         />
@@ -315,6 +315,31 @@ export function Bento() {
           </div>
         </BentoCard>
         <BentoCard
+          span="lg:col-span-12"
+          title="Research you can check"
+          href="/docs/research"
+          body="Ask a question: it searches the web and open papers, reads PDFs page by page, and writes a short answer. Every quote in it was found word for word in its source, checked by code, and the brief is saved to your Box."
+          logos={['exa', 'box']}
+        >
+          <div className="mx-auto w-full max-w-[620px] rounded-card border border-line bg-surface p-4 text-left shadow-sm">
+            <p className="text-[13px] font-medium text-ink">
+              A one-year trial found continuous restriction lost slightly more weight.
+            </p>
+            <p className="mt-2 border-l-2 border-primary pl-3 text-[12.5px] leading-5 text-ink/80">
+              “The two forms of IER were not statistically different for weight loss…”
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="flex size-5 items-center justify-center rounded-md bg-ink text-[10px] font-medium text-canvas">
+                4
+              </span>
+              <span className="text-primary">
+                Effect of intermittent compared to continuous energy restriction
+              </span>
+                            <span className="text-success">✓ Checked word for word</span>
+            </div>
+          </div>
+        </BentoCard>
+        <BentoCard
           span="lg:col-span-6"
           title="Code and pull requests"
           href="/docs/code-tasks"
@@ -334,9 +359,9 @@ export function Bento() {
         </BentoCard>
         <BentoCard
           span="lg:col-span-6"
-          title="Mini-apps"
+          title="Live pages"
           href="/docs/mini-apps"
-          body="“Make me a dashboard of money recovered”: built in the workshop, shown in a sandbox with no network, shared only if you approve."
+          body="“Make me a live page of money recovered”: built in the workshop, shown right in the thread in a sandbox with no network, published and shared only if you approve."
           logos={['openai']}
         >
           <div className="mx-auto flex h-[120px] w-[300px] items-end gap-2 rounded-card border border-line bg-surface p-4 shadow-sm">
@@ -459,7 +484,7 @@ export function HowItWorks() {
             ))}
           </div>
           <div className="mt-3 rounded-lg border border-dashed border-line p-2.5 text-[12px] text-muted">
-            <b className="font-medium text-ink">Workshop Sprite</b>: code tasks and mini-apps run
+            <b className="font-medium text-ink">Workshop Sprite</b>: code tasks and live pages run
             here, with no connector that can send, pay or push.
           </div>
         </div>

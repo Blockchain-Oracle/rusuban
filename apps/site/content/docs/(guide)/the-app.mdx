@@ -4,53 +4,61 @@ description: One app on the web, iPhone, Android and the Mac. Home, Inbox, Appro
 icon: AppWindow
 ---
 
-The app is the same code on the web, iPhone, Android and the Mac. On the web and the Mac the five places sit in a sidebar (**Home**, **Inbox**, **Approvals**, **Work**, **You**), with **Threads**, **YOU** shortcuts (Activity, Routines, Memory, Rules) and **YOUR APPS** with a status dot per connected account; on a phone they are tabs at the bottom. Details open as a panel from the right on the web and as a sheet on a phone.
+The app is the same code on the web, iPhone, Android and the Mac. On the web and the Mac the five places sit in a sidebar (**Home**, **Inbox**, **Approvals**, **Work**, **You**), with **Threads**, **YOU** shortcuts (Activity, Routines, Memory, Rules) and **YOUR APPS** with a status dot per connected account; on a phone they are tabs at the bottom. Details open as a panel from the right on the web and as a card sheet on a phone.
 
 ## Home
 
-<Shot src="/shots/wide/home.webp" alt="Home: the greeting with 12 things need you, the brief time, a blue Waiting for your OK banner, and the Needs you list" caption="Home: the greeting, the brief time and zone, what is waiting for your OK, and what needs you." />
+<Shot src="/shots/wide/home.webp" alt="Home on the web: the agent's own thread with a reply card (Approve, Deny), a GitHub note marked Needs you with Open and Look into it, a Friday money check routine note with Open and Ask about it, and the ask box; on the right, Waiting for your OK 6, Needs you rows from Google, Slack, AgentMail and Coinbase, and Tasks" caption="Home is your agent's own thread: its notes as things come in, cards waiting for you, and the ask box. On a wide screen, what waits for you sits on the right." eager />
 
-Home is where you talk to your agent: the greeting, what's waiting for your OK, the agent's notes as things come in, and the box to ask for anything. Ask anything there: the answer streams in, each tool shows as a short line ("Searched Gmail", "Checked your calendar"), and any card it proposes appears inline. A chat keeps running if you lock your phone, and picks up where it was when you come back.
+Home is where you talk to your agent. The agent posts a short note in it whenever something comes in or a job finishes (a needs-you email, a routine's report, a finished research brief), each with the next steps it offers. Ask anything in the box at the bottom: the answer streams in, each tool shows as a short line ("Searched Gmail", "Checked your calendar"), and any card it proposes appears inline. A chat keeps running if you lock your phone, and picks up where it was when you come back.
+
+The **+** beside the box attaches a file (a PDF, or a text, Markdown, CSV or JSON file, up to 15 MB) for the agent to read, and starts the common jobs: research, a web errand, a watcher, a call. On a wide screen the right side shows **Waiting for your OK**, **Needs you**, **Tasks** (today's, all, and what's scheduled) and **Next on your calendar**.
 
 ## Inbox
 
-Everything the agent read, from every app you connected, in three tabs: **Needs you**, **Later** and **Filed**, each row with one line on why it landed there.
+<Shot src="/shots/wide/inbox.webp" alt="Inbox: tabs Needs you 22, Later 31 and Filed 77; one chip per source with its count; 22 items with Clear all; each row shows the sender, the title, a one-line summary, one suggested step (Tell me what to do), Open in Gmail and a check that clears it" caption="Inbox on a real day. One person's name in the source chips is blurred here." />
 
-- **Needs you**: items Jev (TypeSafe's judgement model) says need you, grouped when one sender repeats (×3). Each row says what the item is about in a sentence and offers one next step that fits it (**Write a reply**, **Add it to my calendar**, **Look into it**…), which starts a chat with the item attached and the request already sent. The check at the top right clears it; on a phone, swipe it left. A row opens its detail: who, when, the summary, Jev's confidence and urgency, why it needs you, and the message as plain text.
-- **Couldn't check …** names a source the agent couldn't reach, so silence never looks like "nothing new".
-- **Money found**, **What your agent did**, **Next on your calendar** (with meeting prep) and **Recent activity**.
-- **Customize** hides and reorders these cards, on this device only.
+Everything the agent read, from every app you connected, in three tabs: **Needs you**, **Later** and **Filed**. Jev (TypeSafe's judgement model) decides which tab each item lands in.
+
+- Each **Needs you** row says what the item is about in one sentence and offers **one** next step that fits it (**Write a reply**, **Add it to my calendar**, **Look into it**, **Call them**, **Tell me what to do**…). The step starts a chat with the item attached and the request already sent.
+- The check at the top right of a row clears it; on a phone, swipe the row left. **Clear all** clears the list.
+- Items from the same sender fold into one row (×5). The chips above filter by source.
+- A row opens its detail: who and when, the summary and next step, Jev's verdict and how sure it is, why it needs you, **Remind me tomorrow**, **This can wait**, and the message as plain text.
+
+<Shot src="/shots/wide/item-detail.webp" alt="An item opened over the Inbox: Security alert from Google, the step Tell me what to do, Remind me tomorrow, From, Received, Status Needs you, Jev 98% sure, why it needs you, Open in Gmail, This can wait, and the message (blurred)" caption="One item: the summary, one next step, and Jev's verdict." />
+
+If the agent couldn't reach a source, a line says so (**Couldn't check …**), so silence never looks like "nothing new".
 
 ## Threads
 
-<Shot src="/shots/wide/chat-list.webp" alt="The list of past conversations such as Friday money check, Which of my repos can you do code tasks on, What money am I owed right now; some titles are blurred" caption="Threads: every conversation. Titles with an address or a number in them are blurred here." />
+<Shot src="/shots/wide/chat-list.webp" alt="Threads: Rusuban, your agent's thread, first, then past threads such as Friday money check, Which of my repos can you do code tasks on, Shopping errand on the demo shop, What money am I owed right now, and Read this and tell me what I need to do; some titles are blurred" caption="Threads: every conversation. Titles with an address or a number in them are blurred here." />
 
-<Shot src="/shots/wide/chat-money.webp" alt="A chat: What money am I owed right now? Checked money owed to you; Open money cases: Google Play, NGN 253.33 owed, refund owed for Premium (X); Google Commerce Limited, NGN 7,100 at risk, Google AI Pro will keep charging unless cancelled; Fly.io, $1 available, starter credit you can use before it expires" caption="A real answer: one tool line (Checked money owed to you), then the three open cases." />
+<Shot src="/shots/wide/chat-money.webp" alt="A thread: What money am I owed right now? Checked money owed to you; Open money cases: Google Play NGN 253.33 owed, refund owed for Premium (X); Google Commerce Limited NGN 7,100 at risk, Google AI Pro will keep charging unless cancelled; Fly.io $1 available, starter credit you can use before it expires" caption="A real answer: one tool line (Checked money owed to you), then the three open cases." />
 
-**Threads** (in the sidebar, or the speech-bubble button at the top on a phone) lists every conversation; start a new one there to keep a topic apart from Home.
+**Threads** (in the sidebar, or the speech-bubble button at the top on a phone) lists every conversation; start a new one there to keep a topic apart from Home. The newest threads also sit in the sidebar. Delete a thread with the bin at the top (or swipe it left on a phone); the agent's own thread can't be deleted.
 
 ## Approvals
 
-<Shot src="/shots/wide/approvals.webp" alt="Approvals: a phone call card with its fields, Because you said, and Approve, Edit, Deny, and the top of a pull request card" caption="Every card waiting for your OK, newest first, then the last 15 you decided." />
+<Shot src="/shots/wide/approvals.webp" alt="Approvals: a reply card, Rusuban wants to reply in a thread, with To and the message blurred, the thread Re: API Request Declined - Customer Email Not Found, After you approve, you have 20 s to undo, Approve, Edit and Deny, Approve and allow in this chat, Approve and always allow; a call card below" caption="Every card waiting for your OK, newest first, then the last 15 you decided." />
 
 [How cards work →](/docs/approvals)
 
 ## Work
 
-<Shot src="/shots/wide/jobs-full.webp" width={1600} height={1233} alt="Work: Owed to you ₦7,353.33 + $1, Recovered $0, money cases for Google Play, Google Commerce Limited and Fly.io, two code tasks, the Money recovered mini-app, a web errand, a watcher for A Light in the Attic at £51.77, and a pharmacy test call waiting for your OK" caption="Work: money back, code, live pages, web errands, watchers and calls, on one page." />
+<Shot src="/shots/wide/jobs-full.webp" width={1600} height={1720} alt="Work, everything running for you: New buttons (Research, Web errand, Watch a page, Call, Code task, Live page, Find money owed); Owed to you ₦253.33, Charges coming 2, Recovered —; money cases for Google Play, Google Commerce Limited and Fly.io; Research with a question box and a brief with 8 checked quotes from 6 sources; two code tasks; the Money recovered live page; a web errand with Cart ready ₹500; a watcher for A Light in the Attic at £51.77; and a pharmacy test call waiting for your OK" caption="Work: money back, research, code, live pages, web errands, watchers and calls, on one page." />
 
-Each row opens its own page: a [money case](/docs/money-back), a [call](/docs/calls), an [errand or watcher](/docs/errands), a [code task](/docs/code-tasks) or a [live page](/docs/mini-apps). **Money** (Work → Money) lists what you're owed, charges coming, subscriptions and every payment by month.
+Each row opens its own page: a [money case](/docs/money-back), a [research brief](/docs/research), a [call](/docs/calls), an [errand or watcher](/docs/errands), a [code task](/docs/code-tasks) or a [live page](/docs/mini-apps). **Money** (Work → Money) lists what you're owed, charges coming, subscriptions and every payment by month. On a phone, Work also shows **Tasks**.
 
 ## You
 
-<Shot src="/shots/wide/you.webp" alt="The You hub: a black card for the agent with its version, and tiles for Activity, Usage, Routines, Memory, Connections, Rules, Devices, Agent and Settings" caption="You: the agent and its rules, each tile with a live line." />
+<Shot src="/shots/wide/you.webp" alt="You: Abu's Rusuban card, and tiles for Activity, Usage ($0.77 this month), Routines, Memory (14 facts kept), Connections (15 connected), Apps, Rules (8 locked), Devices, Agent and Settings" caption="You: the agent and its rules, each tile with a live line." />
 
-[Activity and usage](/docs/activity-and-usage) · [Routines](/docs/routines) · [Memory](/docs/memory) · [Connections](/docs/connectors) · [Apps](/docs/apps) · [Rules](/docs/rules) · [Devices](/docs/devices) · [Agent and Rewind](/docs/rewind) · Settings (your name, which the agent says on calls; time zone; brief time; appearance; notifications; which AI service to use).
+[Activity and usage](/docs/activity-and-usage) · [Routines](/docs/routines) · [Memory](/docs/memory) · [Connections](/docs/connectors) · [Apps](/docs/apps) · [Rules](/docs/rules) · [Devices](/docs/devices) · [Agent and Rewind](/docs/rewind) · Settings (your name, which the agent says on calls; time zone; brief time; appearance; notifications; sounds; which AI service to use).
 
 ## Search
 
-Press **⌘K** (Ctrl+K) on the web, or the search button on a phone. It searches your Inbox, money cases, calls, errands, watchers, code tasks, mini-apps, routines, memory and activity at once.
+Press **⌘K** (Ctrl+K) on the web, or the search button on a phone. It searches your Inbox, money cases, calls, errands, watchers, code tasks, live pages, routines, memory and activity at once.
 
 ## While the agent wakes
 
-The app keeps yesterday's Home, Approvals and Threads on the device for a day, so it paints at once. If the agent hasn't answered for a while and a request takes more than 400 ms, a slim **Waking your agent…** bar appears until it does.
+The app keeps yesterday's Home, Approvals and Threads on the device for a day, so it paints at once. If the agent hasn't answered for a while and a request takes more than 400 ms, a slim **Waking your agent…** bar appears until it does. Something you send in the few seconds a just-woken agent spends checking itself is sent again a moment later, not lost.
