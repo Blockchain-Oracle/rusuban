@@ -1,6 +1,8 @@
 import { desc, ne } from 'drizzle-orm';
+import type { Config } from '../../config.ts';
 import type { Db } from '../../db/client.ts';
 import { calls, cases, codeTasks, errands, miniApps, watchers } from '../../db/schema.ts';
+import { listConnections } from '../connections/connections.ts';
 import { listRoutines } from '../routines/routines.ts';
 
 /**
@@ -177,10 +179,18 @@ export interface ScheduledView {
   href: string;
 }
 
-/** What runs next: enabled routines and watchers with a next run, soonest first. */
-export function listScheduled(db: Db): ScheduledView[] {
+/**
+ * What runs next: enabled routines and watchers with a next run, soonest first. A check of an
+ * account that isn't connected isn't shown (it has nothing to read).
+ */
+export function listScheduled(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS'>): ScheduledView[] {
+  const live = new Set(
+    listConnections(db, config)
+      .filter((c) => c.state === 'connected' || c.state === 'error')
+      .map((c) => c.id),
+  );
   return listRoutines(db)
-    .filter((r) => r.enabled && r.nextRunAt)
+    .filter((r) => r.enabled && r.nextRunAt && (!r.source || live.has(r.source)))
     .map((r) => ({
       key: r.key,
       title: r.title,

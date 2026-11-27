@@ -229,7 +229,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', appsRoutes(deps));
   // Tasks: everything the agent is working on, one status each, and what's scheduled next.
   app.get('/tasks', (c) =>
-    c.json({ items: listTasks(deps.db), scheduled: listScheduled(deps.db) }),
+    c.json({ items: listTasks(deps.db), scheduled: listScheduled(deps.db, deps.config) }),
   );
 
   return app;
