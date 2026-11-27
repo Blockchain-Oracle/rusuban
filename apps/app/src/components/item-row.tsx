@@ -13,7 +13,7 @@ import { canReply, type Item, SOURCE_LOGO, useItemAction } from '@/lib/items';
  * Mail from a person gets Reply; notices get Ask. Repeats of one notice arrive as a group and
  * every action applies to the whole group.
  */
-export function ItemRow({ group }: { group: Item[] }) {
+export function ItemRow({ group, compact = false }: { group: Item[]; compact?: boolean }) {
   const act = useItemAction();
   const item = group[0] as Item;
   const logo = SOURCE_LOGO[item.source];
@@ -53,19 +53,32 @@ export function ItemRow({ group }: { group: Item[] }) {
           {item.why ? <Text className="text-[14px] leading-5 text-muted">{item.why}</Text> : null}
         </View>
       </Pressable>
-      <View className="flex-row flex-wrap gap-2 pl-12">
-        <Pressable onPress={start} className="rounded-lg bg-primary px-3 py-1.5 active:opacity-80">
-          <Text className="font-sans-medium text-[13px] text-primary-ink">
-            {canReply(item) ? 'Reply' : 'Ask'}
-          </Text>
-        </Pressable>
-        {item.url ? (
-          <Chip icon={ExternalLink} label="Open" onPress={() => void openURL(item.url as string)} />
-        ) : null}
-        <Chip icon={Clock3} label="Tomorrow" onPress={() => all({ action: 'snooze', hours: 24 })} />
-        <Chip icon={EyeOff} label="Hide 30 d" onPress={() => all({ action: 'hide' })} />
-        <Chip icon={Check} label="Done" onPress={() => all({ action: 'done' })} />
-      </View>
+      {compact ? null : (
+        <View className="flex-row flex-wrap gap-2 pl-12">
+          <Pressable
+            onPress={start}
+            className="rounded-lg bg-primary px-3 py-1.5 active:opacity-80"
+          >
+            <Text className="font-sans-medium text-[13px] text-primary-ink">
+              {canReply(item) ? 'Reply' : 'Ask'}
+            </Text>
+          </Pressable>
+          {item.url ? (
+            <Chip
+              icon={ExternalLink}
+              label="Open"
+              onPress={() => void openURL(item.url as string)}
+            />
+          ) : null}
+          <Chip
+            icon={Clock3}
+            label="Tomorrow"
+            onPress={() => all({ action: 'snooze', hours: 24 })}
+          />
+          <Chip icon={EyeOff} label="Hide 30 d" onPress={() => all({ action: 'hide' })} />
+          <Chip icon={Check} label="Done" onPress={() => all({ action: 'done' })} />
+        </View>
+      )}
     </View>
   );
 }

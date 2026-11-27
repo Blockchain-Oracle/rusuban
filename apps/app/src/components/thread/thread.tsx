@@ -21,6 +21,7 @@ import {
   Pressable,
   ScrollView,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
@@ -178,6 +179,8 @@ export function Thread({
   };
 
   const now = Date.now();
+  // Wide enough for the starters to wrap into rows instead of scrolling sideways.
+  const roomy = useWindowDimensions().width >= 900;
   const visible = chat.messages.filter((m) => metaKind(m) !== 'prep');
   let lastDay = '';
 
@@ -224,9 +227,10 @@ export function Thread({
       <View className="mx-auto w-full gap-2 px-5 pb-4" style={{ maxWidth: width }}>
         {starters && !text ? (
           <ScrollView
-            horizontal
+            horizontal={!roomy}
+            scrollEnabled={!roomy}
             showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-2"
+            contentContainerClassName={roomy ? 'flex-row flex-wrap gap-2' : 'gap-2'}
           >
             {STARTERS.map((s) => {
               const Icon = s.icon;

@@ -185,7 +185,7 @@ function Rail() {
           </Pressable>
         </View>
         {groups.map((g) => (
-          <ItemRow key={g[0]?.id} group={g} />
+          <ItemRow key={g[0]?.id} group={g} compact />
         ))}
         {needs.data && !groups.length ? (
           <Text className="px-3 py-3 text-[14px] text-muted">Nothing needs you right now.</Text>

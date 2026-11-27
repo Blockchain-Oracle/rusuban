@@ -46,6 +46,9 @@ export interface NoteData {
   href?: string;
   actions?: NoteAction[];
   tone?: 'info' | 'needs' | 'good' | 'bad';
+  related?: string[];
+  /** When the thing itself happened (an email's arrival). */
+  at?: number;
 }
 
 export const noteOf = (m: UIMessage): NoteData | null =>
