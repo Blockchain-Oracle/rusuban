@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AGENT_THREAD, MODEL, NOTE_ACTIONS, type NoteAction, type NoteKind } from '@rusuban/shared';
-import { generateText, type LanguageModel, Output } from 'ai';
+import { generateText, type LanguageModel, NoObjectGeneratedError, Output } from 'ai';
 import { and, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
@@ -132,6 +132,31 @@ export interface WrittenNote {
   related_ids: string[];
 }
 
+/** The first whole JSON object in a model's text (inside fences or words around it), if any. */
+export function jsonIn(text: string | undefined): unknown {
+  if (!text) return null;
+  const start = text.indexOf('{');
+  if (start < 0) return null;
+  let depth = 0;
+  let quoted = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '\\') i++;
+      else if (ch === '"') quoted = false;
+    } else if (ch === '"') quoted = true;
+    else if (ch === '{') depth++;
+    else if (ch === '}' && --depth === 0) {
+      try {
+        return JSON.parse(text.slice(start, i + 1));
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 /** Cut to a length at a word, with an ellipsis when anything was cut. */
 const clamp = (s: string, max: number) => {
   const t = s.trim().replace(/\s+/g, ' ');
@@ -204,11 +229,11 @@ export async function writeItemNote(
   const d = item.detail as { text?: string; description?: string; start?: string };
   const text = String(d.text || d.description || item.preview || '').slice(0, 2_500);
   try {
-    const { output } = await generateText({
+    const output = await generateText({
       model,
       output: Output.object({ schema: noteSchema }),
       prompt: [
-        `You are the owner's personal agent telling them about one ${item.source} item, the way a sharp assistant would in a chat.`,
+        `You are the owner's personal agent telling them about one ${item.source} item, the way a sharp assistant would in a chat. Answer with only a JSON object with the keys note, why, actions and related_ids: no text before or after it.`,
         'note: one or two short sentences, at most 40 words. Start with who (the sender, company or calendar) and say the specific thing that matters: the amount, the date, the deadline, the change, what failed. Then, if useful, what it means or what you would do. Plain words, no greetings, no hype, no emojis, never invent details.',
         'why: at most 14 words, what the owner needs to do about it and why.',
         `actions: up to 3 next steps from this list that genuinely fit: reply (answer the sender), ask (talk it through), remind (bring it back later), research (look into it on the web), watch (watch a page or price), call (phone a business), schedule (add or change a calendar event), done (nothing to do). ${bucket === 'needs_you' ? 'It needs the owner.' : 'It may not need action; done is often right.'}`,
@@ -226,7 +251,15 @@ export async function writeItemNote(
       ].join('\n'),
       maxRetries: 1,
       abortSignal: AbortSignal.timeout(MODEL.smallCallMs),
-    });
+    })
+      .then((r) => r.output)
+      // Some open models (Ollama) wrap the JSON in a line of text: take the object out of it.
+      .catch((err) => {
+        const parsed = NoObjectGeneratedError.isInstance(err) ? jsonIn(err.text) : null;
+        const ok = parsed ? noteSchema.safeParse(parsed) : null;
+        if (ok?.success) return ok.data;
+        throw err;
+      });
     // Only ids we offered can come back (the model never invents a link).
     const offered = new Set(related.map((r) => r.id));
     const actions = [
