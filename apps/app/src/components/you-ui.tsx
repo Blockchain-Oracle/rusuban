@@ -1,7 +1,15 @@
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import type { ComponentType, ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Switch,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
 import { Text } from '@/components/ui/text';
@@ -33,6 +41,8 @@ export function Page({
   children: ReactNode;
   width?: number;
 }) {
+  // On a phone the title gets the whole line and its button sits under it.
+  const narrow = useWindowDimensions().width < 560;
   return (
     <DottedCanvas>
       <SafeAreaView edges={['top']} className="flex-1">
@@ -52,10 +62,24 @@ export function Page({
               <Text className="text-[14px] text-muted">{backLabel}</Text>
             </Pressable>
           ) : null}
-          <View className="flex-row items-end justify-between gap-3">
-            <Text className="flex-1 font-sans-medium text-[30px] leading-9 text-muted">
+          <View
+            className={cn('gap-3', narrow ? 'items-start' : 'flex-row items-end justify-between')}
+          >
+            <Text
+              className={cn(
+                'font-sans-medium text-muted',
+                narrow ? 'text-[26px] leading-8' : 'flex-1 text-[30px] leading-9',
+              )}
+            >
               {muted}{' '}
-              <Text className="font-sans-medium text-[30px] leading-9 text-ink">{title}</Text>
+              <Text
+                className={cn(
+                  'font-sans-medium text-ink',
+                  narrow ? 'text-[26px] leading-8' : 'text-[30px] leading-9',
+                )}
+              >
+                {title}
+              </Text>
             </Text>
             {right}
           </View>

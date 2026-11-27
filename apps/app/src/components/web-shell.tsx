@@ -171,13 +171,17 @@ export function TopBar({
   narrow: boolean;
   back?: { label: string; href: Href };
 }) {
+  const { width } = useWindowDimensions();
   return (
     <>
       {narrow ? (
-        <View className="h-14 flex-row items-center justify-between border-b border-line bg-surface px-4">
-          <View className="flex-row items-center gap-2.5">
+        // Everything fits a 360-pt phone: the wordmark gives way first, the pills stay compact.
+        <View className="h-14 flex-row items-center justify-between gap-2 border-b border-line bg-surface px-4">
+          <View className="shrink flex-row items-center gap-2.5 overflow-hidden">
             <Mark size={28} />
-            <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
+            {width >= 420 ? (
+              <Text className="font-sans-semibold text-[17px] text-ink">Rusuban</Text>
+            ) : null}
           </View>
           <View className="flex-row items-center gap-2">
             <Pressable
@@ -194,8 +198,8 @@ export function TopBar({
             >
               <Search size={16} color="#A3A3A3" />
             </Pressable>
-            <TrialPill />
-            <AgentPill state="awake" />
+            <TrialPill compact />
+            <AgentPill state="awake" compact />
           </View>
         </View>
       ) : (

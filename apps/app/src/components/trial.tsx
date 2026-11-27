@@ -10,7 +10,7 @@ import { useSession } from '@/lib/session';
 import { openSite } from '@/lib/site';
 
 /** "Trial · 19 h left · Keep it" beside the agent pill, on Rusuban Cloud trials only. */
-export function TrialPill() {
+export function TrialPill({ compact }: { compact?: boolean }) {
   const ws = useWorkspace().data;
   if (ws?.kind !== 'trial' || ws.ended || !ws.endsAt) return null;
   return (
@@ -20,7 +20,9 @@ export function TrialPill() {
       accessibilityLabel={`Trial, ${timeLeft(ws.endsAt)}. Keep this agent`}
       className="flex-row items-center gap-2 rounded-full border border-orange/40 bg-orange/10 px-3 py-1.5 active:opacity-80"
     >
-      <Text className="font-sans-medium text-[13px] text-ink">Trial · {timeLeft(ws.endsAt)}</Text>
+      <Text className="font-sans-medium text-[13px] text-ink" numberOfLines={1}>
+        {compact ? timeLeft(ws.endsAt) : `Trial · ${timeLeft(ws.endsAt)}`}
+      </Text>
       <Text className="font-sans-semibold text-[13px] text-primary">Keep it</Text>
     </Pressable>
   );
