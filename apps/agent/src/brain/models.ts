@@ -106,42 +106,115 @@ export async function loadBrain(
   // Ollama writes the drafts the owner reviews before sending.
   const writer = fastWriter(db, gw, provider);
   const drafter = draftWriter(db, gw, provider);
+  // Another connected provider takes over when this one says it has no credit left.
+  const spare = SPARE_ORDER.find((p) => p !== provider && gw.has(p));
+  const spareIds = spare
+    ? { ...MODEL.byProvider[spare], ...(getSetting<ModelOverrides>(db, 'models')?.[spare] ?? {}) }
+    : null;
+  const spareModels =
+    spare && spareIds
+      ? modelsFor(spare, `${gw.baseUrl(spare)}${MODEL.apiPath[spare]}`, spareIds)
+      : null;
   // Every call is metered here, chat and background drafts alike.
+  const own = (model: LanguageModel, id: string, backup: 'brain' | 'fast') =>
+    wrapLanguageModel({
+      model: model as WrappableModel,
+      middleware: [
+        ...(spare && spareModels && spareIds
+          ? [
+              failover(
+                provider,
+                spare,
+                wrapLanguageModel({
+                  model: spareModels[backup] as WrappableModel,
+                  middleware: meter(db, spare, spareIds[backup]),
+                }),
+                log,
+              ),
+            ]
+          : []),
+        meter(db, provider, id),
+      ],
+    });
   return {
     provider,
     brainId: ids.brain,
     fastId: writer?.id ?? ids.fast,
-    brain: wrapLanguageModel({
-      model: m.brain as WrappableModel,
-      middleware: meter(db, provider, ids.brain),
-    }),
+    brain: own(m.brain, ids.brain, 'brain'),
     fast: writer
       ? wrapLanguageModel({
           model: writer.model as WrappableModel,
           middleware: meter(db, writer.provider, writer.id),
         })
-      : wrapLanguageModel({
-          model: m.fast as WrappableModel,
-          middleware: meter(db, provider, ids.fast),
-        }),
-    ...(writer
-      ? {
-          fastBackup: wrapLanguageModel({
-            model: m.fast as WrappableModel,
-            middleware: meter(db, provider, ids.fast),
-          }),
-        }
-      : {}),
+      : own(m.fast, ids.fast, 'fast'),
+    ...(writer ? { fastBackup: own(m.fast, ids.fast, 'fast') } : {}),
     drafterId: drafter?.id ?? ids.fast,
     drafter: drafter
       ? wrapLanguageModel({
           model: drafter.model as WrappableModel,
           middleware: meter(db, drafter.provider, drafter.id),
         })
-      : wrapLanguageModel({
-          model: m.fast as WrappableModel,
-          middleware: meter(db, provider, ids.fast),
-        }),
+      : own(m.fast, ids.fast, 'fast'),
+  };
+}
+
+/** Which connected provider steps in when the brain's own has run out of credit. */
+const SPARE_ORDER: BrainProvider[] = ['ollama', 'anthropic', 'gemini', 'openai'];
+
+/** How long to stay on the spare before trying the out-of-credit provider again. */
+const OUT_OF_CREDIT_MS = 10 * 60_000;
+
+const outOfCreditUntil = new Map<string, number>();
+
+/** "No credits", "insufficient_quota", a 402: the account needs topping up, not a retry. */
+export function isOutOfCredit(err: unknown): boolean {
+  const e = err as { statusCode?: number; message?: string; responseBody?: string } | null;
+  if (e?.statusCode === 402) return true;
+  return /no credits|insufficient[_ ]quota|exceeded your current quota|credit balance is too low|billing/i.test(
+    `${e?.message ?? ''} ${e?.responseBody ?? ''}`,
+  );
+}
+
+/**
+ * Sends a call to the spare provider when the main one answers that it is out of credit, and
+ * keeps sending there for a while, so a lapsed bill slows the agent down instead of stopping it.
+ */
+export function failover(
+  provider: string,
+  spare: string,
+  backup: LanguageModel,
+  log: (m: string) => void,
+): LanguageModelMiddleware {
+  const b = backup as unknown as {
+    doGenerate: (p: unknown) => Promise<never>;
+    doStream: (p: unknown) => Promise<never>;
+  };
+  const down = () => (outOfCreditUntil.get(provider) ?? 0) > Date.now();
+  const trip = (err: unknown) => {
+    if (!isOutOfCredit(err)) throw err;
+    if (!down()) log(`[brain] ${provider} is out of credit; using ${spare} for now`);
+    outOfCreditUntil.set(provider, Date.now() + OUT_OF_CREDIT_MS);
+  };
+  return {
+    specificationVersion: 'v4',
+    wrapGenerate: async ({ doGenerate, params }) => {
+      if (down()) return b.doGenerate(params);
+      try {
+        return await doGenerate();
+      } catch (err) {
+        trip(err);
+        return b.doGenerate(params);
+      }
+    },
+    wrapStream: async ({ doStream, params }) => {
+      if (down()) return b.doStream(params);
+      try {
+        return await doStream();
+      } catch (err) {
+        trip(err);
+        return b.doStream(params);
+      }
+    },
   };
 }
 

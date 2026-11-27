@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { relevantText } from '../src/modules/research/passages.ts';
 import { findQuote, normalize } from '../src/modules/research/verify.ts';
 
 test('a quote matches despite curly quotes, dashes, spacing and markdown', () => {
@@ -14,14 +15,24 @@ test('a quote matches despite curly quotes, dashes, spacing and markdown', () =>
 
 test('changed words never match', () => {
   const text = 'The median wait was four weeks, longer than in 2023.';
-  assert.equal(findQuote({ text }, 'The median wait was five weeks, longer than in 2023.').found, false);
+  assert.equal(
+    findQuote({ text }, 'The median wait was five weeks, longer than in 2023.').found,
+    false,
+  );
   assert.equal(findQuote({ text }, 'The average wait was four weeks').found, false);
 });
 
 test('an ellipsis needs every part, in order', () => {
-  const text = 'Refunds are issued within 14 days. Some exceptions apply to sale items bought online.';
-  assert.equal(findQuote({ text }, 'Refunds are issued within 14 days … sale items bought online').found, true);
-  assert.equal(findQuote({ text }, 'sale items bought online … Refunds are issued within 14 days').found, false);
+  const text =
+    'Refunds are issued within 14 days. Some exceptions apply to sale items bought online.';
+  assert.equal(
+    findQuote({ text }, 'Refunds are issued within 14 days … sale items bought online').found,
+    true,
+  );
+  assert.equal(
+    findQuote({ text }, 'sale items bought online … Refunds are issued within 14 days').found,
+    false,
+  );
 });
 
 test('a short quote proves nothing', () => {
@@ -42,11 +53,17 @@ test('the PDF page is found in code, across a page break too', () => {
     found: true,
     page: 2,
   });
-  assert.deepEqual(findQuote({ pages }, 'Accuracy rose to 95 percent'), { found: false, page: null });
+  assert.deepEqual(findQuote({ pages }, 'Accuracy rose to 95 percent'), {
+    found: false,
+    page: null,
+  });
 });
 
 test('a quote at the top of a page is credited to that page, not the one before', () => {
-  const pages = ['The end of page one talks about something else entirely.', 'Page two opens with this exact sentence about results.'];
+  const pages = [
+    'The end of page one talks about something else entirely.',
+    'Page two opens with this exact sentence about results.',
+  ];
   assert.deepEqual(findQuote({ pages }, 'Page two opens with this exact sentence about results'), {
     found: true,
     page: 2,
@@ -54,5 +71,28 @@ test('a quote at the top of a page is credited to that page, not the one before'
 });
 
 test('normalize keeps the words and drops only formatting', () => {
-  assert.equal(normalize('  A  *b*\n— “c” ’d’  '), "a b - \"c\" 'd'");
+  assert.equal(normalize('  A  *b*\n— “c” ’d’  '), 'a b - "c" \'d\'');
+});
+
+test('the writer gets the opening and the passages nearest the question, in order', () => {
+  const filler = (n: number) =>
+    Array.from(
+      { length: n },
+      (_, i) => `Menu item ${i} about cookies and settings for this website.`,
+    ).join('\n\n');
+  const text = `Title: A trial of diets\n\nAbstract: we compared two diets.\n\n${filler(80)}\n\nResults: intermittent fasting lost 5.0 kg and continuous restriction lost 6.6 kg at 12 months.\n\n${filler(40)}`;
+  const out = relevantText('Does intermittent fasting beat calorie restriction?', { text }, 2_400);
+  assert.ok(out.startsWith('Title: A trial of diets'));
+  assert.ok(out.includes('intermittent fasting lost 5.0 kg'));
+  assert.ok(out.length <= 2_600);
+});
+
+test('PDF passages keep their page markers', () => {
+  const pages = [
+    'Abstract. A study of sleep.',
+    'Methods were ordinary.',
+    'Sleep deprivation reduced recall by 20 percent in adults.',
+  ];
+  const out = relevantText('How does sleep deprivation affect memory recall?', { pages }, 5_000);
+  assert.match(out, /\[page 3\]\n\nSleep deprivation reduced recall/);
 });

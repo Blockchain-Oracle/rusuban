@@ -92,7 +92,15 @@ export function addUserMessage(
       parts: [
         { type: 'text', text: msg.text },
         ...(msg.itemId ? [{ type: 'data-item', data: { itemId: msg.itemId } }] : []),
-        ...(msg.fileId ? [{ type: 'data-file', data: { fileId: msg.fileId } }] : []),
+        ...(msg.fileId
+          ? [
+              {
+                type: 'data-file',
+                // The name lets the chat show which file was sent; the text stays on the agent.
+                data: { fileId: msg.fileId, name: getUpload(db, msg.fileId)?.name ?? null },
+              },
+            ]
+          : []),
       ],
       createdAt: clock.now(),
     })
