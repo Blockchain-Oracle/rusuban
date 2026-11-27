@@ -8,5 +8,9 @@ await build({
   platform: 'node',
   target: 'node22',
   format: 'esm',
+  // Bundled CommonJS packages (qrcode) call require(); give the ESM bundle one.
+  banner: {
+    js: "import { createRequire as __rusubanRequire } from 'node:module'; const require = __rusubanRequire(import.meta.url);",
+  },
   logLevel: 'info',
 });
