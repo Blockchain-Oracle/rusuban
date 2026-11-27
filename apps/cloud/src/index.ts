@@ -172,6 +172,10 @@ app.post('/try', async (c) => {
     return c.json({ agentUrl: agentUrlOf(ws), token: minted.json.token, ...info(ws) }, 201);
   } catch (err) {
     log(`[try] ${ws.id}: ${String(err)}`);
+    // A start that failed doesn't use up one of the address's trials.
+    const mine = store.state.trialStarts[ip] ?? [];
+    store.state.trialStarts[ip] = mine.slice(0, -1);
+    store.save();
     return c.json({ error: 'start_failed' }, 503);
   }
 });

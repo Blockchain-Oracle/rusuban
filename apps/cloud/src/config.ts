@@ -38,7 +38,8 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): HubConfig => s
 export const CLOUD = {
   trialMs: 24 * 60 * 60_000,
   /** Trials one address may start in a day, and trials alive at once across everyone. */
-  trialsPerIpPerDay: 3,
+  /** New trials per internet address a day: room for a team or a venue on one network. */
+  trialsPerIpPerDay: 10,
   liveTrialsMax: 40,
   /** AI spend each workspace may use in a month (USD). */
   trialCapUsd: 0.25,

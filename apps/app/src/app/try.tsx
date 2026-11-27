@@ -20,18 +20,20 @@ const STEPS = [
 /** Steps tick on while the hub works (usually 2–4 s; up to ~20 s when nothing is warm). */
 const STEP_MS = 900;
 
-type Failure = { title: string; line: string; retry: boolean } | null;
+type Failure = { title: string; line: string; retry: boolean; elsewhere?: boolean } | null;
 
 const FAILURES: Record<string, Failure> = {
   too_many_from_here: {
-    title: 'Too many trials from here today',
-    line: 'Each address can start three a day. Set up your own, or come back tomorrow.',
+    title: 'This connection has started its trials for today',
+    line: 'Each internet connection can start 10 trials a day, so they stay free for everyone. You can still watch Abu’s agent working live, sign in to an agent you kept, or set up your own.',
     retry: false,
+    elsewhere: true,
   },
   trials_full: {
     title: 'Trials are full right now',
-    line: 'Every trial slot is in use. Try again in a minute.',
+    line: 'Every trial slot is in use. Try again in a minute, or watch Abu’s agent working live meanwhile.',
     retry: true,
+    elsewhere: true,
   },
 };
 
@@ -86,14 +88,19 @@ export default function Try() {
     <AuthFrame>
       <View className="gap-2">
         <Text className="font-sans-medium text-[30px] leading-9 text-muted">
-          Starting{' '}
-          <Text className="font-sans-medium text-[30px] leading-9 text-ink">your agent</Text>
+          {failed ? 'Your agent' : 'Starting'}{' '}
+          <Text className="font-sans-medium text-[30px] leading-9 text-ink">
+            {failed ? 'didn’t start' : 'your agent'}
+          </Text>
         </Text>
         <Text className="text-[15px] leading-6 text-muted">
-          It's yours for 24 hours. Keep it with your email any time.
+          {failed
+            ? 'Nothing was created and nothing was charged.'
+            : "It's yours for 24 hours. Keep it with your email any time."}
         </Text>
       </View>
-      <View className="gap-1 rounded-card border border-line bg-surface p-3">
+      {/* While it starts: the steps. If it can't, they go and only the reason stays. */}
+      <View className={failed ? 'hidden' : 'gap-1 rounded-card border border-line bg-surface p-3'}>
         {STEPS.map((s, i) => {
           const done = i < step || (i === step && i === STEPS.length - 1);
           const now = i === step && !done && !failed;
@@ -127,6 +134,19 @@ export default function Try() {
           {failed.retry ? (
             <Button onPress={() => setAttempt((a) => a + 1)}>
               <Text>Try again</Text>
+            </Button>
+          ) : null}
+          {failed.elsewhere ? (
+            <Button
+              variant={failed.retry ? 'outline' : 'default'}
+              onPress={() => router.replace('/viewer')}
+            >
+              <Text>Watch Abu’s agent live</Text>
+            </Button>
+          ) : null}
+          {failed.elsewhere ? (
+            <Button variant="outline" onPress={() => router.replace('/sign-in')}>
+              <Text>I kept an agent: sign in</Text>
             </Button>
           ) : null}
           <Button variant="outline" onPress={() => openSite('/docs/self-hosting')}>
