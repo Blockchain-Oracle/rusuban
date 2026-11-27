@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text';
 import { WebFrame } from '@/components/web-shell';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
-import { useAgent } from '@/lib/session';
+import { RequirePaired, useAgent } from '@/lib/session';
 
 interface Conversation {
   id: string;
@@ -19,7 +19,15 @@ interface Conversation {
 }
 
 /** Threads: the agent's own thread first, then every other conversation. */
-export default function Threads() {
+export default function ThreadsScreen() {
+  return (
+    <RequirePaired>
+      <Threads />
+    </RequirePaired>
+  );
+}
+
+function Threads() {
   const agent = useAgent();
   const q = useQuery({
     queryKey: ['conversations'],

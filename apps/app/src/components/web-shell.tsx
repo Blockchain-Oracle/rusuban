@@ -17,7 +17,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
@@ -63,8 +63,8 @@ export function SidebarExtras() {
         onPress={() => router.navigate('/threads')}
         accessibilityRole="link"
         className={cn(
-          '-mt-4 flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:hover:bg-tab-card',
-          onThreads && 'bg-tab-card',
+          '-mt-4 flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:transition-colors web:hover:bg-nav-hover',
+          onThreads && 'bg-primary/10',
         )}
       >
         <MessageSquare size={18} color={onThreads ? '#097BFF' : '#A3A3A3'} />
@@ -83,7 +83,7 @@ export function SidebarExtras() {
           <Pressable
             key={l.label}
             onPress={() => router.push(l.href)}
-            className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+            className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:transition-colors web:hover:bg-nav-hover"
           >
             <l.icon size={16} color="#A3A3A3" />
             <Text className="text-[14px] text-muted">{l.label}</Text>
@@ -92,7 +92,7 @@ export function SidebarExtras() {
         <Pressable
           onPress={() => openSite('/docs')}
           accessibilityRole="link"
-          className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:hover:bg-tab-card"
+          className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:transition-colors web:hover:bg-nav-hover"
         >
           <BookOpen size={16} color="#A3A3A3" />
           <Text className="flex-1 text-[14px] text-muted">Docs</Text>
@@ -107,7 +107,7 @@ export function SidebarExtras() {
               <Pressable
                 key={a.id}
                 onPress={() => router.push('/you/connections')}
-                className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:transition-colors web:hover:bg-nav-hover"
                 accessibilityLabel={`${a.name}: ${a.state}`}
               >
                 <LogoTile slug={a.logo} name={a.name} size={22} />
@@ -130,7 +130,7 @@ export function SidebarExtras() {
               <Pressable
                 key={a.slug}
                 onPress={() => router.push('/you/apps')}
-                className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+                className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:transition-colors web:hover:bg-nav-hover"
                 accessibilityLabel={`${a.name}: ${a.status}`}
               >
                 <LogoTile slug={a.slug} name={a.name} uri={a.logo} size={22} />
@@ -147,7 +147,7 @@ export function SidebarExtras() {
             ))}
             <Pressable
               onPress={() => router.push('/you/apps')}
-              className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:hover:bg-tab-card"
+              className="flex-row items-center gap-3 rounded-xl px-3 py-1.5 web:transition-colors web:hover:bg-nav-hover"
               accessibilityRole="link"
               accessibilityLabel="Add an app"
             >
@@ -274,7 +274,11 @@ export function WebFrame({
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {narrow ? null : (
-        <View className="w-[248px] gap-6 border-r border-line bg-surface px-4 py-6">
+        <ScrollView
+          className="w-[248px] grow-0 border-r border-line bg-surface"
+          contentContainerClassName="gap-6 px-4 py-6"
+          showsVerticalScrollIndicator={false}
+        >
           <View className="flex-row items-center gap-3 px-2">
             <Mark size={32} />
             <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
@@ -290,8 +294,8 @@ export function WebFrame({
                   onPress={() => router.navigate(n.href)}
                   accessibilityRole="link"
                   className={cn(
-                    'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:hover:bg-tab-card',
-                    on && 'bg-tab-card',
+                    'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:transition-colors web:hover:bg-nav-hover',
+                    on && 'bg-primary/10',
                   )}
                 >
                   <n.icon size={18} color={on ? '#097BFF' : '#A3A3A3'} />
@@ -313,7 +317,7 @@ export function WebFrame({
             })}
           </View>
           <SidebarExtras />
-        </View>
+        </ScrollView>
       )}
       <View className="flex-1 bg-canvas">
         <TopBar narrow={narrow} back={back} />

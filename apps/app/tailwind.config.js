@@ -14,6 +14,7 @@ module.exports = {
         page: v('page'),
         surface: v('surface'),
         'tab-card': v('tab-card'),
+        'nav-hover': v('nav-hover'),
         ink: v('ink'),
         muted: v('muted'),
         line: v('line'),

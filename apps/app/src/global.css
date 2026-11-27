@@ -9,6 +9,8 @@
     --page: 221 221 221;
     --surface: 255 255 255;
     --tab-card: 239 243 244;
+    /* A sidebar row under the pointer: visible against the sidebar in both themes. */
+    --nav-hover: 232 236 241;
     --ink: 0 0 0;
     --muted: 163 163 163;
     --line: 236 236 236;
@@ -27,6 +29,7 @@
     --page: 5 5 5;
     --surface: 24 24 26;
     --tab-card: 31 32 34;
+    --nav-hover: 46 47 51;
     --ink: 255 255 255;
     --muted: 138 138 142;
     --line: 42 42 45;

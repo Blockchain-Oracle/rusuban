@@ -17,7 +17,7 @@ import {
   UserRound,
 } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Pressable, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
@@ -125,7 +125,11 @@ function Shell() {
           </TabList>
         </View>
       ) : (
-        <View className="w-[248px] gap-6 border-r border-line bg-surface px-4 py-6">
+        <ScrollView
+          className="w-[248px] grow-0 border-r border-line bg-surface"
+          contentContainerClassName="gap-6 px-4 py-6"
+          showsVerticalScrollIndicator={false}
+        >
           <View className="flex-row items-center gap-3 px-2">
             <Mark size={32} />
             <Text className="font-sans-semibold text-[18px] text-ink">Rusuban</Text>
@@ -149,7 +153,7 @@ function Shell() {
             </TabTrigger>
           </TabList>
           <SidebarExtras />
-        </View>
+        </ScrollView>
       )}
       <View className="flex-1 bg-canvas">
         {narrow ? <GetAppNudge narrow /> : null}
@@ -173,8 +177,8 @@ function NavItem({ icon: Icon, label, count, isFocused, ref, ...props }: NavItem
       ref={ref as never}
       {...props}
       className={cn(
-        'flex-row items-center gap-3 rounded-xl px-3 py-2.5',
-        isFocused && 'bg-tab-card',
+        'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:transition-colors web:hover:bg-nav-hover',
+        isFocused && 'bg-primary/10 web:hover:bg-primary/15',
       )}
     >
       <Icon size={18} color={isFocused ? '#097BFF' : '#A3A3A3'} />
