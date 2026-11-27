@@ -26,7 +26,9 @@ const ICON: Record<string, typeof Mail> = { email: Mail, calendar: CalendarDays,
 const LONG_FIELDS = new Set(['Message', 'Description', 'Opens with', 'Goal']);
 /** In a compact card only these may be cut short; terms (goal, limits, numbers) never are. */
 const TRUNCATE = new Set(['Message', 'Description']);
-const CUT_AT = 220;
+/** Past this a message is folded in a chat card (about a screen of text); one tap shows it all. */
+const CUT_AT = 1_400;
+const FOLDED_LINES = 18;
 
 function useCountdown(until: number | null): number {
   const [now, setNow] = useState(Date.now());
@@ -74,7 +76,10 @@ export function ApprovalCard({
   // Every field shows, even in chat. If a long text had to be cut, approving happens on the full
   // card: nobody approves what they couldn't read.
   const fields = a.preview.fields;
-  const cut = compact && fields.some((f) => TRUNCATE.has(f.label) && f.value.length > CUT_AT);
+  const [unfolded, setUnfolded] = useState(false);
+  const folds = (f: { label: string; value: string }) =>
+    compact && !unfolded && TRUNCATE.has(f.label) && f.value.length > CUT_AT;
+  const cut = fields.some(folds);
 
   return (
     <View className="gap-4 rounded-card border border-line bg-surface p-4">
@@ -102,14 +107,23 @@ export function ApprovalCard({
             <Text className="w-20 text-[13px] text-muted">{f.label}</Text>
             <Text
               selectable
-              numberOfLines={compact && TRUNCATE.has(f.label) ? 4 : undefined}
+              numberOfLines={folds(f) ? FOLDED_LINES : undefined}
               className={cn(
-                'flex-1 text-[15px] leading-5 text-ink',
-                LONG_FIELDS.has(f.label) && 'rounded-tile bg-tab-card p-3',
+                'flex-1 text-[15px] text-ink',
+                LONG_FIELDS.has(f.label)
+                  ? 'rounded-tile bg-tab-card px-4 py-3 leading-6'
+                  : 'leading-5',
               )}
             >
               {f.value}
             </Text>
+            {folds(f) ? (
+              <Pressable onPress={() => setUnfolded(true)} hitSlop={8} className="self-start">
+                <Text className="font-sans-medium text-[13px] text-primary">
+                  Show the whole {f.label.toLowerCase()}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ))}
       </View>

@@ -53,6 +53,12 @@ export function itemRoutes({ db, config }: Deps) {
 
   app.get('/preparing', (c) => c.json({ items: preparing(db) }));
 
+  /** A few items by id in one request (the emails a note connects to). Missing ones are left out. */
+  app.get('/items-by-id', (c) => {
+    const ids = (c.req.query('ids') ?? '').split(',').filter(Boolean).slice(0, 20);
+    return c.json({ items: ids.map((id) => getItem(db, id)).filter(Boolean) });
+  });
+
   app.get('/items/:id', (c) => {
     const row = getItem(db, c.req.param('id'));
     return row ? c.json(row) : c.json({ error: 'not_found' }, 404);

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import type { UIMessage } from 'ai';
 import { type Href, router } from 'expo-router';
 import {
@@ -5,13 +6,11 @@ import {
   ArrowUpRight,
   CalendarPlus,
   Check,
-  ChevronDown,
   Coins,
   Eye,
   GitPullRequest,
   Globe,
   LayoutGrid,
-  Link2,
   MessageCircle,
   Phone,
   Repeat,
@@ -25,11 +24,14 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Mark } from '@/components/brand/mark';
 import { BrandLogo } from '@/components/brand-logo';
 import { LogoTile } from '@/components/logo-tile';
+import { StepsSection } from '@/components/thread/steps-section';
 import { Text } from '@/components/ui/text';
+import { api } from '@/lib/api';
 import { brandFromDomain, brandOf } from '@/lib/brands';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
-import { SOURCE_LOGO, useItem, useItemAction, usePreparing } from '@/lib/items';
+import { type Item, SOURCE_LOGO, useItemAction, usePreparing } from '@/lib/items';
+import { useAgent } from '@/lib/session';
 
 /** What the agent offers next on a note (the agent's fixed words, see NOTE_ACTIONS). */
 export type NoteAction =
@@ -252,52 +254,32 @@ export function NoteCard({
 
 /** The earlier emails a note connects to: a chip that opens them in place. */
 function Related({ ids }: { ids: string[] }) {
-  const [open, setOpen] = useState(false);
+  const agent = useAgent();
+  const q = useQuery({
+    queryKey: ['items-by-id', ids.join(',')],
+    queryFn: () =>
+      api<{ items: Item[] }>(
+        agent,
+        `/api/items-by-id?ids=${ids.map((id) => encodeURIComponent(id)).join(',')}`,
+      ),
+    staleTime: 5 * 60_000,
+  });
+  const items = q.data?.items ?? [];
+  if (!items.length) return null;
   return (
-    <View className="gap-1.5">
-      <Pressable
-        onPress={() => setOpen((v) => !v)}
-        className="flex-row items-center gap-1.5 self-start rounded-full bg-tab-card px-3 py-1.5 active:opacity-80"
-      >
-        <Link2 size={13} color="#097BFF" />
-        <Text className="font-sans-medium text-[13px] text-ink">
-          {ids.length} related {ids.length === 1 ? 'email' : 'emails'}
-        </Text>
-        <ChevronDown
-          size={13}
-          color="#A3A3A3"
-          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
-        />
-      </Pressable>
-      {open ? (
-        <View className="gap-1 rounded-[16px] border border-line bg-surface p-1.5">
-          {ids.map((id) => (
-            <RelatedRow key={id} id={id} />
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-function RelatedRow({ id }: { id: string }) {
-  const q = useItem(id);
-  const item = q.data;
-  if (!item) return <View className="h-12 rounded-tile bg-tab-card" />;
-  return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/item/[id]', params: { id } })}
-      className="flex-row items-center gap-2.5 rounded-tile px-2 py-2 active:bg-tab-card"
-    >
-      <BrandLogo brand={brandOf(item)} size={28} />
-      <View className="flex-1">
-        <Text className="text-[13.5px] text-ink" numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text className="text-[12px] text-muted" numberOfLines={1}>
-          {item.sender ?? item.source} · {timeAgo(item.occurredAt)}
-        </Text>
-      </View>
-    </Pressable>
+    <StepsSection
+      label={`${items.length} related ${items.length === 1 ? 'email' : 'emails'}`}
+      rows={items.map((item) => {
+        const brand = brandOf(item);
+        return {
+          key: item.id,
+          group: brand.key,
+          icon: (size: number) => <BrandLogo brand={brand} size={size} />,
+          title: item.title,
+          subtitle: `${item.sender ?? brand.name} · ${timeAgo(item.occurredAt)}`,
+          onPress: () => router.push({ pathname: '/item/[id]', params: { id: item.id } }),
+        };
+      })}
+    />
   );
 }

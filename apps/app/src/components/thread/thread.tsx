@@ -5,15 +5,21 @@ import { router } from 'expo-router';
 import {
   ArrowUp,
   ArrowUpRight,
-  ChevronDown,
+  Brain,
+  Coins,
   Eye,
   GitPullRequest,
   Globe,
+  Inbox,
   LayoutGrid,
   Mail,
   Phone,
+  Plus,
+  Repeat,
   Search,
   Square,
+  UserRound,
+  X,
 } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -27,8 +33,10 @@ import {
 } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
 import { ItemChip } from '@/components/item-chip';
+import { LogoTile } from '@/components/logo-tile';
 import { Markdown } from '@/components/markdown';
 import { NoteCard, noteOf } from '@/components/thread/note-card';
+import { StepsSection } from '@/components/thread/steps-section';
 import { Text } from '@/components/ui/text';
 import { ApiError, api } from '@/lib/api';
 import { useApproval } from '@/lib/approvals';
@@ -107,70 +115,123 @@ const READ_LABEL: Record<string, string> = {
   remember: 'Remembered that',
 };
 
-/** Where each read looked, for the one-line summary of a run's steps. */
-const READ_WHERE: Record<string, string> = {
-  gmail_search: 'Gmail',
-  gmail_read_thread: 'Gmail',
-  find_contact: 'contacts',
-  calendar_events: 'Calendar',
-  drive_search: 'Drive',
-  money_cases: 'money owed',
-  inbox_items: 'your inbox',
-  web_search: 'the web',
-  web_read: 'the web',
-  code_repos: 'GitHub',
-  memory_search: 'memory',
+interface ToolStep {
+  name: string;
+  done: boolean;
+  input?: Record<string, unknown>;
+}
+
+const quoted = (v: unknown, max = 48) => {
+  const t = typeof v === 'string' ? v.trim() : '';
+  return t ? `“${t.length > max ? `${t.slice(0, max - 1)}…` : t}”` : '';
+};
+const hostOf = (u: unknown) => {
+  try {
+    return typeof u === 'string' ? new URL(u).hostname.replace(/^www\./, '') : '';
+  } catch {
+    return '';
+  }
 };
 
-const listWords = (xs: string[]) =>
-  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+/** Each read tool's service (its logo and name) and what it did, from its input. */
+const TOOL_LOOK: Record<
+  string,
+  {
+    service: string;
+    slug?: string;
+    icon?: typeof Search;
+    title: (i: Record<string, unknown>) => string;
+  }
+> = {
+  gmail_search: {
+    service: 'Gmail',
+    slug: 'gmail',
+    title: (i) => (quoted(i.query) ? `Searched for ${quoted(i.query)}` : 'Searched your mail'),
+  },
+  gmail_read_thread: { service: 'Gmail', slug: 'gmail', title: () => 'Read an email thread' },
+  find_contact: {
+    service: 'Contacts',
+    icon: UserRound,
+    title: (i) => (typeof i.name === 'string' ? `Looked up ${i.name}` : 'Looked up a contact'),
+  },
+  calendar_events: {
+    service: 'Google Calendar',
+    slug: 'google-calendar',
+    title: () => 'Checked your calendar',
+  },
+  drive_search: {
+    service: 'Google Drive',
+    slug: 'google-drive',
+    title: (i) => (quoted(i.words) ? `Searched for ${quoted(i.words)}` : 'Searched your files'),
+  },
+  money_cases: { service: 'Money', icon: Coins, title: () => 'Checked money owed to you' },
+  inbox_items: { service: 'Inbox', icon: Inbox, title: () => 'Looked through what came in' },
+  web_search: {
+    service: 'The web',
+    icon: Globe,
+    title: (i) => (quoted(i.query) ? `Searched for ${quoted(i.query)}` : 'Searched the web'),
+  },
+  web_read: {
+    service: 'The web',
+    icon: Globe,
+    title: (i) => (hostOf(i.url) ? `Read ${hostOf(i.url)}` : 'Read a page'),
+  },
+  memory_search: {
+    service: 'Memory',
+    icon: Brain,
+    title: (i) => (quoted(i.query) ? `Recalled ${quoted(i.query)}` : 'Checked what it remembers'),
+  },
+  remember: { service: 'Memory', icon: Brain, title: () => 'Remembered that' },
+  create_watcher: { service: 'Watchers', icon: Eye, title: () => 'Set up a watcher' },
+  schedule_routine: { service: 'Routines', icon: Repeat, title: () => 'Set up a routine' },
+  code_repos: { service: 'GitHub', slug: 'github', title: () => 'Checked your repos' },
+  start_code_task: { service: 'GitHub', slug: 'github', title: () => 'Started a code task' },
+  build_mini_app: {
+    service: 'Live pages',
+    icon: LayoutGrid,
+    title: () => 'Started building a live page',
+  },
+};
+
+function ToolIcon({ name, size }: { name: string; size: number }) {
+  const look = TOOL_LOOK[name];
+  if (look?.slug) return <LogoTile slug={look.slug} name={look.service} size={size} />;
+  const Icon = look?.icon ?? Search;
+  return (
+    <View
+      className="items-center justify-center rounded-tile border border-line bg-surface"
+      style={{ width: size, height: size }}
+    >
+      <Icon size={size * 0.5} color="#097BFF" strokeWidth={2.2} />
+    </View>
+  );
+}
 
 /**
- * What the agent read on its way to an answer: one quiet line ("Checked 8 things in Gmail,
- * Drive and memory"), the live step while it works, the full list a tap away.
+ * What the agent looked at on its way to an answer, folded into one line with the services'
+ * logos ("Checked 8 things"); the live step while it works; each step, logo and service a tap away.
  */
-function Steps({ steps }: { steps: { name: string; done: boolean }[] }) {
-  const [open, setOpen] = useState(false);
-  const label = (s: { name: string; done: boolean }) =>
-    `${READ_LABEL[s.name] ?? 'Working'}${s.done ? '' : '…'}`;
-  if (steps.length <= 2)
-    return (
-      <View className="gap-1.5">
-        {steps.map((s, i) => (
-          <Text key={`${s.name}-${i}`} className="text-[13px] text-muted">
-            {label(s)}
-          </Text>
-        ))}
-      </View>
-    );
+function ToolSteps({ steps }: { steps: ToolStep[] }) {
   const live = steps.find((s) => !s.done);
-  const where = [...new Set(steps.map((s) => READ_WHERE[s.name]).filter(Boolean))] as string[];
-  const summary = live
-    ? `${label(live)} (${steps.length} steps)`
-    : `Checked ${steps.length} things${where.length ? ` in ${listWords(where)}` : ''}`;
+  const titleOf = (s: ToolStep) =>
+    TOOL_LOOK[s.name]?.title(s.input ?? {}) ?? READ_LABEL[s.name] ?? 'Working';
+  const label = live
+    ? `${READ_LABEL[live.name] ?? 'Working'}…`
+    : steps.length === 1
+      ? titleOf(steps[0] as ToolStep)
+      : `Checked ${steps.length} things`;
   return (
-    <View className="gap-1.5">
-      <Pressable
-        onPress={() => setOpen((v) => !v)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        className="flex-row items-center gap-1.5 self-start active:opacity-70"
-      >
-        <Text className="text-[13px] text-muted">{summary}</Text>
-        <ChevronDown
-          size={13}
-          color="#A3A3A3"
-          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
-        />
-      </Pressable>
-      {open
-        ? steps.map((s, i) => (
-            <Text key={`${s.name}-${i}`} className="pl-3 text-[13px] text-muted">
-              {label(s)}
-            </Text>
-          ))
-        : null}
-    </View>
+    <StepsSection
+      label={label}
+      rows={steps.map((s, i) => ({
+        key: `${s.name}-${i}`,
+        group: TOOL_LOOK[s.name]?.service ?? s.name,
+        icon: (size) => <ToolIcon name={s.name} size={size} />,
+        title: titleOf(s),
+        subtitle: TOOL_LOOK[s.name]?.service,
+        live: !s.done,
+      }))}
+    />
   );
 }
 
@@ -246,6 +307,9 @@ export function Thread({
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const input = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [attached, setAttached] = useState(itemId);
+  // Starters fill an empty conversation; once you have written, they live behind the + button.
+  const talked = chat.messages.some((m) => m.role === 'user' && metaKind(m) !== 'prep');
+  const [menu, setMenu] = useState(false);
   // A notification's Reply opens Home with its item: attach it and put the cursor in the composer.
   const seededItem = useRef(itemId);
   useEffect(() => {
@@ -316,7 +380,27 @@ export function Thread({
         ) : null}
       </ScrollView>
       <View className="mx-auto w-full gap-2 px-5 pb-4" style={{ maxWidth: width }}>
-        {starters && !text ? (
+        {starters && talked && menu ? (
+          <View className="gap-0.5 self-start rounded-[18px] border border-line bg-surface p-1.5 shadow-sm">
+            {STARTERS.map((s) => {
+              const Icon = s.icon;
+              return (
+                <Pressable
+                  key={s.label}
+                  onPress={() => {
+                    setMenu(false);
+                    ask(s.text);
+                  }}
+                  className="flex-row items-center gap-2.5 rounded-xl px-3 py-2 active:bg-tab-card web:hover:bg-tab-card"
+                >
+                  <Icon size={15} color="#097BFF" strokeWidth={2.2} />
+                  <Text className="text-[14px] text-ink">{s.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        {starters && !talked && !text ? (
           <ScrollView
             horizontal={!roomy}
             scrollEnabled={!roomy}
@@ -339,7 +423,24 @@ export function Thread({
           </ScrollView>
         ) : null}
         {attached ? <ItemChip itemId={attached} onRemove={() => setAttached(undefined)} /> : null}
-        <View className="flex-row items-end gap-2 rounded-[22px] border border-line bg-surface p-2 pl-4">
+        <View
+          className={cn(
+            'flex-row items-end gap-2 rounded-[22px] border border-line bg-surface p-2',
+            starters && talked ? 'pl-2' : 'pl-4',
+          )}
+        >
+          {starters && talked ? (
+            <Pressable
+              onPress={() => setMenu((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={
+                menu ? 'Close the starters' : 'Start something: research, watch, call…'
+              }
+              className="h-10 w-10 items-center justify-center rounded-[14px] active:bg-tab-card web:hover:bg-tab-card"
+            >
+              {menu ? <X size={18} color="#A3A3A3" /> : <Plus size={19} color="#097BFF" />}
+            </Pressable>
+          ) : null}
           <TextInput
             ref={input}
             value={text}
@@ -407,9 +508,9 @@ function Message({ message: m }: { message: UIMessage }) {
   }
   // Plain reads in a row fold into one Steps line; text, cards and links stay where they are.
   const blocks: ReactNode[] = [];
-  let steps: { name: string; done: boolean }[] = [];
+  let steps: ToolStep[] = [];
   const flush = (key: string) => {
-    if (steps.length) blocks.push(<Steps key={`${key}-steps`} steps={steps} />);
+    if (steps.length) blocks.push(<ToolSteps key={`${key}-steps`} steps={steps} />);
     steps = [];
   };
   m.parts.forEach((p, i) => {
@@ -444,7 +545,11 @@ function Message({ message: m }: { message: UIMessage }) {
       );
       return;
     }
-    steps.push({ name, done: part.state === 'output-available' });
+    steps.push({
+      name,
+      done: part.state === 'output-available',
+      input: (p as { input?: Record<string, unknown> }).input,
+    });
   });
   flush(`${m.id}-end`);
   return <View className="max-w-[92%] gap-2 self-start">{blocks}</View>;
