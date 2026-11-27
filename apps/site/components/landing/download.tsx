@@ -52,7 +52,7 @@ const CARDS: Card[] = [
     line: 'For Apple silicon Macs (M1 or later), macOS 13 or newer. What needs you sits in the menu bar, with native notifications.',
     href: MAC_DMG_URL,
     cta: 'Download for Mac',
-    note: 'First open: right-click Rusuban in Applications and choose Open (it isn’t notarized by Apple yet).',
+    note: 'Not notarized by Apple yet, so the first open says Apple can’t verify it. Click Done, then System Settings → Privacy & Security → Open Anyway.',
   },
 ];
 
