@@ -90,12 +90,10 @@ function apply(event: string, payload: unknown) {
     case 'brief':
       void queryClient.invalidateQueries({ queryKey: ['home'] });
       break;
-    case 'research': {
-      const r = payload as { id?: string };
-      if (r.id) void queryClient.invalidateQueries({ queryKey: ['research', r.id] });
-      else void queryClient.invalidateQueries({ queryKey: ['research'] });
+    case 'research':
+      // The prefix covers the list and every open brief.
+      void queryClient.invalidateQueries({ queryKey: ['research'] });
       break;
-    }
     case 'errand': {
       const e = payload as { id?: string };
       if (e.id) void queryClient.invalidateQueries({ queryKey: ['errand', e.id] });

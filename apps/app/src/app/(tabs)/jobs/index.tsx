@@ -259,17 +259,20 @@ function ResearchSection() {
             <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
               {r.question}
             </Text>
-            <Text className="text-[14px] text-muted" numberOfLines={1}>
+            <Text
+              className={cn('text-[14px]', r.status === 'failed' ? 'text-danger' : 'text-muted')}
+              numberOfLines={1}
+            >
               {r.status === 'running'
-                ? (r.steps.at(-1)?.text ?? 'Working')
+                ? `${r.steps.at(-1)?.text ?? RESEARCH_WORD.running}…`
                 : r.brief
                   ? `${r.brief.findings.length} checked quote${r.brief.findings.length === 1 ? '' : 's'} · ${r.sources.filter((s) => s.read).length} sources`
                   : RESEARCH_WORD[r.status]}
             </Text>
           </View>
-          <Text className={cn('text-[12px]', r.status === 'failed' ? 'text-danger' : 'text-muted')}>
-            {r.status === 'done' ? timeAgo(r.updatedAt) : RESEARCH_WORD[r.status]}
-          </Text>
+          {r.status === 'running' ? null : (
+            <Text className="text-[12px] text-muted">{timeAgo(r.updatedAt)}</Text>
+          )}
         </Pressable>
       ))}
     </View>
