@@ -66,6 +66,7 @@ export default function Home() {
                 promptKey={at}
                 itemId={item}
                 width={760}
+                aboveTabBar
                 header={<HomeHeader />}
                 empty={<FirstRun />}
               />

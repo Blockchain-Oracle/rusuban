@@ -90,6 +90,17 @@ function Shell() {
     // One tree for every width (two trees would remount the navigator): on a phone browser the
     // sidebar's container becomes the bottom tab bar, drawn last by column-reverse.
     <Tabs style={{ flex: 1, flexDirection: narrow ? 'column-reverse' : 'row' }}>
+      {/*
+        The navigator only registers tabs declared directly under it. The visible triggers sit
+        inside the sidebar's layout, so without this list no tab is declared and no click moves.
+      */}
+      <TabList style={{ display: 'none' }}>
+        <TabTrigger name="index" href="/" />
+        <TabTrigger name="inbox" href="/inbox" />
+        <TabTrigger name="approvals" href="/approvals" />
+        <TabTrigger name="jobs" href="/jobs" />
+        <TabTrigger name="you" href="/you" />
+      </TabList>
       {narrow ? (
         <View
           className="border-t border-line bg-surface px-2 pt-1.5"

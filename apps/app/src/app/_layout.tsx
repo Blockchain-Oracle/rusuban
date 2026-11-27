@@ -13,6 +13,7 @@ import { useColorScheme } from 'nativewind';
 import { useEffect, useState } from 'react';
 import { Platform, useColorScheme as useSystemScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/ui/text';
 import { onWaking } from '@/lib/api';
 import { useAppearance } from '@/lib/appearance';
@@ -43,10 +44,15 @@ const brandNav = (dark: boolean) => {
 
 function WakingBar() {
   const [waking, setWaking] = useState(false);
+  // Below the status bar and the Dynamic Island, never under them.
+  const top = useSafeAreaInsets().top;
   useEffect(() => onWaking(setWaking), []);
   if (!waking) return null;
   return (
-    <View className="absolute inset-x-0 top-0 z-50 items-center bg-primary py-1">
+    <View
+      className="absolute inset-x-0 z-50 items-center bg-primary py-1"
+      style={{ top: Platform.OS === 'web' ? 0 : top }}
+    >
       <Text className="font-sans-medium text-[12px] text-primary-ink">Waking your agent…</Text>
     </View>
   );
@@ -103,7 +109,6 @@ function Shell() {
     <ThemeProvider value={brandNav(dark)}>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
         <Stack.Screen name="welcome" />
         <Stack.Screen name="connect" />
         <Stack.Screen name="try" />

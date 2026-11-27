@@ -23,6 +23,7 @@ import {
 } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -31,6 +32,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { ItemChip } from '@/components/item-chip';
 import { LogoTile } from '@/components/logo-tile';
@@ -317,6 +319,7 @@ export function Thread({
   empty,
   starters = false,
   width = 820,
+  aboveTabBar = false,
 }: {
   id: string;
   initial: UIMessage[];
@@ -330,8 +333,17 @@ export function Thread({
   empty?: ReactNode;
   starters?: boolean;
   width?: number;
+  /**
+   * The thread sits in a tab screen: on iOS the tab bar floats over the content, so the composer
+   * keeps clear of it (until the keyboard is up and the tab bar is hidden behind it).
+   */
+  aboveTabBar?: boolean;
 }) {
   const agent = useAgent();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardUp();
+  const tabBarRoom =
+    Platform.OS === 'ios' && aboveTabBar && !keyboard ? insets.bottom + TAB_BAR_HEIGHT : 0;
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -437,7 +449,10 @@ export function Thread({
           <Text className="text-[14px] text-danger">That didn't go through. Try again.</Text>
         ) : null}
       </ScrollView>
-      <View className="mx-auto w-full gap-2 px-5 pb-4" style={{ maxWidth: width }}>
+      <View
+        className="mx-auto w-full gap-2 px-5 pb-4"
+        style={{ maxWidth: width, paddingBottom: 16 + tabBarRoom }}
+      >
         {starters && talked && menu ? (
           <View className="gap-0.5 self-start rounded-[18px] border border-line bg-surface p-1.5 shadow-sm">
             {STARTERS.map((s) => {
@@ -535,6 +550,24 @@ export function Thread({
       </View>
     </KeyboardAvoidingView>
   );
+}
+
+/** The floating iOS tab bar's height above the home indicator (iOS 26). */
+const TAB_BAR_HEIGHT = 52;
+
+/** Whether the keyboard is showing (native only; the web has none to clear). */
+function useKeyboardUp(): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const show = Keyboard.addListener('keyboardWillShow', () => setUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return up;
 }
 
 function Message({ message: m }: { message: UIMessage }) {

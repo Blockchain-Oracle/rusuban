@@ -11,11 +11,13 @@ export const LOGOS: Record<string, number> = {
   "exa": require('@rusuban/brand/logos/exa.svg'),
   "firecrawl": require('@rusuban/brand/logos/firecrawl.svg'),
   "fly": require('@rusuban/brand/logos/fly.svg'),
-  "gemini": require('@rusuban/brand/logos/gemini.svg'),
+  // Raster: the SVG's filter doesn't draw on iOS.
+  "gemini": require('@rusuban/brand/logos/gemini.png'),
   "github": require('@rusuban/brand/logos/github.svg'),
   "gmail": require('@rusuban/brand/logos/gmail.svg'),
   "google": require('@rusuban/brand/logos/google.svg'),
-  "google-calendar": require('@rusuban/brand/logos/google-calendar.svg'),
+  // Raster: the SVG's blur filter doesn't draw on iOS.
+  "google-calendar": require('@rusuban/brand/logos/google-calendar.png'),
   "google-drive": require('@rusuban/brand/logos/google-drive.svg'),
   "ollama": require('@rusuban/brand/logos/ollama.svg'),
   "openai": require('@rusuban/brand/logos/openai.svg'),

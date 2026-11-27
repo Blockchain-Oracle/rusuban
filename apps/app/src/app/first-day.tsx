@@ -58,7 +58,7 @@ function FirstDay() {
   if (next && tasks.length < 3)
     tasks.push({ key: next.id, label: `Prep me for "${next.title}"`, item: next });
 
-  const finish = async (to: '/(tabs)' | null) => {
+  const finish = async (to: '/' | null) => {
     await secure.set(FIRST_DAY_SEEN, '1');
     if (to) router.replace(to);
   };
@@ -145,7 +145,7 @@ function FirstDay() {
           ) : null}
 
           <View className="gap-3">
-            <Button size="lg" onPress={() => void finish('/(tabs)')}>
+            <Button size="lg" onPress={() => void finish('/')}>
               <Text>Sounds right</Text>
             </Button>
             <Button
