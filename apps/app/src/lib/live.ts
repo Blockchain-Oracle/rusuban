@@ -34,6 +34,8 @@ export function parseBlock(block: string): SseEvent | null {
 
 type Row = { id: string; [k: string]: unknown };
 
+const WORK_EVENTS = new Set(['code', 'code_task', 'errand', 'mini_app', 'watcher', 'call', 'case']);
+
 /**
  * One chime per new card that needs you, only for one that just arrived (the feed also replays
  * older events after a reconnect, and those stay silent).
@@ -48,6 +50,8 @@ function chimeIfNew(id: string, createdAt: unknown) {
 function apply(event: string, payload: unknown) {
   // Inside the Mac app: notes and cards become native notifications (lib/desktop.ts).
   desktopEvent(event, payload);
+  // Anything that moves a piece of work moves the Tasks panel too.
+  if (WORK_EVENTS.has(event)) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
   switch (event) {
     case 'approval': {
       const a = payload as Row & { status: string };

@@ -1,5 +1,15 @@
+import * as Clipboard from 'expo-clipboard';
 import { Link, router } from 'expo-router';
-import { CalendarDays, Mail, PenLine, Phone, RotateCcw, ShieldCheck } from 'lucide-react-native';
+import {
+  CalendarDays,
+  Check,
+  Copy,
+  Mail,
+  PenLine,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
@@ -114,7 +124,14 @@ export function ApprovalCard({
             key={f.label}
             className={cn(LONG_FIELDS.has(f.label) ? 'gap-1.5' : 'flex-row gap-3')}
           >
-            <Text className="w-20 text-[13px] text-muted">{f.label}</Text>
+            {LONG_FIELDS.has(f.label) ? (
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-muted">{f.label}</Text>
+                <CopyText text={f.value} />
+              </View>
+            ) : (
+              <Text className="w-20 text-[13px] text-muted">{f.label}</Text>
+            )}
             <Text
               selectable
               numberOfLines={folds(f) ? FOLDED_LINES : undefined}
@@ -283,5 +300,26 @@ export function ApprovalCard({
         </View>
       )}
     </View>
+  );
+}
+
+/** Copy a long field (a message, a description) as written, to paste it somewhere yourself. */
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Pressable
+      onPress={async () => {
+        await Clipboard.setStringAsync(text);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1400);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Copy"
+      hitSlop={8}
+      className="flex-row items-center gap-1 rounded-lg px-2 py-0.5 active:opacity-70 web:hover:bg-tab-card"
+    >
+      {copied ? <Check size={12} color="#2BB673" /> : <Copy size={12} color="#A3A3A3" />}
+      <Text className="text-[12px] text-muted">{copied ? 'Copied' : 'Copy'}</Text>
+    </Pressable>
   );
 }

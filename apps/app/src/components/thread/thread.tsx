@@ -6,7 +6,9 @@ import {
   ArrowUp,
   ArrowUpRight,
   Brain,
+  Check,
   Coins,
+  Copy,
   Eye,
   GitPullRequest,
   Globe,
@@ -695,7 +697,55 @@ function Message({ message: m }: { message: UIMessage }) {
     });
   });
   flush(`${m.id}-end`);
-  return <View className="max-w-[92%] gap-2 self-start">{blocks}</View>;
+  const answer = m.parts
+    .map((p) => (p.type === 'text' ? p.text : ''))
+    .join('\n')
+    .trim();
+  return (
+    <AnswerFrame text={answer}>
+      <View className="max-w-[92%] gap-2 self-start">{blocks}</View>
+    </AnswerFrame>
+  );
+}
+
+/**
+ * An answer with its actions: on the web they appear while the pointer is over it (Copy), the
+ * way chat apps do; on a phone the text is selectable and a long press copies.
+ */
+function AnswerFrame({ text, children }: { text: string; children: ReactNode }) {
+  const [hover, setHover] = useState(false);
+  const [copied, setCopied] = useState(false);
+  if (Platform.OS !== 'web' || !text) return <>{children}</>;
+  const copy = () => {
+    void navigator.clipboard?.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
+  return (
+    <Pressable
+      onHoverIn={() => setHover(true)}
+      onHoverOut={() => setHover(false)}
+      // The answer itself stays selectable: this only reports the pointer.
+      style={{ cursor: 'auto' } as never}
+      className="gap-1"
+    >
+      {children}
+      <View
+        className="h-7 flex-row items-center gap-1"
+        style={{ opacity: hover || copied ? 1 : 0 }}
+      >
+        <Pressable
+          onPress={copy}
+          accessibilityRole="button"
+          accessibilityLabel="Copy the answer"
+          className="flex-row items-center gap-1.5 rounded-lg px-2 py-1 web:hover:bg-tab-card"
+        >
+          {copied ? <Check size={13} color="#2BB673" /> : <Copy size={13} color="#A3A3A3" />}
+          <Text className="text-[12px] text-muted">{copied ? 'Copied' : 'Copy'}</Text>
+        </Pressable>
+      </View>
+    </Pressable>
+  );
 }
 
 /** Only the app's own screens: a tool output is never allowed to send the owner elsewhere. */

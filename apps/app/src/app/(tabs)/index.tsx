@@ -14,6 +14,7 @@ import { ConditionBanners } from '@/components/conditions';
 import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
+import { TasksPanel } from '@/components/tasks-panel';
 import { starterText, Thread, toUi, useHistory, useStarters } from '@/components/thread/thread';
 import { Tour } from '@/components/tour';
 import { TrialPill, TryInboxCard } from '@/components/trial';
@@ -230,6 +231,7 @@ function Rail() {
           <Text className="px-3 py-3 text-[14px] text-muted">Nothing needs you right now.</Text>
         ) : null}
       </View>
+      <TasksPanel />
       <View className="gap-3 rounded-card border border-line bg-surface p-4">
         <View className="flex-row items-center gap-2">
           <CalendarDays size={15} color="#097BFF" />

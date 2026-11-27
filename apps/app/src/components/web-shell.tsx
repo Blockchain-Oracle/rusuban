@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
 import { type Href, router, usePathname } from 'expo-router';
 import {
   Activity,
@@ -7,6 +9,7 @@ import {
   Briefcase,
   CheckCircle2,
   ChevronLeft,
+  Hash,
   Home,
   Inbox,
   MessageSquare,
@@ -25,12 +28,14 @@ import { GetAppNudge } from '@/components/get-app';
 import { LogoTile } from '@/components/logo-tile';
 import { TrialPill } from '@/components/trial';
 import { Text } from '@/components/ui/text';
+import { api } from '@/lib/api';
 import { usePendingApprovals } from '@/lib/approvals';
 import { useApps } from '@/lib/apps';
 import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
 import { useNeedsYou } from '@/lib/items';
 import { useMoney } from '@/lib/money';
+import { useAgent } from '@/lib/session';
 import { openSite } from '@/lib/site';
 import { useConnections } from '@/lib/you';
 
@@ -51,9 +56,24 @@ const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
 ];
 
 /** Under the main nav: Threads, the You shortcuts, Docs, and your apps with their state. */
+/** How many recent threads the sidebar lists under Threads (the rest are a click away). */
+const SIDEBAR_THREADS = 6;
+
 export function SidebarExtras() {
   const path = usePathname();
-  const onThreads = path === '/threads' || path.startsWith('/chat/');
+  const onThreads = path === '/threads';
+  const agent = useAgent();
+  const threads = useQuery({
+    queryKey: ['conversations'],
+    queryFn: () =>
+      api<{ items: { id: string; title: string | null; updatedAt: number }[] }>(
+        agent,
+        '/api/conversations',
+      ),
+  });
+  const recent = (threads.data?.items ?? [])
+    .filter((c) => c.id !== 'agent')
+    .slice(0, SIDEBAR_THREADS);
   const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
   // Apps connected from the catalogue sit beside the built-in accounts.
   const linked = (useApps().data?.items ?? []).filter((a) => a.status !== 'removed');
@@ -76,7 +96,43 @@ export function SidebarExtras() {
         >
           Threads
         </Text>
+        <Pressable
+          onPress={() => router.push(`/chat/${randomUUID()}`)}
+          accessibilityRole="button"
+          accessibilityLabel="New thread"
+          hitSlop={6}
+          className="h-6 w-6 items-center justify-center rounded-md web:hover:bg-tab-card"
+        >
+          <Plus size={14} color="#A3A3A3" />
+        </Pressable>
       </Pressable>
+      {recent.length ? (
+        // Each conversation kept apart, one click away, the open one marked.
+        <View className="-mt-5 gap-0.5 pl-6">
+          {recent.map((c) => {
+            const on = path === `/chat/${c.id}`;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => router.navigate(`/chat/${c.id}`)}
+                accessibilityRole="link"
+                className={cn(
+                  'flex-row items-center gap-2 rounded-lg px-3 py-1.5 web:transition-colors web:hover:bg-nav-hover',
+                  on && 'bg-primary/10',
+                )}
+              >
+                <Hash size={13} color={on ? '#097BFF' : '#A3A3A3'} />
+                <Text
+                  className={cn('flex-1 text-[13.5px]', on ? 'text-ink' : 'text-muted')}
+                  numberOfLines={1}
+                >
+                  {c.title ?? 'New thread'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
       <View className="gap-1">
         {YOU_LINKS.map((l) => (

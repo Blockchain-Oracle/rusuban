@@ -10,6 +10,7 @@ import { gateState } from '../core/hold.ts';
 import { sendPush, vapidKeys } from '../core/push.ts';
 import { closeDeviceStreams, trackStream } from '../core/streams.ts';
 import { pushReceipts, pushTokens } from '../db/schema.ts';
+import { listScheduled, listTasks } from '../modules/tasks/tasks.ts';
 import { approvalRoutes } from './approvals.ts';
 import { appsRoutes } from './apps.ts';
 import { callRoutes } from './calls.ts';
@@ -226,6 +227,10 @@ export function apiRoutes(deps: Deps) {
   app.route('/', codeRoutes(deps));
   app.route('/', youRoutes(deps));
   app.route('/', appsRoutes(deps));
+  // Tasks: everything the agent is working on, one status each, and what's scheduled next.
+  app.get('/tasks', (c) =>
+    c.json({ items: listTasks(deps.db), scheduled: listScheduled(deps.db) }),
+  );
 
   return app;
 }
