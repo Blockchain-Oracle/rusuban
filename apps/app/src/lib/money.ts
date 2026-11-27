@@ -153,7 +153,8 @@ export function headline(byCurrency: Record<string, number>): { main: string; mo
     .filter(([, v]) => v > 0)
     .sort((a, b) => b[1] - a[1])
     .map(([c, v]) => money(v, c));
-  return { main: parts[0] ?? money(0, 'USD'), more: parts.slice(1) };
+  // Nothing yet reads as a dash: "US$0" would claim a currency and a total nobody measured.
+  return { main: parts[0] ?? '—', more: parts.slice(1) };
 }
 
 export const caseAmount = (c: Case) =>

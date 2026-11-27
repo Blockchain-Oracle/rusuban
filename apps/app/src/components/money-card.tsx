@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { ArrowRight, Search } from 'lucide-react-native';
+import { ArrowRight, Plug, Search } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
 import { GradientFill } from '@/components/gradient-fill';
 import { Text } from '@/components/ui/text';
-import { headline, KIND_LABEL, money, useMoney, useScan } from '@/lib/money';
+import { headline, KIND_LABEL, money, useMoney, usePayments, useScan } from '@/lib/money';
 
 /**
  * Owed to you: the orange card. One big number owed back to the owner (refunds, double
@@ -13,6 +15,9 @@ import { headline, KIND_LABEL, money, useMoney, useScan } from '@/lib/money';
 export function MoneyCard() {
   const q = useMoney();
   const scan = useScan();
+  // Without Gmail there's nothing to scan: the card offers to connect it instead.
+  const noGmail = usePayments().data?.gmail === false;
+  const [connecting, setConnecting] = useState<ConnectTarget | null>(null);
   const m = q.data;
   const owed = m ? headline(m.open) : null;
   const recovered = m ? headline(m.recovered) : null;
@@ -100,7 +105,16 @@ export function MoneyCard() {
               your Gmail.
             </Text>
             <View className="flex-row flex-wrap items-center gap-2">
-              {!m?.scanning ? (
+              {noGmail ? (
+                <Pressable
+                  onPress={() => setConnecting({ slug: 'gmail', name: 'Gmail' })}
+                  accessibilityRole="button"
+                  className="flex-row items-center gap-2 rounded-full bg-night px-4 py-2 active:opacity-80"
+                >
+                  <Plug size={15} color="#FFFFFF" />
+                  <Text className="font-sans-medium text-[14px] text-white">Connect Gmail</Text>
+                </Pressable>
+              ) : !m?.scanning ? (
                 <Pressable
                   onPress={() => scan.mutate()}
                   className="flex-row items-center gap-2 rounded-full bg-night px-4 py-2 active:opacity-80"
@@ -122,6 +136,7 @@ export function MoneyCard() {
           </View>
         )}
       </View>
+      <ConnectSheet target={connecting} onClose={() => setConnecting(null)} />
     </View>
   );
 }

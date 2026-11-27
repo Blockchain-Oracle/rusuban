@@ -26,11 +26,12 @@ export function Sheet({
   // Escape closes it on the web, as any panel does.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
+    // Capture phase: a focused text field (search) must not swallow it first.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented) close();
+      if (e.key === 'Escape') close();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   const head = (
     <View className="flex-row items-center justify-between">

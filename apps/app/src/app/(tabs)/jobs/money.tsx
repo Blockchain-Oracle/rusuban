@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { RefreshCw } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { Plug, RefreshCw } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CaseRow } from '@/components/case-row';
+import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
 import { GradientFill } from '@/components/gradient-fill';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
@@ -46,6 +47,7 @@ export default function MoneyScreen() {
   const owedTotal = m ? headline(m.open) : null;
   const paid = headline(paidThisMonth);
   const lastChecked = pay.data?.lastScanAt ?? m?.lastScanAt ?? null;
+  const [connecting, setConnecting] = useState<ConnectTarget | null>(null);
 
   return (
     <Page
@@ -55,12 +57,21 @@ export default function MoneyScreen() {
       backLabel="Work"
       width={980}
       right={
-        <Pill
-          label={scanning ? 'Scanning…' : 'Scan my inbox'}
-          icon={RefreshCw}
-          disabled={scanning}
-          onPress={() => scan.mutate()}
-        />
+        noGmail ? (
+          <Pill
+            label="Connect Gmail"
+            icon={Plug}
+            tone="primary"
+            onPress={() => setConnecting({ slug: 'gmail', name: 'Gmail' })}
+          />
+        ) : (
+          <Pill
+            label={scanning ? 'Scanning…' : 'Scan my inbox'}
+            icon={RefreshCw}
+            disabled={scanning}
+            onPress={() => scan.mutate()}
+          />
+        )
       }
     >
       <View className="flex-row flex-wrap gap-3">
@@ -171,6 +182,7 @@ export default function MoneyScreen() {
           />
         ) : null}
       </Section>
+      <ConnectSheet target={connecting} onClose={() => setConnecting(null)} />
     </Page>
   );
 }

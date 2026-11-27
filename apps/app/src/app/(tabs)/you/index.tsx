@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   BookOpen,
   Brain,
+  ChevronRight,
   Gauge,
   LayoutGrid,
   Plug,
@@ -25,6 +26,7 @@ import { Page, Pill, untilText } from '@/components/you-ui';
 import { api } from '@/lib/api';
 import { useApps } from '@/lib/apps';
 import { useWorkspace } from '@/lib/cloud';
+import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { useInboxAddress } from '@/lib/items';
 import { useAgent, useSession } from '@/lib/session';
@@ -49,6 +51,7 @@ export default function YouHub() {
   const { device } = useSession();
   const { width } = useWindowDimensions();
   const cols = width >= 1100 ? 3 : 2;
+  const phone = width < 560;
   const s = useQuery({
     queryKey: ['you', 'summary'],
     queryFn: () => api<Summary>(agent, '/api/you'),
@@ -192,31 +195,61 @@ export default function YouHub() {
         </View>
       </View>
 
-      <View className="flex-row flex-wrap gap-3">
-        {tiles.map((t) => (
-          <Pressable
-            key={t.title}
-            onPress={() => router.push(t.href)}
-            accessibilityRole="link"
-            accessibilityLabel={`${t.title}: ${t.line}`}
-            className="min-h-[124px] justify-between gap-3 rounded-card border border-line bg-surface p-4 active:opacity-80"
-            style={{ width: `${(100 - (cols - 1) * 2) / cols}%` as `${number}%`, flexGrow: 1 }}
-          >
-            <View className="flex-row items-start justify-between">
-              <View className="h-10 w-10 items-center justify-center rounded-tile bg-primary/10">
-                <t.icon size={19} color="#097BFF" />
+      {phone ? (
+        // On a phone the tiles are one grouped list (a screen of cards would scroll for ever).
+        <View className="rounded-card border border-line bg-surface px-1.5 py-1">
+          {tiles.map((t, i) => (
+            <Pressable
+              key={t.title}
+              onPress={() => router.push(t.href)}
+              accessibilityRole="link"
+              accessibilityLabel={`${t.title}: ${t.line}`}
+              className={cn(
+                'flex-row items-center gap-3 rounded-tile px-2.5 py-3 active:bg-tab-card',
+                i > 0 && 'border-t border-line',
+              )}
+            >
+              <View className="h-9 w-9 items-center justify-center rounded-tile bg-primary/10">
+                <t.icon size={17} color="#097BFF" />
+              </View>
+              <View className="flex-1 gap-0.5">
+                <Text className="font-sans-medium text-[15px] text-ink">{t.title}</Text>
+                <Text className="text-[13px] leading-[18px] text-muted" numberOfLines={1}>
+                  {t.line}
+                </Text>
               </View>
               {t.extra}
-            </View>
-            <View className="gap-0.5">
-              <Text className="font-sans-medium text-[16px] text-ink">{t.title}</Text>
-              <Text className="text-[13px] leading-5 text-muted" numberOfLines={2}>
-                {t.line}
-              </Text>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+              <ChevronRight size={16} color="#A3A3A3" />
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View className="flex-row flex-wrap gap-3">
+          {tiles.map((t) => (
+            <Pressable
+              key={t.title}
+              onPress={() => router.push(t.href)}
+              accessibilityRole="link"
+              accessibilityLabel={`${t.title}: ${t.line}`}
+              className="min-h-[124px] justify-between gap-3 rounded-card border border-line bg-surface p-4 active:opacity-80"
+              style={{ width: `${(100 - (cols - 1) * 2) / cols}%` as `${number}%`, flexGrow: 1 }}
+            >
+              <View className="flex-row items-start justify-between">
+                <View className="h-10 w-10 items-center justify-center rounded-tile bg-primary/10">
+                  <t.icon size={19} color="#097BFF" />
+                </View>
+                {t.extra}
+              </View>
+              <View className="gap-0.5">
+                <Text className="font-sans-medium text-[16px] text-ink">{t.title}</Text>
+                <Text className="text-[13px] leading-5 text-muted" numberOfLines={2}>
+                  {t.line}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       {ws?.tryInbox ? (
         // On Rusuban Cloud the address is shared: this agent's code in the subject routes it here.
