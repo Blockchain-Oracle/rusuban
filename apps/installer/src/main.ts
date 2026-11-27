@@ -316,8 +316,16 @@ async function listConnections(): Promise<Connection[]> {
 
 const labelsOf = (c: Connection) => c.access_policy?.sprite_labels ?? [];
 const SHARED_PREFIX = 'rusuban-';
+/**
+ * The owner's agent also carries this label, which the connectors it shares with Rusuban Cloud
+ * use (a policy's labels must all be on a Sprite, so shared ones list only this one).
+ */
+const SHARED_LABEL = 'rusuban-shared';
 const coversLabel = (c: Connection, label: string) =>
   labelsOf(c).includes(label) ||
+  (label === SPRITE.agentLabel &&
+    labelsOf(c).length > 0 &&
+    labelsOf(c).every((l) => l === SHARED_LABEL)) ||
   (c.access_policy?.name_prefix === SHARED_PREFIX && label.startsWith(SHARED_PREFIX));
 /** A Custom API connector named after a provider stands in for it (the Composio fallback). */
 const isProvider = (c: Connection, provider: string) =>
@@ -665,7 +673,14 @@ async function apiKeyConnectors(state: State): Promise<void> {
 
   // The brain: one AI service, shared by the agent and the workshop (both Sprites are named rusuban-*).
   const brainPolicy = { name_prefix: SHARED_PREFIX };
-  const existingBrain = BRAIN_CHOICES.find((b) => forLabel(conns, b.provider, NAMES.agentLabel));
+  // The brain chosen before stays the brain (Ollama added beside it is not a new brain).
+  const connectedBrains = BRAIN_CHOICES.filter((b) =>
+    forLabel(conns, b.provider, NAMES.agentLabel),
+  );
+  const existingBrain =
+    connectedBrains.find((b) => b.provider === state.brainProvider) ??
+    connectedBrains.find((b) => b.provider !== 'ollama') ??
+    connectedBrains[0];
   if (existingBrain) {
     state.brainProvider = existingBrain.provider;
     ok(`brain: ${existingBrain.title} already connected`);
