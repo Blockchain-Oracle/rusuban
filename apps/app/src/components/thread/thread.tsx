@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import {
   ArrowUp,
   ArrowUpRight,
+  ChevronDown,
   Eye,
   GitPullRequest,
   Globe,
@@ -105,6 +106,73 @@ const READ_LABEL: Record<string, string> = {
   memory_search: 'Checked what it remembers',
   remember: 'Remembered that',
 };
+
+/** Where each read looked, for the one-line summary of a run's steps. */
+const READ_WHERE: Record<string, string> = {
+  gmail_search: 'Gmail',
+  gmail_read_thread: 'Gmail',
+  find_contact: 'contacts',
+  calendar_events: 'Calendar',
+  drive_search: 'Drive',
+  money_cases: 'money owed',
+  inbox_items: 'your inbox',
+  web_search: 'the web',
+  web_read: 'the web',
+  code_repos: 'GitHub',
+  memory_search: 'memory',
+};
+
+const listWords = (xs: string[]) =>
+  xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+
+/**
+ * What the agent read on its way to an answer: one quiet line ("Checked 8 things in Gmail,
+ * Drive and memory"), the live step while it works, the full list a tap away.
+ */
+function Steps({ steps }: { steps: { name: string; done: boolean }[] }) {
+  const [open, setOpen] = useState(false);
+  const label = (s: { name: string; done: boolean }) =>
+    `${READ_LABEL[s.name] ?? 'Working'}${s.done ? '' : '…'}`;
+  if (steps.length <= 2)
+    return (
+      <View className="gap-1.5">
+        {steps.map((s, i) => (
+          <Text key={`${s.name}-${i}`} className="text-[13px] text-muted">
+            {label(s)}
+          </Text>
+        ))}
+      </View>
+    );
+  const live = steps.find((s) => !s.done);
+  const where = [...new Set(steps.map((s) => READ_WHERE[s.name]).filter(Boolean))] as string[];
+  const summary = live
+    ? `${label(live)} (${steps.length} steps)`
+    : `Checked ${steps.length} things${where.length ? ` in ${listWords(where)}` : ''}`;
+  return (
+    <View className="gap-1.5">
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className="flex-row items-center gap-1.5 self-start active:opacity-70"
+      >
+        <Text className="text-[13px] text-muted">{summary}</Text>
+        <ChevronDown
+          size={13}
+          color="#A3A3A3"
+          style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
+        />
+      </Pressable>
+      {open
+        ? steps.map((s, i) => (
+            <Text key={`${s.name}-${i}`} className="pl-3 text-[13px] text-muted">
+              {label(s)}
+            </Text>
+          ))
+        : null}
+    </View>
+  );
+}
 
 const metaKind = (m: UIMessage) => (m.metadata as { kind?: string } | undefined)?.kind;
 
@@ -337,41 +405,49 @@ function Message({ message: m }: { message: UIMessage }) {
       </View>
     );
   }
-  return (
-    <View className="max-w-[92%] gap-2 self-start">
-      {m.parts.map((p, i) => {
-        const key = `${m.id}-${i}`;
-        if (p.type === 'text') {
-          return p.text.trim() ? <Markdown key={key}>{p.text}</Markdown> : null;
-        }
-        if (p.type.startsWith('tool-')) {
-          const name = p.type.slice(5);
-          const part = p as { state?: string; output?: { approvalId?: string; callId?: string } };
-          if (name.startsWith('propose_') && part.output?.approvalId) {
-            return (
-              <View key={key} className="gap-2">
-                <InlineApproval id={part.output.approvalId} />
-                {part.output.callId ? <CallChip id={part.output.callId} /> : null}
-              </View>
-            );
-          }
-          const link = (part.output as { link?: unknown } | undefined)?.link;
-          return (
-            <View key={key} className="gap-1.5">
-              <Text className="text-[13px] text-muted">
-                {READ_LABEL[name] ?? 'Working'}
-                {part.state === 'output-available' ? '' : '…'}
-              </Text>
-              {typeof link === 'string' && LINK.test(link) ? (
-                <LinkChip link={link} name={name} />
-              ) : null}
-            </View>
-          );
-        }
-        return null;
-      })}
-    </View>
-  );
+  // Plain reads in a row fold into one Steps line; text, cards and links stay where they are.
+  const blocks: ReactNode[] = [];
+  let steps: { name: string; done: boolean }[] = [];
+  const flush = (key: string) => {
+    if (steps.length) blocks.push(<Steps key={`${key}-steps`} steps={steps} />);
+    steps = [];
+  };
+  m.parts.forEach((p, i) => {
+    const key = `${m.id}-${i}`;
+    if (p.type === 'text') {
+      if (!p.text.trim()) return;
+      flush(key);
+      blocks.push(<Markdown key={key}>{p.text}</Markdown>);
+      return;
+    }
+    if (!p.type.startsWith('tool-')) return;
+    const name = p.type.slice(5);
+    const part = p as { state?: string; output?: { approvalId?: string; callId?: string } };
+    if (name.startsWith('propose_') && part.output?.approvalId) {
+      flush(key);
+      blocks.push(
+        <View key={key} className="gap-2">
+          <InlineApproval id={part.output.approvalId} />
+          {part.output.callId ? <CallChip id={part.output.callId} /> : null}
+        </View>,
+      );
+      return;
+    }
+    const link = (part.output as { link?: unknown } | undefined)?.link;
+    if (typeof link === 'string' && LINK.test(link)) {
+      flush(key);
+      blocks.push(
+        <View key={key} className="gap-1.5">
+          <Text className="text-[13px] text-muted">{READ_LABEL[name] ?? 'Working'}</Text>
+          <LinkChip link={link} name={name} />
+        </View>,
+      );
+      return;
+    }
+    steps.push({ name, done: part.state === 'output-available' });
+  });
+  flush(`${m.id}-end`);
+  return <View className="max-w-[92%] gap-2 self-start">{blocks}</View>;
 }
 
 /** Only the app's own screens: a tool output is never allowed to send the owner elsewhere. */
