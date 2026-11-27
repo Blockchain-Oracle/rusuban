@@ -32,7 +32,7 @@ https://github.com/Blockchain-Oracle/rusuban
 
 ## 8. Link to your demo
 
-https://rusuban.84.46.247.92.sslip.io/live
+https://rusuban.xyz/live
 
 (replace with the video link once it is recorded; the live page stays as the second link in field 10)
 
@@ -42,13 +42,13 @@ https://rusuban.84.46.247.92.sslip.io/live
 
 ## 10. Is there anything else you'd like the judges to know?
 
-You can try it without an account. Open https://rusuban.84.46.247.92.sslip.io/live (or the app at https://app.rusuban.84.46.247.92.sslip.io and choose "Watch Abu's agent live") to see my own agent working right now, redacted by the agent itself. Email the address on that page: Jev sorts your message, the agent drafts a reply, and the reply waits for my OK before it reaches you.
+You can try it without an account. Open https://rusuban.xyz/live (or the app at https://app.rusuban.xyz and choose "Watch Abu's agent live") to see my own agent working right now, redacted by the agent itself. Email the address on that page: Jev sorts your message, the agent drafts a reply, and the reply waits for my OK before it reaches you.
 
 How it uses the partners: Jev makes every judgement call (does this need you, is this money owed, does a watched page match, did your own words ask for this action). Pinecone holds memory, one namespace per source, so "disconnect and forget" deletes a whole namespace. Box keeps each refund case's evidence, the ledger of everything sent, and the manifest that lets Rewind restore a Sprite checkpoint without sending anything twice. Ollama is a full brain option through its connector.
 
 How it uses Sprites: two Sprites per install. The agent sleeps between requests and wakes on a signed QStash tick every 5 minutes; each unit of work holds a Tasks API lease so the Sprite stays awake while it works; every deploy saves a checkpoint. Code from your repos runs on a second, locked-down Sprite with no GitHub or mail access, and the agent opens the pull request only after you approve the diff.
 
-Anyone can run their own with one command on a Mac: curl -fsSL https://rusuban.84.46.247.92.sslip.io/install.sh | sh. Docs: https://rusuban.84.46.247.92.sslip.io/docs
+Anyone can run their own with one command on a Mac: curl -fsSL https://rusuban.xyz/install.sh | sh. Docs: https://rusuban.xyz/docs
 
 ---
 

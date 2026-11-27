@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://rusuban.84.46.247.92.sslip.io">
+  <a href="https://rusuban.xyz">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.png" />
@@ -12,15 +12,15 @@
 <p align="center">Everything that needs you, handled by your own agent.<br/>It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and nothing leaves without your OK.</p>
 
 <p align="center">
-  <a href="https://app.rusuban.84.46.247.92.sslip.io"><b>Open the app</b></a>
+  <a href="https://app.rusuban.xyz"><b>Open the app</b></a>
   &nbsp;·&nbsp;
-  <a href="https://rusuban.84.46.247.92.sslip.io/live"><b>Watch it live</b></a>
+  <a href="https://rusuban.xyz/live"><b>Watch it live</b></a>
   &nbsp;·&nbsp;
   <a href="#demo-video"><b>Demo</b></a>
   &nbsp;·&nbsp;
-  <a href="https://rusuban.84.46.247.92.sslip.io/docs"><b>Docs</b></a>
+  <a href="https://rusuban.xyz/docs"><b>Docs</b></a>
   &nbsp;·&nbsp;
-  <a href="https://rusuban.84.46.247.92.sslip.io/setup"><b>Set up your own</b></a>
+  <a href="https://rusuban.xyz/setup"><b>Set up your own</b></a>
 </p>
 
 Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no provider API key sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. You use it from the web, an iPhone or an Android phone.
@@ -49,7 +49,7 @@ Rusuban is your own agent on its own computer. It reads what you connect, sorts 
 **A real example.** On 25 November Rusuban read a Google Play email in the developer's Gmail and Jev judged it money owed. It opened a case, *Refund owed ₦253.33*, and saved the email to a case folder in Box. Google's email takes no replies, so instead of drafting a claim to nowhere, the case says so and offers **Call them**. A call is its own card: who it calls, the fixed opening line ("Hi, I'm an AI assistant calling for …"), the goal, and what it may agree to. Nothing rings until the owner approves.
 
 <p align="center">
-  <a href="https://rusuban.84.46.247.92.sslip.io/docs/money-back">
+  <a href="https://rusuban.xyz/docs/money-back">
     <img src=".github/assets/captures/case-detail.png" width="960" alt="A money-back case for Google Play: Refund owed ₦253.33, Status Found, evidence in a Box folder, buttons Call them, Mark resolved and Not a case, and a timeline of what the agent did" />
   </a>
 </p>
@@ -63,28 +63,28 @@ The same card shape guards everything outward: an email reply, a calendar change
 | **Jev** | Judges whether your own words asked for this action. Not sure means the card asks. |
 | **You** | Approve, edit, deny or undo. Emails wait 20 seconds so Undo still cancels them. |
 
-Money, calls, deletes, new recipients, errands, pull requests and publishing **always ask**, whatever rules you add. Anything else skips its card only under an *allow* rule you confirmed on a second paired device, and only when your own latest message asked for it. [How approvals, rules and undo work](https://rusuban.84.46.247.92.sslip.io/docs/approvals).
+Money, calls, deletes, new recipients, errands, pull requests and publishing **always ask**, whatever rules you add. Anything else skips its card only under an *allow* rule you confirmed on a second paired device, and only when your own latest message asked for it. [How approvals, rules and undo work](https://rusuban.xyz/docs/approvals).
 
 ## Demo video
 
 <p align="center">
-  <a href="https://rusuban.84.46.247.92.sslip.io/live">
+  <a href="https://rusuban.xyz/live">
     <img src=".github/assets/demo-cover.png" width="960" alt="Watch Rusuban work: the live view of the developer's agent, blurred, with a play button" />
   </a>
 </p>
 
 The recorded walkthrough is on its way. Until it lands, the cover opens the real thing: the developer's own agent, working right now. Follow the proof:
 
-1. Open **[Watch it live](https://rusuban.84.46.247.92.sslip.io/live)**. It shows what the agent did today, what is waiting on its owner, the money it found and its jobs, redacted by the agent itself through an allowlist ([`redact.ts`](apps/agent/src/public/redact.ts)).
+1. Open **[Watch it live](https://rusuban.xyz/live)**. It shows what the agent did today, what is waiting on its owner, the money it found and its jobs, redacted by the agent itself through an allowlist ([`redact.ts`](apps/agent/src/public/redact.ts)).
 2. Email the agent at the address shown there. Jev sorts the message within minutes, the agent drafts a reply, and the reply waits for the owner's OK before it reaches you. You can watch it on the same page.
-3. Open **[the app](https://app.rusuban.84.46.247.92.sslip.io)** and choose *Watch Abu's agent live*: the same feed inside the product, without pairing.
-4. Read the cards it made, captured from the real app: the [pull request card](https://rusuban.84.46.247.92.sslip.io/docs/code-tasks), the [phone call card](https://rusuban.84.46.247.92.sslip.io/docs/calls) and the [money cases](https://rusuban.84.46.247.92.sslip.io/docs/money-back).
-5. Run **[Set up your own](https://rusuban.84.46.247.92.sslip.io/setup)** in your own Fly.io account.
+3. Open **[the app](https://app.rusuban.xyz)** and choose *Watch Abu's agent live*: the same feed inside the product, without pairing.
+4. Read the cards it made, captured from the real app: the [pull request card](https://rusuban.xyz/docs/code-tasks), the [phone call card](https://rusuban.xyz/docs/calls) and the [money cases](https://rusuban.xyz/docs/money-back).
+5. Run **[Set up your own](https://rusuban.xyz/setup)** in your own Fly.io account.
 
 ## How it works
 
 <p align="center">
-  <a href="https://rusuban.84.46.247.92.sslip.io/docs/architecture">
+  <a href="https://rusuban.xyz/docs/architecture">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/diagrams/system-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/diagrams/system-light.png" />
@@ -93,7 +93,7 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
   </a>
 </p>
 
-[Open the detailed map](https://rusuban.84.46.247.92.sslip.io/docs/architecture) · [Edit the Mermaid source](.github/diagrams/system.mmd)
+[Open the detailed map](https://rusuban.xyz/docs/architecture) · [Edit the Mermaid source](.github/diagrams/system.mmd)
 
 - **Two Sprites.** `rusuban-agent` runs one Hono service: the HTTP API, a worker and SQLite on the Sprite's own disk. `rusuban-workshop` runs code tasks and mini-app builds with Codex or Claude Code, behind an outbound allowlist, with no GitHub, mail or anything that can send. The agent fetches the repo, sends it over a signed request, and opens the pull request itself after your OK.
 - **Asleep until it's needed.** One Upstash QStash schedule posts a signed tick every 5 minutes. The agent answers at once, then runs whatever is due: checks, routines, chases, reminders, the morning brief. Any app request wakes it too.
@@ -103,7 +103,7 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
 **One approval, start to finish:**
 
 <p align="center">
-  <a href="https://rusuban.84.46.247.92.sslip.io/docs/approvals">
+  <a href="https://rusuban.xyz/docs/approvals">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/diagrams/approval-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/diagrams/approval-light.png" />
@@ -112,22 +112,22 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
   </a>
 </p>
 
-[Open the approval flow](https://rusuban.84.46.247.92.sslip.io/docs/approvals) · [Edit the Mermaid source](.github/diagrams/approval.mmd)
+[Open the approval flow](https://rusuban.xyz/docs/approvals) · [Edit the Mermaid source](.github/diagrams/approval.mmd)
 
 ## Built on
 
 | Piece | What it does in Rusuban | Where |
 | --- | --- | --- |
-| **Fly.io Sprites** | The agent and the workshop each live on a Sprite: sleep and wake, a public URL, services, Tasks API leases, checkpoints for Rewind, labels, and a network policy on the workshop. The installer is built on the `sprite` CLI. | [`packages/sprites`](packages/sprites/src) · [`installer`](apps/installer/src/main.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/sprites) |
-| **Sprites connectors** | Every outside service, called with a placeholder key; the gateway adds the real one. The agent reads its connector list from the gateway at boot and every hour. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/connectors) |
-| **TypeSafe Jev** | Every judgement call: does a new email, event or message need you, can it wait, how urgent is it; is this money owed; does a watched page match; did your own words ask for this action. | [`jev.ts`](apps/agent/src/integrations/jev.ts) · [`triage.ts`](apps/agent/src/modules/items/triage.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/jev) |
-| **Pinecone** | Memory by meaning, one namespace per source. Disconnecting a source deletes its namespace and the items it kept. | [`memory.ts`](apps/agent/src/modules/memory/memory.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/pinecone) |
-| **Box** | A folder per money case with the evidence, the append-only ledger of everything sent, Rewind manifests, and Box items in the brief. | [`box.ts`](apps/agent/src/integrations/box.ts) · [`ledger.ts`](apps/agent/src/core/ledger.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/box) |
-| **Ollama Cloud** | A full brain option (`glm-5.3`) next to OpenAI, Anthropic and Gemini, through the same AI SDK loop and stall timers. | [`models.ts`](apps/agent/src/brain/models.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/models) |
+| **Fly.io Sprites** | The agent and the workshop each live on a Sprite: sleep and wake, a public URL, services, Tasks API leases, checkpoints for Rewind, labels, and a network policy on the workshop. The installer is built on the `sprite` CLI. | [`packages/sprites`](packages/sprites/src) · [`installer`](apps/installer/src/main.ts) · [docs](https://rusuban.xyz/docs/sprites) |
+| **Sprites connectors** | Every outside service, called with a placeholder key; the gateway adds the real one. The agent reads its connector list from the gateway at boot and every hour. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [docs](https://rusuban.xyz/docs/connectors) |
+| **TypeSafe Jev** | Every judgement call: does a new email, event or message need you, can it wait, how urgent is it; is this money owed; does a watched page match; did your own words ask for this action. | [`jev.ts`](apps/agent/src/integrations/jev.ts) · [`triage.ts`](apps/agent/src/modules/items/triage.ts) · [docs](https://rusuban.xyz/docs/jev) |
+| **Pinecone** | Memory by meaning, one namespace per source. Disconnecting a source deletes its namespace and the items it kept. | [`memory.ts`](apps/agent/src/modules/memory/memory.ts) · [docs](https://rusuban.xyz/docs/pinecone) |
+| **Box** | A folder per money case with the evidence, the append-only ledger of everything sent, Rewind manifests, and Box items in the brief. | [`box.ts`](apps/agent/src/integrations/box.ts) · [`ledger.ts`](apps/agent/src/core/ledger.ts) · [docs](https://rusuban.xyz/docs/box) |
+| **Ollama Cloud** | A full brain option (`glm-5.3`) next to OpenAI, Anthropic and Gemini, through the same AI SDK loop and stall timers. | [`models.ts`](apps/agent/src/brain/models.ts) · [docs](https://rusuban.xyz/docs/models) |
 | **OpenAI · Anthropic · Gemini** | The brain and a fast model from whichever one key you bring; Codex or Claude Code in the workshop. | [`models.ts`](apps/agent/src/brain/models.ts) |
 | **Composio** | Gmail, Calendar and Drive, through a Custom API connector. | [`composio.ts`](apps/agent/src/integrations/composio.ts) |
 | **GitHub · Slack · AgentMail** | Pull requests; mentions and messages in the brief; the agent's own address and the visitor lane. | [`github.ts`](apps/agent/src/integrations/github.ts) · [`slack.ts`](apps/agent/src/modules/items/slack.ts) · [`sources.ts`](apps/agent/src/modules/items/sources.ts) |
-| **ElevenLabs + Twilio** | Phone calls on your own number, with a fixed AI disclosure no brief can change, and the transcript back. | [`elevenlabs.ts`](apps/agent/src/integrations/elevenlabs.ts) · [docs](https://rusuban.84.46.247.92.sslip.io/docs/calls) |
+| **ElevenLabs + Twilio** | Phone calls on your own number, with a fixed AI disclosure no brief can change, and the transcript back. | [`elevenlabs.ts`](apps/agent/src/integrations/elevenlabs.ts) · [docs](https://rusuban.xyz/docs/calls) |
 | **Browserbase · Firecrawl · Exa** | A real browser you can watch and take over; page reads for watchers; web search. | [`browserbase.ts`](apps/agent/src/integrations/browserbase.ts) · [`web.ts`](apps/agent/src/integrations/web.ts) |
 | **Upstash QStash** | The signed 5-minute tick that wakes the agent. Not a connector: it calls the agent. | [`hooks.ts`](apps/agent/src/http/hooks.ts) |
 
@@ -137,13 +137,13 @@ Fly.io asked for "a personal agent that lives on a Sprite" that uses "at least o
 
 | Requirement or partner | How Rusuban meets it | Check it here |
 | --- | --- | --- |
-| **"A personal agent that lives on a Sprite"** | The agent runs as a Sprite service on `rusuban-agent`, sleeps when idle and wakes on a signed tick or any request. A second Sprite, the workshop, runs untrusted code away from your accounts. | [`/health`](https://rusuban-agent-b6w3x.sprites.app/health) · [Watch it live](https://rusuban.84.46.247.92.sslip.io/live) · [Sprites docs](https://rusuban.84.46.247.92.sslip.io/docs/sprites) |
-| **"At least one Sprites connector"** | Twelve on the live install: OpenAI, TypeSafe, Pinecone, Box, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio. Ollama, Anthropic and Gemini are supported too. No provider API key is on either Sprite. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [Connectors](https://rusuban.84.46.247.92.sslip.io/docs/connectors) |
+| **"A personal agent that lives on a Sprite"** | The agent runs as a Sprite service on `rusuban-agent`, sleeps when idle and wakes on a signed tick or any request. A second Sprite, the workshop, runs untrusted code away from your accounts. | [`/health`](https://rusuban-agent-b6w3x.sprites.app/health) · [Watch it live](https://rusuban.xyz/live) · [Sprites docs](https://rusuban.xyz/docs/sprites) |
+| **"At least one Sprites connector"** | Twelve on the live install: OpenAI, TypeSafe, Pinecone, Box, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio. Ollama, Anthropic and Gemini are supported too. No provider API key is on either Sprite. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [Connectors](https://rusuban.xyz/docs/connectors) |
 | **Code, demo, a sentence or two** | This repository, the live agent and its demo, and the submission text. | [Demo](#demo-video) · [`.github/submission`](.github/submission/fields.md) |
-| **TypeSafe Jev** | Jev makes every judgement call, including the trust check that decides whether one of your rules may skip a card. | [Jev docs](https://rusuban.84.46.247.92.sslip.io/docs/jev) |
-| **Pinecone** | Memory per source namespace; disconnect deletes the namespace. | [Pinecone docs](https://rusuban.84.46.247.92.sslip.io/docs/pinecone) · [Memory](https://rusuban.84.46.247.92.sslip.io/docs/memory) |
-| **Box** | Case evidence, the send ledger and Rewind manifests. | [Box docs](https://rusuban.84.46.247.92.sslip.io/docs/box) · [Rewind](https://rusuban.84.46.247.92.sslip.io/docs/rewind) |
-| **Ollama** | A full brain option through the Ollama connector. | [Models](https://rusuban.84.46.247.92.sslip.io/docs/models) |
+| **TypeSafe Jev** | Jev makes every judgement call, including the trust check that decides whether one of your rules may skip a card. | [Jev docs](https://rusuban.xyz/docs/jev) |
+| **Pinecone** | Memory per source namespace; disconnect deletes the namespace. | [Pinecone docs](https://rusuban.xyz/docs/pinecone) · [Memory](https://rusuban.xyz/docs/memory) |
+| **Box** | Case evidence, the send ledger and Rewind manifests. | [Box docs](https://rusuban.xyz/docs/box) · [Rewind](https://rusuban.xyz/docs/rewind) |
+| **Ollama** | A full brain option through the Ollama connector. | [Models](https://rusuban.xyz/docs/models) |
 
 ## Proof
 
@@ -151,36 +151,36 @@ The developer's own agent has been running since 25 November 2026. On 26 Novembe
 
 | What | Where to see it |
 | --- | --- |
-| A pull request card: `Blockchain-Oracle/rusuban-playground`, a `/health` route, 2 files +13 −0, `npm test` passed | [Code tasks](https://rusuban.84.46.247.92.sslip.io/docs/code-tasks) |
-| A phone call card with the fixed disclosure line | [Phone calls](https://rusuban.84.46.247.92.sslip.io/docs/calls) |
-| A watcher that found *A Light in the Attic* at £51.77, under a £60 target | [Errands and watchers](https://rusuban.84.46.247.92.sslip.io/docs/errands) |
-| A shopping errand that built a ₹500 cart under a ₹600 budget and stopped before paying | [Errands and watchers](https://rusuban.84.46.247.92.sslip.io/docs/errands) |
-| *Disconnect and forget* on Slack: the activity reads "Disconnected Slack", then "Forgot everything from Slack" | [Live view](https://rusuban.84.46.247.92.sslip.io/docs/live-view) · [Memory](https://rusuban.84.46.247.92.sslip.io/docs/memory) |
-| A Rewind to checkpoint v6: the email inside its undo window went out once, a removed device stayed removed, the waiting card expired instead of running | [Rewind](https://rusuban.84.46.247.92.sslip.io/docs/rewind) |
+| A pull request card: `Blockchain-Oracle/rusuban-playground`, a `/health` route, 2 files +13 −0, `npm test` passed | [Code tasks](https://rusuban.xyz/docs/code-tasks) |
+| A phone call card with the fixed disclosure line | [Phone calls](https://rusuban.xyz/docs/calls) |
+| A watcher that found *A Light in the Attic* at £51.77, under a £60 target | [Errands and watchers](https://rusuban.xyz/docs/errands) |
+| A shopping errand that built a ₹500 cart under a ₹600 budget and stopped before paying | [Errands and watchers](https://rusuban.xyz/docs/errands) |
+| *Disconnect and forget* on Slack: the activity reads "Disconnected Slack", then "Forgot everything from Slack" | [Live view](https://rusuban.xyz/docs/live-view) · [Memory](https://rusuban.xyz/docs/memory) |
+| A Rewind to checkpoint v6: the email inside its undo window went out once, a removed device stayed removed, the waiting card expired instead of running | [Rewind](https://rusuban.xyz/docs/rewind) |
 
 ## The rest of the product
 
 | Surface | What you do there |
 | --- | --- |
-| **Home and the brief** | What needs you, from Gmail, Calendar, Drive, Slack, Box and the agent's inbox, each with a reason; a morning push. [Brief](https://rusuban.84.46.247.92.sslip.io/docs/brief) |
-| **Chat** | Ask anything; tool steps show as one live line; cards appear inline. [The app](https://rusuban.84.46.247.92.sslip.io/docs/the-app) |
-| **Approvals** | Every card, with Approve, Edit, Deny, allow this once, in this conversation or always. [Approvals](https://rusuban.84.46.247.92.sslip.io/docs/approvals) |
+| **Home and the brief** | What needs you, from Gmail, Calendar, Drive, Slack, Box and the agent's inbox, each with a reason; a morning push. [Brief](https://rusuban.xyz/docs/brief) |
+| **Chat** | Ask anything; tool steps show as one live line; cards appear inline. [The app](https://rusuban.xyz/docs/the-app) |
+| **Approvals** | Every card, with Approve, Edit, Deny, allow this once, in this conversation or always. [Approvals](https://rusuban.xyz/docs/approvals) |
 | **Jobs** | Money back, calls, web errands, watchers, code tasks and mini-apps, with live steps. |
-| **Money back** | Refunds owed, price rises, trials about to bill and double charges, found in 90 days of mail. [Money back](https://rusuban.84.46.247.92.sslip.io/docs/money-back) |
-| **Mini-apps** | Small dashboards built from your data, run in a sandbox with no network. [Mini-apps](https://rusuban.84.46.247.92.sslip.io/docs/mini-apps) |
-| **You** | Activity, usage and a monthly limit, routines, memory, connections, rules, devices, the agent and Rewind, settings. [Rules](https://rusuban.84.46.247.92.sslip.io/docs/rules) · [Rewind](https://rusuban.84.46.247.92.sslip.io/docs/rewind) |
+| **Money back** | Refunds owed, price rises, trials about to bill and double charges, found in 90 days of mail. [Money back](https://rusuban.xyz/docs/money-back) |
+| **Mini-apps** | Small dashboards built from your data, run in a sandbox with no network. [Mini-apps](https://rusuban.xyz/docs/mini-apps) |
+| **You** | Activity, usage and a monthly limit, routines, memory, connections, rules, devices, the agent and Rewind, settings. [Rules](https://rusuban.xyz/docs/rules) · [Rewind](https://rusuban.xyz/docs/rewind) |
 
-**Get it:** [web app](https://app.rusuban.84.46.247.92.sslip.io) · [Android APK](https://expo.dev/artifacts/eas/nlOJrYs5YtlhDDshHuzKai6qkO-EAWjlD7S0_aFyL08.apk) · iPhone through TestFlight. [Mobile apps](https://rusuban.84.46.247.92.sslip.io/docs/mobile-apps).
+**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/nlOJrYs5YtlhDDshHuzKai6qkO-EAWjlD7S0_aFyL08.apk) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
 
 ## Set up your own
 
 On a Mac with the [`sprite` CLI](https://docs.sprites.dev):
 
 ```bash
-curl -fsSL https://rusuban.84.46.247.92.sslip.io/install.sh | sh
+curl -fsSL https://rusuban.xyz/install.sh | sh
 ```
 
-It signs in to Fly.io, creates both Sprites in your account, sets up each connector from hidden prompts (keys are typed only there and kept by Fly.io), opens the Google sign-ins, creates the QStash tick, and prints a pairing code for the app. [Self-hosting](https://rusuban.84.46.247.92.sslip.io/docs/self-hosting).
+It signs in to Fly.io, creates both Sprites in your account, sets up each connector from hidden prompts (keys are typed only there and kept by Fly.io), opens the Google sign-ins, creates the QStash tick, and prints a pairing code for the app. [Self-hosting](https://rusuban.xyz/docs/self-hosting).
 
 ## Run it locally
 

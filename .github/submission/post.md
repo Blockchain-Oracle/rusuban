@@ -8,13 +8,13 @@ Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", ta
 >
 > It sorts my mail with @typesafeai's Jev, chases refunds, calls businesses, runs errands and opens PRs. Nothing leaves without my OK.
 >
-> Watch it live and email it: https://rusuban.84.46.247.92.sslip.io/live
+> Watch it live and email it: https://rusuban.xyz/live
 
 Reply to your own post with:
 
 > Every API key stays in a Sprites connector, never on the Sprite. Memory in @pinecone, refund evidence in @Box, and @ollama can be the brain.
 >
-> Set up your own in one command: https://rusuban.84.46.247.92.sslip.io/setup
+> Set up your own in one command: https://rusuban.xyz/setup
 
 ## LinkedIn
 
@@ -26,7 +26,7 @@ Reply to your own post with:
 >
 > Built on Fly.io Sprites and Sprites connectors (no API keys on the machine), with Jev, Pinecone for memory, Box for evidence and a record of everything sent, and Ollama as a brain option.
 >
-> Watch my agent work live, and email it: https://rusuban.84.46.247.92.sslip.io/live
-> Docs: https://rusuban.84.46.247.92.sslip.io/docs
+> Watch my agent work live, and email it: https://rusuban.xyz/live
+> Docs: https://rusuban.xyz/docs
 >
 > @Fly.io @TypeSafe @Box @Pinecone @Ollama

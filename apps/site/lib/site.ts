@@ -6,10 +6,10 @@
 /** The owner's agent, whose redacted live view the site shows. */
 export const LIVE_AGENT_URL = 'https://rusuban-agent-b6w3x.sprites.app';
 /** Where the site is served (install.sh and releases live here). */
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rusuban.84.46.247.92.sslip.io';
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rusuban.xyz';
 /** The web app. */
 export const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.rusuban.84.46.247.92.sslip.io';
+  process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.rusuban.xyz';
 /** Android: the current EAS build's APK. */
 export const APK_URL =
   'https://expo.dev/artifacts/eas/nlOJrYs5YtlhDDshHuzKai6qkO-EAWjlD7S0_aFyL08.apk';

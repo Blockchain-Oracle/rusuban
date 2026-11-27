@@ -62,10 +62,10 @@ It runs on the web, an iPhone and an Android phone.
 
 ## Try it
 
-- **Watch it live:** https://rusuban.84.46.247.92.sslip.io/live (email the address there and watch the reply wait for my OK)
-- **The app:** https://app.rusuban.84.46.247.92.sslip.io
-- **Docs:** https://rusuban.84.46.247.92.sslip.io/docs
-- **Your own, in your Fly.io account:** `curl -fsSL https://rusuban.84.46.247.92.sslip.io/install.sh | sh`
+- **Watch it live:** https://rusuban.xyz/live (email the address there and watch the reply wait for my OK)
+- **The app:** https://app.rusuban.xyz
+- **Docs:** https://rusuban.xyz/docs
+- **Your own, in your Fly.io account:** `curl -fsSL https://rusuban.xyz/install.sh | sh`
 
 ## Limits
 

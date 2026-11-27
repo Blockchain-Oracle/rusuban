@@ -5,8 +5,8 @@
 # changes. Needs: ssh access to agari-box.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SITE="${RUSUBAN_SITE:-https://rusuban.84.46.247.92.sslip.io}"
-APP="${RUSUBAN_APP:-https://app.rusuban.84.46.247.92.sslip.io}"
+SITE="${RUSUBAN_SITE:-https://rusuban.xyz}"
+APP="${RUSUBAN_APP:-https://app.rusuban.xyz}"
 HOST="${RUSUBAN_WEB_HOST:-agari-box}"
 ROOT=/data/rusuban
 

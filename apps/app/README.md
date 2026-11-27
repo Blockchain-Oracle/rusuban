@@ -9,4 +9,4 @@ pnpm --filter @rusuban/app export:web   # static single-page export to dist/
 ```
 
 Builds and over-the-air updates go through EAS (`eas.json`: development, preview with an APK,
-production). How every screen works is in the docs: https://rusuban.84.46.247.92.sslip.io/docs/the-app
+production). How every screen works is in the docs: https://rusuban.xyz/docs/the-app
