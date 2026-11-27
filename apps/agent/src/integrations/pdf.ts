@@ -1,4 +1,4 @@
-import { extractText, getDocumentProxy } from 'unpdf';
+import { getDocumentProxy } from 'unpdf';
 import { publicPage } from './web.ts';
 
 /**
@@ -17,16 +17,56 @@ export const PDF_MAX_BYTES = 15 * 1024 * 1024;
 /** Pages read from one PDF (the rest is rarely where the answer is, and costs tokens). */
 export const PDF_MAX_PAGES = 40;
 
+/** Text kept from one PDF in all (a few dense pages can hold far more than a paper's worth). */
+const PDF_MAX_CHARS = 400_000;
+
 export async function pdfFromBytes(bytes: Uint8Array): Promise<PdfText> {
   const doc = await getDocumentProxy(bytes);
-  const { totalPages, text } = await extractText(doc, { mergePages: false });
-  const pages = (Array.isArray(text) ? text : [text]).slice(0, PDF_MAX_PAGES).map((p) =>
-    p
+  const totalPages = doc.numPages;
+  const pages: string[] = [];
+  let chars = 0;
+  // Only the pages it will use are extracted: a short file can hold thousands of pages.
+  for (let n = 1; n <= Math.min(totalPages, PDF_MAX_PAGES) && chars < PDF_MAX_CHARS; n++) {
+    const page = await doc.getPage(n);
+    const content = await page.getTextContent();
+    const text = content.items
+      .map((i: { str?: string; hasEOL?: boolean }) => (i.str ?? '') + (i.hasEOL ? '\n' : ''))
+      .join('')
       .replace(/[ \t]+\n/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
-      .trim(),
-  );
+      .trim()
+      .slice(0, PDF_MAX_CHARS - chars);
+    chars += text.length;
+    pages.push(text);
+    page.cleanup();
+  }
+  await doc.destroy();
   return { pages, totalPages };
+}
+
+/** The body, read in pieces and stopped once it is past the limit (a length header can lie). */
+async function readCapped(res: Response, max: number): Promise<Uint8Array> {
+  const reader = res.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw new Error('The PDF is too large to read');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.byteLength;
+  }
+  return out;
 }
 
 /** Redirects followed for one PDF (each hop is checked like the first address). */
@@ -58,8 +98,7 @@ export async function readPdf(raw: string): Promise<PdfText> {
   if (!res.ok) throw new Error(`The PDF answered ${res.status}`);
   const size = Number(res.headers.get('content-length') ?? 0);
   if (size > PDF_MAX_BYTES) throw new Error('The PDF is too large to read');
-  const buf = new Uint8Array(await res.arrayBuffer());
-  if (buf.byteLength > PDF_MAX_BYTES) throw new Error('The PDF is too large to read');
+  const buf = await readCapped(res, PDF_MAX_BYTES);
   // Some "PDF" links answer with an HTML landing page: not a PDF, so not read as one.
   if (!(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46))
     throw new Error('That link is not a PDF');

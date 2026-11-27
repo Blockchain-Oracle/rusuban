@@ -39,7 +39,11 @@ function blocksOf(text: string, page: number | null, start: number): Block[] {
       continue;
     }
     let cur = '';
-    for (const s of p.split(/(?<=[.!?])\s+/)) {
+    // A "sentence" longer than a block (a table flattened to one line) is cut into pieces too.
+    const sentences = p
+      .split(/(?<=[.!?])\s+/)
+      .flatMap((s) => (s.length <= 900 ? [s] : (s.match(/[\s\S]{1,900}/g) ?? [])));
+    for (const s of sentences) {
       if (cur && cur.length + s.length > 900) {
         out.push({ page, text: cur, order: start + out.length });
         cur = '';
@@ -110,5 +114,6 @@ export function relevantText(
     parts.push(b.text);
     last = b.order;
   }
-  return parts.join('\n\n');
+  // The budget holds for the whole text, the opening included.
+  return parts.join('\n\n').slice(0, budget);
 }

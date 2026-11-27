@@ -36,10 +36,18 @@ function parts(quote: string): string[] {
 /** Quotes shorter than this prove nothing (a word or two appears anywhere). */
 export const MIN_QUOTE_CHARS = 20;
 
+const WORD = /[\p{L}\p{N}]/u;
+
+/** `p` at `at` starts and ends on word edges ("effective" never matches inside "ineffective"). */
+const onEdges = (haystack: string, p: string, at: number) =>
+  !(WORD.test(p[0] ?? '') && WORD.test(haystack[at - 1] ?? '')) &&
+  !(WORD.test(p.at(-1) ?? '') && WORD.test(haystack[at + p.length] ?? ''));
+
 function inOrder(haystack: string, pieces: string[]): boolean {
   let from = 0;
   for (const p of pieces) {
-    const at = haystack.indexOf(p, from);
+    let at = haystack.indexOf(p, from);
+    while (at >= 0 && !onEdges(haystack, p, at)) at = haystack.indexOf(p, at + 1);
     if (at < 0) return false;
     from = at + p.length;
   }

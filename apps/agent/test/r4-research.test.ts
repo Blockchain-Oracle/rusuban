@@ -122,3 +122,14 @@ test('notes say why research stopped in plain words, and lead with more than a b
     'Intermittent fasting led to slightly more weight loss in short trials.',
   );
 });
+
+test('a quote must start and end on whole words', () => {
+  const text = 'The treatment is ineffective for everyone in the trial.';
+  assert.equal(findQuote({ text }, 'effective for everyone in the trial').found, false);
+  assert.equal(findQuote({ text }, 'ineffective for everyone in the trial').found, true);
+});
+
+test('one enormous sentence never blows the budget', () => {
+  const text = `${'x'.repeat(100_000)}. Fasting results here.`;
+  assert.ok(relevantText('fasting results', { text }, 12_000).length <= 12_000);
+});
