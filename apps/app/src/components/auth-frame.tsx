@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Platform, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
@@ -60,51 +60,43 @@ function BrandPanel() {
         </Text>
         <View className="min-h-[300px] gap-3">
           {beat >= 0 ? (
-            <Animated.View
-              layout={LinearTransition}
-              entering={FadeInDown.duration(380)}
-              className="flex-row items-center gap-3 self-start rounded-2xl bg-white/10 px-4 py-3"
-            >
-              <LogoTile slug="gmail" name="Gmail" size={34} />
-              <View>
-                <Text className="font-sans-medium text-[14px] text-white">Kawase</Text>
-                <Text className="text-[13px] text-white/60">Tomorrow's transfer may not run</Text>
+            <Animated.View layout={LinearTransition} entering={FadeInDown.duration(380)}>
+              <View className="flex-row items-center gap-3 self-start rounded-2xl bg-white/10 px-4 py-3">
+                <LogoTile slug="gmail" name="Gmail" size={34} />
+                <View>
+                  <Text className="font-sans-medium text-[14px] text-white">Kawase</Text>
+                  <Text className="text-[13px] text-white/60">Tomorrow's transfer may not run</Text>
+                </View>
               </View>
             </Animated.View>
           ) : null}
           {beat >= 1 ? (
-            <Animated.View
-              layout={LinearTransition}
-              entering={FadeInDown.duration(380)}
-              exiting={FadeOut}
-              className="max-w-[440px] gap-1.5 rounded-[20px] rounded-tl-[6px] bg-white px-4 py-3"
-            >
-              <Text className="font-sans-semibold text-[12px] text-muted">Rusuban · 9:05</Text>
-              <Text className="text-[14.5px] leading-[21px] text-ink">
-                Kawase says tomorrow's 8:00 transfer may fail: the wallet is 12 USDC short. I
-                drafted a reply asking them to retry at 9:00.
-              </Text>
+            <Animated.View layout={LinearTransition} entering={FadeInDown.duration(380)}>
+              <View className="max-w-[440px] gap-1.5 rounded-[20px] rounded-tl-[6px] bg-white px-4 py-3">
+                <Text className="font-sans-semibold text-[12px] text-muted">Rusuban · 9:05</Text>
+                <Text className="text-[14.5px] leading-[21px] text-ink">
+                  Kawase says tomorrow's 8:00 transfer may fail: the wallet is 12 USDC short. I
+                  drafted a reply asking them to retry at 9:00.
+                </Text>
+              </View>
             </Animated.View>
           ) : null}
           {beat >= 2 ? (
-            <Animated.View
-              layout={LinearTransition}
-              entering={FadeInDown.duration(380)}
-              exiting={FadeOut}
-              className="max-w-[440px] flex-row items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3"
-            >
-              <Text className="flex-1 text-[14px] text-white/80">Send the reply to Kawase?</Text>
-              <View
-                className={
-                  beat >= 3
-                    ? 'flex-row items-center gap-1.5 rounded-full bg-success px-3 py-1.5'
-                    : 'rounded-full bg-primary px-3 py-1.5'
-                }
-              >
-                {beat >= 3 ? <Check size={13} color="#FFFFFF" strokeWidth={2.6} /> : null}
-                <Text className="font-sans-semibold text-[13px] text-white">
-                  {beat >= 3 ? 'Sent' : 'Approve'}
-                </Text>
+            <Animated.View layout={LinearTransition} entering={FadeInDown.duration(380)}>
+              <View className="max-w-[440px] flex-row items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3">
+                <Text className="flex-1 text-[14px] text-white/80">Send the reply to Kawase?</Text>
+                <View
+                  className={
+                    beat >= 3
+                      ? 'flex-row items-center gap-1.5 rounded-full bg-success px-3 py-1.5'
+                      : 'rounded-full bg-primary px-3 py-1.5'
+                  }
+                >
+                  {beat >= 3 ? <Check size={13} color="#FFFFFF" strokeWidth={2.6} /> : null}
+                  <Text className="font-sans-semibold text-[13px] text-white">
+                    {beat >= 3 ? 'Sent' : 'Approve'}
+                  </Text>
+                </View>
               </View>
             </Animated.View>
           ) : null}

@@ -87,25 +87,23 @@ export default function Try() {
           const now = i === step && !done && !failed;
           if (i > step) return null;
           return (
-            <Animated.View
-              key={s}
-              entering={FadeInDown.duration(260)}
-              className="flex-row items-center gap-3 rounded-tile px-2 py-2.5"
-            >
-              <View className="h-6 w-6 items-center justify-center">
-                {done ? (
-                  <View className="h-6 w-6 items-center justify-center rounded-full bg-success">
-                    <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
-                  </View>
-                ) : now ? (
-                  <ActivityIndicator size="small" color="#097BFF" />
-                ) : (
-                  <View className="h-2 w-2 rounded-full bg-muted" />
-                )}
+            <Animated.View key={s} entering={FadeInDown.duration(260)}>
+              <View className="flex-row items-center gap-3 rounded-tile px-2 py-2.5">
+                <View className="h-6 w-6 items-center justify-center">
+                  {done ? (
+                    <View className="h-6 w-6 items-center justify-center rounded-full bg-success">
+                      <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
+                    </View>
+                  ) : now ? (
+                    <ActivityIndicator size="small" color="#097BFF" />
+                  ) : (
+                    <View className="h-2 w-2 rounded-full bg-muted" />
+                  )}
+                </View>
+                <Text className={done || now ? 'text-[15px] text-ink' : 'text-[15px] text-muted'}>
+                  {s}
+                </Text>
               </View>
-              <Text className={done || now ? 'text-[15px] text-ink' : 'text-[15px] text-muted'}>
-                {s}
-              </Text>
             </Animated.View>
           );
         })}
