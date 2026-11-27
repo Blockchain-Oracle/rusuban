@@ -60,6 +60,8 @@ export interface Errand {
     budgetMinor: number | null;
     currency: string | null;
     shopping: boolean;
+    /** A look, not a task: it never signs in, fills forms or submits (the agent's browse tool). */
+    readOnly?: boolean;
   };
   status: ErrandStatus;
   approvalId: string | null;

@@ -38,7 +38,9 @@ function ErrandDetail() {
   const body = (
     <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
       <View className="flex-row items-center justify-between">
-        <Text className="text-[13px] text-muted">Web errand</Text>
+        <Text className="text-[13px] text-muted">
+          {q.data?.errand.plan.readOnly ? 'Looking at a site' : 'Web errand'}
+        </Text>
         <Pressable
           onPress={() => router.back()}
           hitSlop={12}
@@ -117,6 +119,13 @@ function Detail({
           {ERRAND_STATUS[e.status]}
         </Text>
       </View>
+
+      {e.plan.readOnly ? (
+        <Text className="text-[13px] leading-5 text-muted">
+          Read-only: it opens pages, follows links and uses the site's own search, but never signs
+          in, fills a form, books, buys or submits.
+        </Text>
+      ) : null}
 
       {e.result ? (
         <View className="rounded-tile bg-surface p-4">
