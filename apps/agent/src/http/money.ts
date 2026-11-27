@@ -4,6 +4,7 @@ import { getApproval, viewOf } from '../approvals/store.ts';
 import { loadBrain } from '../brain/models.ts';
 import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
+import { ownerZone } from '../core/localtime.ts';
 import { getSetting } from '../core/settings.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import { callsForCase } from '../modules/calls/store.ts';
@@ -17,7 +18,7 @@ import {
   resolveCase,
   setCaseStage,
 } from '../modules/money/cases.ts';
-import { listPayments, subscriptions } from '../modules/money/payments.ts';
+import { listPayments, paidThisMonth, subscriptions } from '../modules/money/payments.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const resolveBody = z.object({ amount: z.string().trim().max(40).optional() });
@@ -40,6 +41,9 @@ export function moneyRoutes({ db, config, worker, log }: Deps) {
     c.json({
       items: listPayments(db),
       subscriptions: subscriptions(db),
+      paidThisMonth: paidThisMonth(db, ownerZone(db)),
+      // No Gmail, nothing to read: the app says so instead of an empty list.
+      gmail: Boolean(config.COMPOSIO_ACCOUNTS.gmail),
       lastScanAt: getSetting<number>(db, 'payments.scan.lastAt'),
       scanning: Boolean(getSetting(db, 'payments.scan.resume')),
     }),

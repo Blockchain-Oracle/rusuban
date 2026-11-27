@@ -105,16 +105,24 @@ export const SYSTEM_ROUTINES: SystemRoutine[] = [
     source: 'gmail',
     editable: null,
   },
+  {
+    kind: 'payments.scan',
+    title: 'Keep your payments',
+    what: 'Reads receipts, charges, failed payments and renewals in Gmail',
+    source: 'gmail',
+    editable: null,
+  },
 ];
 const SYSTEM_BY_KIND = new Map(SYSTEM_ROUTINES.map((r) => [r.kind, r]));
 
 /** Timer kinds whose runs are history worth showing. */
 const HISTORY_KINDS =
-  /^(poll\.|brief\.daily$|money\.scan$|watcher\.check$|routine\.run$|case\.chase$)/;
+  /^(poll\.|brief\.daily$|money\.scan$|payments\.scan$|watcher\.check$|routine\.run$|case\.chase$)/;
 /** Drain steps that use models in the background: paused over the monthly limit too. */
 const BACKGROUND_STEPS = new Set(['triage', 'prep', 'money.evidence', 'visitors']);
 /** Work nobody is waiting on: paused when the monthly limit is reached. */
-const BACKGROUND_KINDS = /^(poll\.|brief\.daily$|money\.scan$|watcher\.check$|routine\.run$)/;
+const BACKGROUND_KINDS =
+  /^(poll\.|brief\.daily$|money\.scan$|payments\.scan$|watcher\.check$|routine\.run$)/;
 
 export const timerKey = (t: { kind: string; ref: string }) =>
   t.ref ? `${t.kind}:${t.ref}` : t.kind;

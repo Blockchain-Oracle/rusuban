@@ -318,7 +318,8 @@ export const DATASETS = {
     schema: {
       merchant: 'string',
       product: 'string | null — plan or product',
-      amountMinor: 'number — minor units (cents)',
+      amountMinor:
+        'number — minor units: cents for USD/EUR/NGN (divide by 100), whole units for JPY/KRW',
       currency: 'string — ISO code',
       status: 'string — paid | failed | refunded | upcoming',
       recurring: 'boolean',
@@ -378,7 +379,8 @@ export const DATASETS = {
     schema: {
       merchant: 'string',
       product: 'string | null',
-      amountMinor: 'number — minor units (cents)',
+      amountMinor:
+        'number — minor units: cents for USD/EUR/NGN (divide by 100), whole units for JPY/KRW',
       currency: 'string — ISO code',
       period: 'string | null — week | month | year',
       lastPaidAt: 'number | null — epoch ms',

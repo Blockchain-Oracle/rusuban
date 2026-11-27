@@ -10,6 +10,7 @@ import { Loading, Page, Pill } from '@/components/you-ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import {
+  CLAIM_KINDS,
   type ComingCharge,
   headline,
   KIND_LABEL,
@@ -39,16 +40,9 @@ export default function MoneyScreen() {
   const coming = m?.coming ?? [];
   const subs = pay.data?.subscriptions ?? [];
   const rows = pay.data?.items ?? [];
-  const paidThisMonth = useMemo(() => {
-    const start = new Date();
-    start.setDate(1);
-    start.setHours(0, 0, 0, 0);
-    const by: Record<string, number> = {};
-    for (const p of rows)
-      if (p.status === 'paid' && p.occurredAt >= start.getTime())
-        by[p.currency] = (by[p.currency] ?? 0) + p.amountMinor;
-    return by;
-  }, [rows]);
+  const paidThisMonth = pay.data?.paidThisMonth ?? {};
+  const noGmail = pay.data?.gmail === false;
+  const claims = (cases ?? []).filter((c) => CLAIM_KINDS.includes(c.kind));
   const owedTotal = m ? headline(m.open) : null;
   const paid = headline(paidThisMonth);
   const lastChecked = pay.data?.lastScanAt ?? m?.lastScanAt ?? null;
@@ -99,6 +93,26 @@ export default function MoneyScreen() {
           }
         />
       </View>
+      {noGmail ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/you/apps', params: { q: 'gmail' } })}
+          accessibilityRole="link"
+          className="gap-1 rounded-card border border-orange/40 bg-orange/10 p-4 active:opacity-80"
+        >
+          <Text className="font-sans-medium text-[15px] text-ink">
+            Connect Gmail to see your money
+          </Text>
+          <Text className="text-[14px] leading-5 text-muted">
+            Payments, subscriptions and money owed are read from your receipts. Connect Gmail under
+            You → Apps (one tap) and the first scan starts on its own.
+          </Text>
+        </Pressable>
+      ) : null}
+      {pay.isError ? (
+        <Text className="px-1 text-[14px] text-danger">
+          Payments didn’t load. Try again in a moment.
+        </Text>
+      ) : null}
       {lastChecked ? (
         <Text className="-mt-2 px-1 text-[12px] text-muted">
           From your Gmail · last checked {timeAgo(lastChecked)}
@@ -107,13 +121,21 @@ export default function MoneyScreen() {
 
       <Section
         title="Owed back"
-        note="Refunds, double charges and delay claims Rusuban is getting back for you."
+        note="Refunds and double charges Rusuban is getting back for you, then delays or warranties you could claim."
       >
         {cases === undefined ? <Loading /> : null}
         {owed.map((c) => (
           <CaseRow key={c.id} c={c} />
         ))}
         {cases && !owed.length ? <Empty text="Nothing owed right now." /> : null}
+        {claims.length ? (
+          <Text className="px-3 pb-1 pt-3 text-[12px] uppercase tracking-[1.2px] text-muted">
+            Claims you could make
+          </Text>
+        ) : null}
+        {claims.map((c) => (
+          <CaseRow key={c.id} c={c} />
+        ))}
       </Section>
 
       <Section title="Charges coming" note="Price rises and trials about to turn into a charge.">

@@ -95,8 +95,13 @@ export function caseTimeline(db: Db, id: string): CaseEvent[] {
 }
 
 /** Totals for the Money card: open amounts and recovered amounts, per currency. */
-/** Money owed back to the owner; a price rise or a trial is a charge coming, never "owed". */
-export const OWED_KINDS: readonly CaseKind[] = ['refund_owed', 'duplicate_charge', 'delay_claim'];
+/**
+ * Money owed back to the owner: a refund promised or a double charge. A delay or a warranty is a
+ * claim the owner could make (nobody has agreed to pay yet), and a price rise or a trial is a
+ * charge coming: neither is ever "owed".
+ */
+export const OWED_KINDS: readonly CaseKind[] = ['refund_owed', 'duplicate_charge'];
+const COULD_CLAIM_KINDS: readonly CaseKind[] = ['delay_claim', 'warranty'];
 const COMING_KINDS: readonly CaseKind[] = ['bill_increase', 'trial_converting'];
 const COMING_SHOWN = 5;
 
@@ -123,7 +128,7 @@ export function moneySummary(db: Db) {
   let openCount = 0;
   let owedCount = 0;
   let unknownAmounts = 0;
-  let warranties = 0;
+  let claims = 0;
   for (const r of rows) {
     if (OPEN.includes(r.stage)) {
       openCount += r.n;
@@ -131,7 +136,7 @@ export function moneySummary(db: Db) {
         owedCount += r.n;
         if (r.currency) open[r.currency] = (open[r.currency] ?? 0) + r.amount;
         else unknownAmounts += r.n;
-      } else if (r.kind === 'warranty') warranties += r.n;
+      } else if (COULD_CLAIM_KINDS.includes(r.kind)) claims += r.n;
     }
     if (r.stage === 'resolved' && r.currency)
       recovered[r.currency] = (recovered[r.currency] ?? 0) + r.recovered;
@@ -159,7 +164,8 @@ export function moneySummary(db: Db) {
     /** Every open case, of any kind. */
     openCount,
     unknownAmounts,
-    warranties,
+    /** Delays and warranties the owner could claim for (not owed yet). */
+    claims,
     /** Charges coming: price rises and trials about to bill. */
     coming: coming.slice(0, COMING_SHOWN),
     comingCount: coming.length,

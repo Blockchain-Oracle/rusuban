@@ -238,9 +238,113 @@ test('test money is not money, and a plan renews even on its first receipt', asy
   assert.equal(paymentFrom({ ...facts, merchant: '0x4812ab3210' }, email), 'test_payment');
   const oneOff = paymentFrom({ ...facts, merchant: 'Bookshop' }, email);
   assert.ok(typeof oneOff !== 'string' && oneOff.recurring === false);
-  const plan = paymentFrom(
-    { ...facts, merchant: 'Google', product: 'Google AI Pro (5 TB)' },
-    email,
-  );
+  // "Premium" is a plan; "Pro" alone is not (a MacBook Pro is a purchase).
+  const plan = paymentFrom({ ...facts, merchant: 'X', product: 'X Premium' }, email);
   assert.ok(typeof plan !== 'string' && plan.recurring === true);
+  const laptop = paymentFrom({ ...facts, merchant: 'Apple', product: 'MacBook Pro' }, email);
+  assert.ok(typeof laptop !== 'string' && laptop.recurring === false);
+});
+
+test('review fixes: two purchases on one card stay two; a year is not a card; NGN beside the number wins', async () => {
+  const { setup } = await import('./helpers.ts');
+  const { listPayments, paymentFrom, savePayment } = await import(
+    '../src/modules/money/payments.ts'
+  );
+  const { validateAmount } = await import('../src/modules/money/amount.ts');
+  const { db } = setup();
+  const t = Date.parse('2026-11-20T09:00:00Z');
+  const coffee = {
+    product: null,
+    amountMinor: 450,
+    currency: 'USD',
+    status: 'paid' as const,
+    recurring: false,
+    period: null,
+    cardLast4: '4242',
+    threadId: null,
+  };
+  savePayment(db, {
+    ...coffee,
+    merchant: 'Blue Bottle',
+    merchantDomain: 'bluebottle.com',
+    occurredAt: t,
+    messageId: 'a',
+  });
+  savePayment(db, {
+    ...coffee,
+    merchant: 'Starbucks',
+    merchantDomain: 'starbucks.com',
+    occurredAt: t + 3_600_000,
+    messageId: 'b',
+  });
+  // Two receipts from the same sender are two charges (a double charge must stay visible).
+  savePayment(db, {
+    ...coffee,
+    merchant: 'Starbucks',
+    merchantDomain: 'starbucks.com',
+    occurredAt: t + 7_200_000,
+    messageId: 'c',
+  });
+  assert.equal(listPayments(db).length, 3);
+
+  const base = {
+    is_payment: true,
+    status: 'paid' as const,
+    merchant: 'Shop',
+    product: null,
+    amount: '$12.00',
+    currency: 'USD',
+    date: null,
+    recurring: false,
+    period: null,
+  };
+  const email = (text: string) => ({
+    text,
+    senderAddress: 'r@shop.com',
+    messageId: 'm',
+    threadId: null,
+    at: t,
+  });
+  const yearCard = paymentFrom(
+    { ...base, card_last4: '2026' },
+    email('Paid $12.00 on 20 Nov 2026.'),
+  );
+  assert.ok(typeof yearCard !== 'string' && yearCard.cardLast4 === null);
+  const realCard = paymentFrom(
+    { ...base, card_last4: '4417' },
+    email('Paid $12.00 with Visa ending 4417.'),
+  );
+  assert.ok(typeof realCard !== 'string' && realCard.cardLast4 === '4417');
+
+  // "NGN7,100.00": the code right beside the number decides; a claimed USD loses.
+  assert.equal(validateAmount('$7,100.00', 'Debit: NGN7,100.00 at GOOGLE', 'USD'), null);
+  assert.deepEqual(validateAmount('NGN 7,100.00', 'Debit: NGN7,100.00 at GOOGLE', null), {
+    minor: 710000,
+    currency: 'NGN',
+  });
+  // A reference number is not an amount in a currency the email never names.
+  assert.equal(validateAmount('$4,417', 'Your order ref 4,417 is confirmed.', 'USD'), null);
+});
+
+test('a delay is a claim you could make, not money owed', async () => {
+  const { setup } = await import('./helpers.ts');
+  const { cases } = await import('../src/db/schema.ts');
+  const { moneySummary } = await import('../src/modules/money/cases.ts');
+  const { db } = setup();
+  db.insert(cases)
+    .values({
+      id: 'd',
+      kind: 'delay_claim',
+      merchant: 'Air',
+      amountMinor: 50000,
+      currency: 'EUR',
+      summary: 'Delayed',
+      threadId: 'd',
+      messageId: 'd',
+      stage: 'found',
+    })
+    .run();
+  const m = moneySummary(db);
+  assert.deepEqual(m.open, {});
+  assert.equal(m.claims, 1);
 });

@@ -99,15 +99,26 @@ export function MoneyCard() {
               Refunds owed, price rises, trials about to bill, double charges and delay claims in
               your Gmail.
             </Text>
-            {!m?.scanning ? (
+            <View className="flex-row flex-wrap items-center gap-2">
+              {!m?.scanning ? (
+                <Pressable
+                  onPress={() => scan.mutate()}
+                  className="flex-row items-center gap-2 rounded-full bg-night px-4 py-2 active:opacity-80"
+                >
+                  <Search size={15} color="#FFFFFF" />
+                  <Text className="font-sans-medium text-[14px] text-white">Scan my inbox</Text>
+                </Pressable>
+              ) : null}
+              {/* Payments and subscriptions live on Money even before anything is owed. */}
               <Pressable
-                onPress={() => scan.mutate()}
-                className="flex-row items-center gap-2 self-start rounded-full bg-night px-4 py-2 active:opacity-80"
+                onPress={() => router.push('/jobs/money')}
+                accessibilityRole="link"
+                className="flex-row items-center gap-1.5 rounded-full bg-white/40 px-4 py-2 active:opacity-80"
               >
-                <Search size={15} color="#FFFFFF" />
-                <Text className="font-sans-medium text-[14px] text-white">Scan my inbox</Text>
+                <Text className="font-sans-medium text-[14px] text-night">Payments</Text>
+                <ArrowRight size={14} color="#000000" />
               </Pressable>
-            ) : null}
+            </View>
           </View>
         )}
       </View>

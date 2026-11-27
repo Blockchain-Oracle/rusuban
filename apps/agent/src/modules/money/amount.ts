@@ -57,7 +57,8 @@ export interface Money {
 
 export function currencyOf(raw: string, hint?: string | null): string | null {
   const upper = raw.toUpperCase();
-  for (const code of CODES) if (new RegExp(`\\b${code}\\b`).test(upper)) return code;
+  // "NGN7,100" has no word boundary between code and number: letters, not boundaries, decide.
+  for (const code of CODES) if (new RegExp(`(?<![A-Z])${code}(?![A-Z])`).test(upper)) return code;
   for (const [symbol, code] of SYMBOLS) if (raw.includes(symbol)) return code;
   const h = hint?.trim().toUpperCase();
   return h && CODES.has(h) ? h : null;
@@ -115,6 +116,14 @@ export function validateAmount(
   if (written && claimed && written !== claimed) return null;
   const currency = written ?? claimed ?? currencyOf('', hint);
   if (!currency) return null;
+  // With no currency written beside the number, the email must at least name that currency
+  // somewhere: a reference or order number is not an amount in whatever currency was claimed.
+  if (
+    !written &&
+    currencyOf(text) !== currency &&
+    !new RegExp(`(?<![A-Z])${currency}(?![A-Z])`).test(text.toUpperCase())
+  )
+    return null;
   return { minor: toMinor(value, currency), currency };
 }
 

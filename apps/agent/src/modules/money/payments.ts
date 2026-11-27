@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { MS, PAYMENTS } from '@rusuban/shared';
 import { generateText, type LanguageModel, Output } from 'ai';
-import { and, between, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, between, desc, eq, gte, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { ownerAddress } from '../../approvals/targets.ts';
 import { loadBrain } from '../../brain/models.ts';
@@ -9,6 +9,7 @@ import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
+import { wallToInstant } from '../../core/localtime.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
 import { ensureTimer } from '../../core/timers.ts';
 import { onDrain, onTimer, type WorkerContext } from '../../core/worker.ts';
@@ -35,7 +36,7 @@ import { merchantDomain } from './scan.ts';
 export type Payment = typeof payments.$inferSelect;
 
 const WORDS =
-  '{receipt "your receipt" "payment received" "payment confirmation" "payment successful" "thanks for your payment" "thank you for your payment" "your payment" "order confirmation" invoice "payment failed" "payment declined" "was declined" "could not process" "couldn\'t process" "has been renewed" "will renew" "renewal" "subscription" "you were charged" "we charged" "has been charged" "debit alert" "transaction alert" "transaction notification" refund refunded}';
+  '{receipt "your receipt" "payment received" "payment confirmation" "payment successful" "thanks for your payment" "thank you for your payment" "your payment" "order confirmation" invoice "payment failed" "payment declined" "was declined" "could not process" "couldn\'t process" "has been renewed" "will renew" "renewal" "subscription" "you were charged" "we charged" "has been charged" "debit alert" "transaction alert" "transaction notification" refund refunded "you paid" "payment of" "amount paid" "total paid" "paid with" "charged to"}';
 const NOT_HERE = '-in:sent -in:chats -in:drafts -category:promotions -category:social';
 
 const factsSchema = z.object({
@@ -111,7 +112,16 @@ export function paymentFrom(
   const money = validateAmount(facts.amount, email.text, facts.currency);
   if (!money) return 'no_amount';
   const last4 = facts.card_last4?.match(/\d{4}/)?.[0] ?? null;
-  const card = last4 && new RegExp(`(?<!\\d)${last4}(?!\\d)`).test(email.text) ? last4 : null;
+  // The 4 digits must sit next to card words ("ending 4417", "•••• 4417", "Visa x4417"), so a
+  // year or a reference number is never taken for a card.
+  const card =
+    last4 &&
+    new RegExp(
+      `(?:card|ending|ends|visa|mastercard|master|amex|verve|debit|credit|[•*x]{2,}|\\*)[^\\d\\n]{0,20}(?<!\\d)${last4}(?!\\d)`,
+      'i',
+    ).test(email.text)
+      ? last4
+      : null;
   // The written date when it parses near the email's own date; otherwise the email's date.
   const written = facts.date ? Date.parse(facts.date) : Number.NaN;
   const occurredAt =
@@ -135,7 +145,7 @@ export function paymentFrom(
 const TEST_MONEY = /testnet|sandbox|\btest\b|^0x[0-9a-f]{2,}/i;
 /** Names that mean a plan that renews, even when the receipt doesn't say "subscription". */
 export const PLAN_WORDS =
-  /\b(?:premium|pro|plus|ultra|max|subscription|membership|plan|monthly|annual|yearly)\b/i;
+  /\b(?:premium|subscription|membership|monthly|annual|yearly|renewal|renews)\b/i;
 
 const BANKISH =
   /\bbank\b|\balert\b|transaction|debit|credit card|visa|mastercard|paystack|flutterwave|stripe/i;
@@ -155,15 +165,19 @@ export function sameMerchant(a: Pick<NewPayment, 'merchant' | 'merchantDomain'>,
 }
 
 /**
- * Another report of the same payment: same amount, currency and status within two days, and
- * either the same card or the same merchant. A bank alert and a receipt share the card; two
- * senders of one subscription (X and Grok) share the amount, the day and the card.
+ * Another report of the same payment: a second sender (the bank's alert beside the merchant's
+ * receipt, or two companies selling one plan), the same amount, currency and status within two
+ * days, and the same card or the same merchant. Two emails from the same sender are two charges
+ * (a double charge stays visible), and two merchants on one card are two purchases.
  */
 export function isTwin(a: NewPayment | Payment, b: NewPayment) {
   if (a.currency !== b.currency || a.amountMinor !== b.amountMinor || a.status !== b.status)
     return false;
   if (Math.abs(a.occurredAt - b.occurredAt) > PAYMENTS.twinWindowMs) return false;
-  if (a.cardLast4 && b.cardLast4) return a.cardLast4 === b.cardLast4;
+  if (a.merchantDomain && a.merchantDomain === b.merchantDomain) return false;
+  const bank = BANKISH.test(a.merchant) || BANKISH.test(b.merchant);
+  if (a.cardLast4 && b.cardLast4)
+    return a.cardLast4 === b.cardLast4 && (bank || sameMerchant(a, b));
   return sameMerchant(a, b);
 }
 
@@ -205,36 +219,48 @@ export function savePayment(db: Db, p: NewPayment): { id: string; twin: boolean 
   db.insert(payments)
     .values({ ...p, id, sources: [p.messageId] })
     .run();
-  linkPaidLater(db);
+  linkPaidLater(db, id, p);
   return { id, twin: false };
 }
 
+/** A failure and a later payment are one purchase: same merchant, and the same card if both say. */
+function retryOf(failed: Payment | NewPayment, paid: Payment | NewPayment): boolean {
+  if (failed.cardLast4 && paid.cardLast4 && failed.cardLast4 !== paid.cardLast4) return false;
+  return (
+    Boolean(failed.merchantDomain && failed.merchantDomain === paid.merchantDomain) ||
+    sameMerchant(failed, paid)
+  );
+}
+
 /**
- * A failed payment the same merchant took later for the same amount was paid after all. Run over
- * all rows, so it holds whichever email was read first (the scan reads newest first).
+ * A failed payment the same merchant took later for the same amount was paid after all. Only the
+ * new row's candidates are looked at, in either direction (the scan reads newest first).
  */
-export function linkPaidLater(db: Db): void {
-  const failed = db
+function linkPaidLater(db: Db, id: string, p: NewPayment): void {
+  if (p.status !== 'paid' && p.status !== 'failed') return;
+  const [from, to] =
+    p.status === 'paid'
+      ? [p.occurredAt - PAYMENTS.paidLaterWindowMs, p.occurredAt]
+      : [p.occurredAt, p.occurredAt + PAYMENTS.paidLaterWindowMs];
+  const other = db
     .select()
     .from(payments)
-    .where(and(eq(payments.status, 'failed'), isNull(payments.paidLaterBy)))
-    .all();
-  for (const f of failed) {
-    const paid = db
-      .select()
-      .from(payments)
-      .where(
-        and(
-          eq(payments.status, 'paid'),
-          eq(payments.currency, f.currency),
-          eq(payments.amountMinor, f.amountMinor),
-          between(payments.occurredAt, f.occurredAt, f.occurredAt + PAYMENTS.paidLaterWindowMs),
-        ),
-      )
-      .orderBy(payments.occurredAt)
-      .all()
-      .find((p) => sameMerchant(f, p));
-    if (paid) db.update(payments).set({ paidLaterBy: paid.id }).where(eq(payments.id, f.id)).run();
+    .where(
+      and(
+        eq(payments.status, p.status === 'paid' ? 'failed' : 'paid'),
+        eq(payments.currency, p.currency),
+        eq(payments.amountMinor, p.amountMinor),
+        between(payments.occurredAt, from, to),
+      ),
+    )
+    .orderBy(payments.occurredAt)
+    .all()
+    .filter((o) => (p.status === 'paid' ? retryOf(o, p) : retryOf(p, o)));
+  if (p.status === 'paid') {
+    for (const f of other.filter((o) => !o.paidLaterBy))
+      db.update(payments).set({ paidLaterBy: id }).where(eq(payments.id, f.id)).run();
+  } else if (other[0]) {
+    db.update(payments).set({ paidLaterBy: other[0].id }).where(eq(payments.id, id)).run();
   }
 }
 
@@ -283,7 +309,11 @@ export function subscriptions(db: Db, now = clock.now()): Subscription[] {
     .all();
   const groups = new Map<string, Payment[]>();
   for (const r of rows) {
-    const key = `${(r.merchantDomain ?? [...words(r.merchant)][0] ?? r.merchant).toLowerCase()}|${r.currency}`;
+    // One plan: the merchant's name and the product, never the sender alone (one bank alerts for
+    // many merchants; one Google sends for many products).
+    const name = [...words(r.merchant)].slice(0, 2).join(' ') || r.merchant.toLowerCase();
+    const product = [...words(r.product ?? '')].slice(0, 3).join(' ');
+    const key = `${name}|${product}|${r.currency}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   const out: Subscription[] = [];
@@ -292,8 +322,8 @@ export function subscriptions(db: Db, now = clock.now()): Subscription[] {
     const period =
       list.findLast((r) => r.period)?.period ??
       periodFromGaps(paid.map((r) => r.occurredAt)) ??
-      // A plan seen once: most plans are monthly, so the next charge is a month on.
-      (list.some((r) => r.recurring || PLAN_WORDS.test(r.product ?? '')) ? 'month' : null);
+      // A plan seen once with no period stated: no next charge is guessed.
+      null;
     const renews = list.some((r) => r.recurring || PLAN_WORDS.test(r.product ?? ''));
     if (!renews && !period) continue;
     const last = paid.at(-1) ?? null;
@@ -312,6 +342,22 @@ export function subscriptions(db: Db, now = clock.now()): Subscription[] {
     });
   }
   return out.sort((a, b) => (a.nextAt ?? Infinity) - (b.nextAt ?? Infinity));
+}
+
+/** What was paid since the 1st of this month in the owner's timezone, by currency. */
+export function paidThisMonth(db: Db, tz: string, now = clock.now()): Record<string, number> {
+  const ym = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit' })
+    .format(now)
+    .slice(0, 7);
+  const start = wallToInstant(Date.parse(`${ym}-01T00:00:00Z`), tz);
+  const rows = db
+    .select({ currency: payments.currency, amount: payments.amountMinor })
+    .from(payments)
+    .where(and(eq(payments.status, 'paid'), gte(payments.occurredAt, start)))
+    .all();
+  const by: Record<string, number> = {};
+  for (const r of rows) by[r.currency] = (by[r.currency] ?? 0) + r.amount;
+  return by;
 }
 
 // ── The scan ──────────────────────────────────────────────────────────────────────────────────
@@ -349,7 +395,7 @@ const tsOf = (m: GmailMessage) => {
 
 const RETRY = 'payments.scan.retry';
 /** Bumped when what counts as a payment changes; the next scan starts over. */
-const RULES_VERSION = 2;
+const RULES_VERSION = 3;
 
 /** One email: read, checked, saved. True when it is a new payment (not a second report). */
 async function consider(
@@ -452,6 +498,7 @@ export async function scanPayments(ctx: WorkerContext): Promise<number> {
   };
   // Emails that failed before, fetched again by id.
   const retries = new Map(Object.entries(getSetting<Record<string, number>>(db, RETRY) ?? {}));
+  // Ten a scan; a message that can't even be fetched counts as a try, so none blocks the rest.
   for (const id of [...retries.keys()].slice(0, 10)) {
     const m = await composioExecute<GmailMessage>(gw, config, {
       slug: 'GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID',
@@ -460,6 +507,12 @@ export async function scanPayments(ctx: WorkerContext): Promise<number> {
       args: { message_id: id, format: 'full' },
     }).catch(() => null);
     if (m?.messageId) await read(m);
+    else {
+      const n = (retries.get(id) ?? 0) + 1;
+      retries.delete(id);
+      if (n >= 3) check(db, id, 'failed');
+      else retries.set(id, n);
+    }
   }
   const queue = messages.filter((m) => !done.has(m.messageId));
   await Promise.all(
@@ -471,7 +524,8 @@ export async function scanPayments(ctx: WorkerContext): Promise<number> {
     }),
   );
   setSetting(db, RETRY, Object.fromEntries(retries));
-  if (added) appendEvent(db, GLOBAL_STREAM, 'payments', { added });
+  // Every page tells the app (so "Scanning…" ends even when nothing new was found).
+  appendEvent(db, GLOBAL_STREAM, 'payments', { added, done: !data?.nextPageToken });
   if (data?.nextPageToken) {
     setSetting(db, 'payments.scan.resume', { query, pageToken: data.nextPageToken, newest });
     return clock.now() + 2 * MS.minute;

@@ -70,7 +70,8 @@ export interface MoneySummary {
   unknownAmounts: number;
   coming?: ComingCharge[];
   comingCount?: number;
-  warranties?: number;
+  /** Delays and warranties the owner could claim for (not owed yet). */
+  claims?: number;
   lastScanAt: number | null;
   scanning: boolean;
 }
@@ -106,7 +107,9 @@ export interface Subscription {
 }
 
 /** Cases that mean money owed back (the rest are charges coming, or a warranty). */
-export const OWED_KINDS: CaseKind[] = ['refund_owed', 'duplicate_charge', 'delay_claim'];
+export const OWED_KINDS: CaseKind[] = ['refund_owed', 'duplicate_charge'];
+/** Claims the owner could make: nobody has agreed to pay yet. */
+export const CLAIM_KINDS: CaseKind[] = ['delay_claim', 'warranty'];
 
 export const KIND_LABEL: Record<CaseKind, string> = {
   refund_owed: 'Refund owed',
@@ -226,6 +229,10 @@ export function usePayments() {
       api<{
         items: Payment[];
         subscriptions: Subscription[];
+        /** Paid since the 1st in the owner's timezone, by currency (every payment, not a page). */
+        paidThisMonth?: Record<string, number>;
+        /** Whether a Gmail account is connected for the scan to read. */
+        gmail?: boolean;
         lastScanAt: number | null;
         scanning: boolean;
       }>(agent, '/api/payments'),
