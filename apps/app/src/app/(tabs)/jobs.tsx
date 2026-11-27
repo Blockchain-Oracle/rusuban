@@ -233,7 +233,7 @@ function MiniAppsSection() {
           className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
         >
           <Plus size={13} color="#A3A3A3" />
-          <Text className="text-[13px] text-muted">New mini-app</Text>
+          <Text className="text-[13px] text-muted">New live page</Text>
         </Pressable>
       </View>
       {items.length ? (

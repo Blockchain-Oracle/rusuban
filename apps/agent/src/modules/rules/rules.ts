@@ -43,7 +43,7 @@ export const FLOOR = [
   {
     id: 'public',
     title: 'Publishing and sharing',
-    detail: 'Mini-apps, share links, pull requests: anything others can see.',
+    detail: 'Live pages, share links, pull requests: anything others can see.',
   },
   {
     id: 'errands',

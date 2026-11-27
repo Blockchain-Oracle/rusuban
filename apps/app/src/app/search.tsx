@@ -33,7 +33,7 @@ const KIND: Record<
   errand: { label: 'Errands', icon: Globe },
   watcher: { label: 'Watchers', icon: Eye },
   code: { label: 'Code', icon: Bot },
-  app: { label: 'Mini-apps', icon: LayoutDashboard },
+  app: { label: 'Live pages', icon: LayoutDashboard },
   routine: { label: 'Routines', icon: Repeat },
   memory: { label: 'Memory', icon: Brain },
   activity: { label: 'Activity', icon: Activity },
