@@ -60,6 +60,7 @@ const draftRules = (
 
 onDrain('visitors', async (ctx) => {
   const { db, config, log } = ctx;
+  if (config.MODE === 'cloud') return 0;
   const inbox = getSetting<{ email: string }>(db, 'agentmail.inbox');
   if (!inbox) return 0;
   const waiting = db

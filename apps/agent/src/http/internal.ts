@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createPairingCode, redeemPairingCode } from '../auth/pairing.ts';
 import { recordActivity } from '../core/activity.ts';
 import { isCloud } from '../core/mode.ts';
+import { unwrapForward } from '../modules/items/forward.ts';
 import { upsertItem } from '../modules/items/store.ts';
 import type { AppEnv, Deps } from './context.ts';
 import { deviceView } from './pair.ts';
@@ -72,16 +73,22 @@ export function internalRoutes({ db, config, worker, log }: Deps) {
     const parsed = inboxBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     const m = parsed.data;
+    // A forward is about its original sender; a reply still goes to whoever sent it here.
+    const fwd = unwrapForward(m.subject, m.text);
     const fresh = upsertItem(db, {
       source: 'agentmail',
       externalId: m.messageId,
       threadId: m.threadId ?? null,
-      title: m.subject || '(no subject)',
-      sender: m.fromName ?? m.fromAddress ?? null,
-      senderAddress: m.fromAddress ?? null,
+      title: fwd?.subject || m.subject || '(no subject)',
+      sender: fwd?.name ?? fwd?.address ?? m.fromName ?? m.fromAddress ?? null,
+      senderAddress: fwd?.address ?? m.fromAddress ?? null,
       preview: m.text.slice(0, 280),
       occurredAt: m.at,
-      detail: { text: m.text.slice(0, 20_000), inbox: config.TRY_INBOX ?? null },
+      detail: {
+        text: m.text.slice(0, 20_000),
+        inbox: config.TRY_INBOX ?? null,
+        ...(fwd ? { forwardedBy: m.fromAddress ?? null } : {}),
+      },
     });
     void worker.kick('inbox').catch((err) => log(`[inbox] drain failed: ${String(err)}`));
     return c.json({ accepted: fresh }, 202);

@@ -14,6 +14,7 @@ import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import { gateway } from '../core/gateway.ts';
 import { ownerZone, wallToInstant } from '../core/localtime.ts';
+import { isCloud } from '../core/mode.ts';
 import type { Db } from '../db/client.ts';
 import { items } from '../db/schema.ts';
 import { maxActiveWatchers, parseTarget } from '../http/watchers.ts';
@@ -321,6 +322,8 @@ export const PROPOSE_TOOLS: Record<string, string> = {
   'calendar.delete': 'propose_delete_event',
   'call.place': 'propose_call',
   'errand.plan': 'propose_errand',
+  // Rusuban Cloud only: answer mail that came in through the try inbox (from that inbox).
+  'agentmail.reply': 'propose_mail_reply',
 };
 
 function summary(r: ProposeResult) {
@@ -361,6 +364,7 @@ function proposeTools(s: RunScope) {
   for (const [kind, name] of Object.entries(PROPOSE_TOOLS)) {
     const spec = ACTION_KINDS.get(kind);
     if (!spec || kind === 'call.place' || kind === 'errand.plan') continue;
+    if (kind === 'agentmail.reply' && !isCloud()) continue;
     tools[name] = tool({
       description: `${spec.title}. Creates an approval card for the owner; nothing happens until they approve.`,
       inputSchema: spec.schema as z.ZodType<Record<string, unknown>>,
@@ -368,7 +372,7 @@ function proposeTools(s: RunScope) {
         // Look the target up first: the card shows what the server found, not the model's words.
         let resolved: Resolved | null = null;
         if (spec.resolve) {
-          resolved = await spec.resolve(args, { gw: s.gw, config: s.config });
+          resolved = await spec.resolve(args, { gw: s.gw, config: s.config, db: s.db });
           if (!resolved)
             return {
               status: 'not_found',

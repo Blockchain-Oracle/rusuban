@@ -1,6 +1,8 @@
 import { APPROVAL } from '@rusuban/shared';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getSetting } from '../core/settings.ts';
+import { items } from '../db/schema.ts';
 import type { ActionKind } from './kinds.ts';
 import { NotRunError } from './not-run.ts';
 
@@ -59,17 +61,27 @@ export const agentmailReplyKind: ActionKind<{ messageId: string; body: string }>
   irreversible: 'Once sent, an email cannot be unsent.',
   async resolve(a, ctx) {
     const inbox = ctx.db ? getSetting<Inbox>(ctx.db, 'agentmail.inbox') : undefined;
-    if (!inbox) return null;
+    if (!inbox || !ctx.db) return null;
+    // The model may pass the item's id ("agentmail:<message id>") or the message id itself.
+    const messageId = a.messageId.replace(/^agentmail:/, '');
+    // Only mail this agent received: a shared inbox (Rusuban Cloud's try inbox) holds other
+    // agents' messages too, and the model never picks which one to answer.
+    const mine = ctx.db
+      .select({ id: items.id })
+      .from(items)
+      .where(and(eq(items.source, 'agentmail'), eq(items.externalId, messageId)))
+      .get();
+    if (!mine) return null;
     const m = await ctx.gw
       .json<AgentMailMessage>(
         'agentmail',
-        `/v0/inboxes/${encodeURIComponent(inbox.inboxId)}/messages/${encodeURIComponent(a.messageId)}`,
+        `/v0/inboxes/${encodeURIComponent(inbox.inboxId)}/messages/${encodeURIComponent(messageId)}`,
       )
       .catch(() => null);
     const to = m ? replyTarget(m) : null;
     if (!m || !to) return null;
     return {
-      binding: { inboxId: inbox.inboxId, messageId: a.messageId, to },
+      binding: { inboxId: inbox.inboxId, messageId: messageId, to },
       // The whole reply is on the card: the owner approves exactly what goes out.
       fields: [
         { label: 'From', value: inbox.email },

@@ -22,6 +22,11 @@ export function instructions(opts: {
     'Use the owner timezone for times and give ISO date-times with an offset to tools.',
     'For code changes ("fix X in repo Y"), call code_repos every time (the picked repos change), then start_code_task with the full task in plain words; the owner reviews the diff and approves the pull request. For a dashboard, tracker or live view of their data, use build_mini_app. Share the link the tool returns.',
     'Messages that start with [event] report what happened to an approval or a job: acknowledge in one short line, use any result it carries, and do not propose the same thing again.',
+    ...(opts.config.MODE === 'cloud'
+      ? [
+          `You run on Rusuban Cloud${opts.config.WORKSPACE_KIND === 'kept' ? '' : ' as a 24-hour trial'}. Gmail, Calendar, Drive, Slack, phone calls and code tasks are not connected here. Mail reaches you through the try inbox (${opts.config.TRY_INBOX ?? 'the try inbox'}, with the code ${opts.config.TRY_CODE ?? ''} in the subject) and shows in inbox_items; answer it with propose_mail_reply (messageId is the item's id after "agentmail:"), which replies to whoever sent it. Research, web reading, watchers, routines and live pages work as usual.`,
+        ]
+      : []),
     'Be brief and plain, like a sharp assistant in a chat. No filler.',
   ].join('\n');
 }

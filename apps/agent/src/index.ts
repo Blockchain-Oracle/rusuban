@@ -8,6 +8,7 @@ import { gateway } from './core/gateway.ts';
 import { setFallbackZone } from './core/localtime.ts';
 import { vapidKeys } from './core/push.ts';
 import { reconcileAtBoot } from './core/rewind.ts';
+import { setSetting } from './core/settings.ts';
 import { loadSourcesOff } from './core/sources.ts';
 import { closeAllStreams } from './core/streams.ts';
 import { ensureSystemTimers } from './core/system.ts';
@@ -44,6 +45,9 @@ ensureAgentThreadAtBoot(db, config);
 // A Cloud workspace starts with the hub's monthly AI cap (the owner can't raise it past that).
 if (config.MODE === 'cloud' && config.CAP_MONTHLY_USD !== undefined)
   setMonthlyLimit(db, config.CAP_MONTHLY_USD);
+// Cloud: replies to try-inbox mail go out from the try inbox (only to mail this agent received).
+if (config.MODE === 'cloud' && config.TRY_INBOX)
+  setSetting(db, 'agentmail.inbox', { inboxId: config.TRY_INBOX, email: config.TRY_INBOX });
 const codeRuled = sweepCodeRules(db);
 ensureMoneyTimers(db);
 const casesRechecked = recheckCases(db);
