@@ -23,15 +23,24 @@ export function Nav() {
           <a href="/docs" className="hover:text-ink">
             Docs
           </a>
-          <a href="/#app" className="hover:text-ink">
+          <a href="/download" className="hover:text-ink">
             Get the app
+          </a>
+          <a href="/setup" className="hover:text-ink">
+            Set up your own
           </a>
         </div>
         <a
-          href="/setup"
-          className="ml-auto rounded-xl bg-primary px-4 py-2 text-[14px] font-medium text-white transition hover:brightness-110"
+          href={APP_URL}
+          className="ml-auto hidden rounded-xl border border-line bg-surface px-4 py-2 text-[14px] font-medium text-ink transition hover:bg-tab sm:inline-flex"
         >
-          Set up your own
+          Open the app
+        </a>
+        <a
+          href={`${APP_URL}/try`}
+          className="rounded-xl bg-primary px-4 py-2 text-[14px] font-medium text-white transition hover:brightness-110 max-sm:ml-auto"
+        >
+          Try it now
         </a>
         {/* Phones: the same links behind a menu button (a native disclosure, no script needed). */}
         <details className="group relative md:hidden">
@@ -61,7 +70,9 @@ export function Nav() {
               ['Live', '/live'],
               ['How it works', '/#how'],
               ['Docs', '/docs'],
-              ['Get the app', '/#app'],
+              ['Get the app', '/download'],
+              ['Set up your own', '/setup'],
+              ['Open the app', APP_URL],
               ['Privacy', '/privacy'],
             ].map(([label, href]) => (
               <a key={href} href={href} className="rounded-tile px-3 py-2.5 hover:bg-tab">
@@ -559,14 +570,15 @@ export function Integrations() {
 
 export function GetApp() {
   const tiles = [
-    { title: 'Web app', sub: 'Any browser', href: APP_URL, cta: 'Open' },
+    { title: 'Web app', sub: 'Any browser', href: APP_URL, cta: 'Open', logo: null },
     {
       title: 'iPhone',
-      sub: TESTFLIGHT_URL ? 'TestFlight' : 'TestFlight, coming soon',
+      sub: TESTFLIGHT_URL ? 'TestFlight' : 'TestFlight, in Apple’s review',
       href: TESTFLIGHT_URL,
       cta: 'Join',
+      logo: 'apple',
     },
-    { title: 'Android', sub: 'Install the APK', href: APK_URL, cta: 'Download' },
+    { title: 'Android', sub: 'Install the APK', href: APK_URL, cta: 'Download', logo: 'android' },
   ];
   return (
     <Section id="app" className="py-24">
@@ -583,9 +595,15 @@ export function GetApp() {
               <span className="text-white/70">One agent,</span> every screen you have.
             </h2>
             <p className="mt-4 max-w-[440px] text-[16px] leading-7 text-white/80">
-              Pair a phone or a browser with a six-digit code. Approve from a push; watch it finish
-              on the other screen.
+              Sign in with your email on each, or scan the QR your setup prints. Approve from a
+              push; watch it finish on the other screen.
             </p>
+            <a
+              href="/download"
+              className="mt-6 inline-flex rounded-xl bg-white px-4 py-2.5 text-[15px] font-medium text-primary transition hover:bg-white/90"
+            >
+              All platforms →
+            </a>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {tiles.map((t) => (
@@ -594,7 +612,8 @@ export function GetApp() {
                 className="flex flex-col justify-between rounded-card bg-white p-5 text-ink"
               >
                 <div>
-                  <p className="text-[17px] font-medium">{t.title}</p>
+                  {t.logo ? <Logo slug={t.logo} name={t.title} size={40} /> : <Mark size={40} />}
+                  <p className="mt-3 text-[17px] font-medium">{t.title}</p>
                   <p className="mt-1 text-[13px] text-muted">{t.sub}</p>
                 </div>
                 {t.href ? (

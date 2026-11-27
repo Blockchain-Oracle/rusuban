@@ -20,6 +20,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
+import { GetAppNudge } from '@/components/get-app';
 import { LogoTile } from '@/components/logo-tile';
 import { TrialGate, TrialPill } from '@/components/trial';
 import { Text } from '@/components/ui/text';
@@ -193,6 +194,7 @@ function Shell() {
         </View>
       )}
       <View className="flex-1 bg-canvas">
+        {narrow ? <GetAppNudge narrow /> : null}
         {narrow ? (
           <View className="h-14 flex-row items-center justify-between border-b border-line bg-surface px-4">
             <View className="flex-row items-center gap-2.5">
@@ -241,6 +243,7 @@ function Shell() {
         <DottedCanvas>
           <TabSlot style={{ flex: 1 }} />
         </DottedCanvas>
+        {narrow ? null : <GetAppNudge narrow={false} />}
       </View>
     </Tabs>
   );

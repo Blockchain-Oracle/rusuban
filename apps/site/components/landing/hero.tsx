@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
+import { APP_URL } from '@/lib/site';
 import {
   ApprovalCard,
   AppWindow,
@@ -45,18 +46,29 @@ export function Hero() {
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <a
-            href="/live"
+            href={`${APP_URL}/try`}
             className="rounded-xl bg-primary px-5 py-3 text-[15px] font-medium text-white shadow-[0_10px_24px_-10px_rgba(9,123,255,0.7)] transition hover:brightness-110"
           >
-            Watch it live
+            Try it now
           </a>
           <a
-            href="/setup"
+            href="/download"
             className="rounded-xl border border-line bg-surface px-5 py-3 text-[15px] font-medium text-ink transition hover:bg-tab"
           >
-            Set up your own
+            Get the app
           </a>
         </div>
+        <p className="mt-4 text-[14px] text-muted">
+          Your own agent for 24 hours, no sign-up.{' '}
+          <a href="/setup" className="text-primary hover:underline">
+            Set up your own
+          </a>{' '}
+          or{' '}
+          <a href="/live" className="text-primary hover:underline">
+            watch Abu&apos;s live
+          </a>
+          .
+        </p>
       </motion.div>
 
       {/* The product, assembling. */}

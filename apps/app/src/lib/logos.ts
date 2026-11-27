@@ -1,7 +1,9 @@
 /** Official service logos (packages/brand/logos), rendered by expo-image. */
 // biome-ignore format: generated list
 export const LOGOS: Record<string, number> = {
+  "android": require('@rusuban/brand/logos/android.svg'),
   "anthropic": require('@rusuban/brand/logos/anthropic.svg'),
+  "apple": require('@rusuban/brand/logos/apple.svg'),
   "box": require('@rusuban/brand/logos/box.svg'),
   "browserbase": require('@rusuban/brand/logos/browserbase.svg'),
   "composio": require('@rusuban/brand/logos/composio.svg'),

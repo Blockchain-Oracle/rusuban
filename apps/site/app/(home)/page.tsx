@@ -1,5 +1,7 @@
+import { GetAppCorner } from '@/components/landing/get-app-corner';
 import { Hero } from '@/components/landing/hero';
 import { LiveFeed } from '@/components/landing/live-feed';
+import { Qr } from '@/components/landing/qr';
 import {
   Approvals,
   Bento,
@@ -13,6 +15,7 @@ import {
   SetupCard,
 } from '@/components/landing/sections';
 import { Pill, Section, TwoTone } from '@/components/landing/ui';
+import { SITE_URL } from '@/lib/site';
 
 /** The landing: Rusuban's real product on it. */
 export default function HomePage() {
@@ -54,6 +57,9 @@ export default function HomePage() {
         <SetupCard />
       </main>
       <Footer />
+      <GetAppCorner
+        qr={<Qr value={`${SITE_URL}/download`} size={88} label="QR code to get the app" />}
+      />
     </div>
   );
 }
