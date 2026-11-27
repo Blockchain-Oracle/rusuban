@@ -1,7 +1,8 @@
 import { type Href, router } from 'expo-router';
-import { ArrowRight, QrCode, Sparkles, Terminal } from 'lucide-react-native';
+import { ArrowRight, QrCode, Terminal } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AuthFrame } from '@/components/auth-frame';
+import { Mark } from '@/components/brand/mark';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
@@ -19,7 +20,8 @@ const WORKS_WITH = [
 const DOORS: {
   title: string;
   line: string;
-  icon: typeof Sparkles;
+  /** No icon: the door shows Rusuban's own mark (this one starts your own Rusuban). */
+  icon: typeof QrCode | null;
   href?: Href;
   site?: string;
   primary?: boolean;
@@ -27,7 +29,7 @@ const DOORS: {
   {
     title: 'Try it now',
     line: 'Your own agent for 24 hours. No sign-up, no keys.',
-    icon: Sparkles,
+    icon: null,
     href: '/try',
     primary: true,
   },
@@ -87,11 +89,15 @@ export default function Welcome() {
             >
               <View
                 className={cn(
-                  'h-11 w-11 items-center justify-center rounded-tile',
-                  d.primary ? 'bg-white/15' : 'bg-primary/10',
+                  'h-11 w-11 items-center justify-center overflow-hidden rounded-tile',
+                  Icon ? 'bg-primary/10' : 'bg-white',
                 )}
               >
-                <Icon size={20} color={d.primary ? '#FFFFFF' : '#097BFF'} strokeWidth={2.2} />
+                {Icon ? (
+                  <Icon size={20} color={d.primary ? '#FFFFFF' : '#097BFF'} strokeWidth={2.2} />
+                ) : (
+                  <Mark size={44} />
+                )}
               </View>
               <View className="flex-1 gap-0.5">
                 <Text

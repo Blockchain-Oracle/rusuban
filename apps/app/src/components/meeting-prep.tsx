@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { openURL } from 'expo-linking';
 import { router } from 'expo-router';
-import { Sparkles, Video } from 'lucide-react-native';
+import { NotebookPen, Video } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
@@ -30,7 +30,7 @@ export function MeetingPrep({ event }: { event: Item }) {
     <View className="gap-3 rounded-tile bg-tab-card p-3">
       {prep?.note ? (
         <View className="flex-row items-start gap-2">
-          <Sparkles size={14} color="#097BFF" style={{ marginTop: 3 }} />
+          <NotebookPen size={14} color="#097BFF" style={{ marginTop: 3 }} />
           <Text className="flex-1 text-[14px] leading-5 text-ink">{prep.note}</Text>
         </View>
       ) : (

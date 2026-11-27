@@ -4,6 +4,7 @@ import { type Href, router } from 'expo-router';
 import {
   AlarmClock,
   ArrowUpRight,
+  Bell,
   CalendarPlus,
   Check,
   Coins,
@@ -16,7 +17,6 @@ import {
   Repeat,
   Reply,
   Search,
-  Sparkles,
   Sun,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -78,7 +78,7 @@ const ACTION_LOOK: Record<NoteAction, { label: string; icon: typeof Check }> = {
 
 /** Icons for notes that don't come from an account (jobs the agent ran itself). */
 const KIND_LOOK: Record<string, { icon: typeof Check; bg: string; fg: string; name: string }> = {
-  welcome: { icon: Sparkles, bg: 'bg-primary', fg: '#FFFFFF', name: 'Rusuban' },
+  welcome: { icon: Bell, bg: 'bg-primary', fg: '#FFFFFF', name: 'Rusuban' },
   brief: { icon: Sun, bg: 'bg-orange', fg: '#FFFFFF', name: 'Morning brief' },
   money: { icon: Coins, bg: 'bg-orange', fg: '#FFFFFF', name: 'Money back' },
   watcher: { icon: Eye, bg: 'bg-cyan', fg: '#FFFFFF', name: 'Watcher' },
