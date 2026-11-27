@@ -31,7 +31,7 @@ const STEPS: Step[] = [
   {
     icon: ShieldCheck,
     title: 'Nothing leaves without your OK',
-    body: 'Before it sends, books, buys or changes anything, you get a card with the exact details. Edit it, approve it or say no.',
+    body: 'Before it sends, books, buys or changes anything, you get a card with the exact details: edit it, approve it or say no. Only what you tell it to always allow skips the card.',
     art: 'approval',
   },
   {

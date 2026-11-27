@@ -717,9 +717,13 @@ function AnswerFrame({ text, children }: { text: string; children: ReactNode }) 
   const [copied, setCopied] = useState(false);
   if (Platform.OS !== 'web' || !text) return <>{children}</>;
   const copy = () => {
-    void navigator.clipboard?.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1400);
+    void navigator.clipboard
+      ?.writeText(text)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1400);
+      })
+      .catch(() => {});
   };
   return (
     <Pressable

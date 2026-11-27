@@ -68,7 +68,12 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
           <Text className="font-sans-medium text-[15px] text-primary-ink">Try again</Text>
         </Pressable>
         <Pressable
-          onPress={() => router.replace('/')}
+          // The boundary keeps its error until it is reset: load Home afresh on the web, reset
+          // and then route on a phone.
+          onPress={() => {
+            if (Platform.OS === 'web') window.location.assign('/');
+            else void retry().then(() => router.replace('/'));
+          }}
           accessibilityRole="button"
           className="rounded-xl border border-line bg-surface px-5 py-3 active:opacity-80"
         >

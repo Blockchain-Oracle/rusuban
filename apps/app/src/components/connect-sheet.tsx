@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { REFUSED, signInOpener, useAppAction, useAppStatus, useConnectApp } from '@/lib/apps';
 import { cn } from '@/lib/cn';
+import { queryClient } from '@/lib/query';
 
 export interface ConnectTarget {
   /** The app's Composio slug (gmail, notion, box…). */
@@ -48,16 +49,23 @@ export function ConnectSheet({
   const { width } = useWindowDimensions();
   const phone = width < 640;
   const last = useRef<string | null>(null);
+  // Each start is numbered: an answer that arrives after the sheet moved on (closed, another app,
+  // another try) is ignored.
+  const attempt = useRef(0);
 
   // A new app opens on its first step.
   useEffect(() => {
     if (target && target.slug !== last.current) {
       last.current = target.slug;
+      attempt.current++;
       setStep('intro');
       setProblem(null);
       setRedirect(null);
     }
-    if (!target) last.current = null;
+    if (!target) {
+      last.current = null;
+      attempt.current++;
+    }
   }, [target]);
 
   // The agent reports the account live (or failed) while the sign-in tab is open.
@@ -83,12 +91,18 @@ export function ConnectSheet({
   const open = target.auth === 'none';
 
   const begin = () => {
+    const mine = ++attempt.current;
+    const current = () => mine === attempt.current;
     setProblem(null);
     setStep('starting');
+    // A failed try's last status must not decide this one.
+    queryClient.removeQueries({ queryKey: ['apps', 'status', target.slug] });
     // On the web the tab must open during the tap; an app with no sign-in needs none.
     const opener = open ? { go: () => {}, close: () => {} } : signInOpener();
     connect.mutate(target.slug, {
       onSuccess: (r) => {
+        if (!current()) return opener.close();
+        queryClient.setQueryData(['apps', 'status', target.slug], r.app);
         if (r.app.status === 'active') {
           opener.close();
           setStep('connected');
@@ -104,6 +118,7 @@ export function ConnectSheet({
       },
       onError: (e) => {
         opener.close();
+        if (!current()) return;
         const code = e instanceof ApiError ? e.code : 'error';
         setProblem(REFUSED[code] ?? 'Couldn’t start connecting. Try again in a moment.');
         setStep('failed');
@@ -228,7 +243,10 @@ export function ConnectSheet({
                 </View>
                 <Text className="text-[15px] leading-6 text-muted">
                   Ask your agent about it in chat, or ask it to do something there (it waits for
-                  your OK). What’s new in {target.name} shows up in your Inbox.
+                  your OK).{' '}
+                  {/^(gmail|googlecalendar|googledrive)$/.test(target.slug)
+                    ? `What’s new in ${target.name} shows up in your Inbox.`
+                    : `If ${target.name} has something to watch, what’s new shows up in your Inbox.`}
                 </Text>
               </View>
               <Button size="lg" onPress={onClose}>

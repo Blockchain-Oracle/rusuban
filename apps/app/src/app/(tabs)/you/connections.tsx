@@ -234,7 +234,12 @@ function ConnectionRow({
               <Pill
                 label={busy && act.variables?.action === 'check' ? 'Checking…' : 'Check again'}
                 icon={RefreshCw}
-                onPress={() => act.mutate({ action: 'check', id: c.id })}
+                onPress={() =>
+                  // An account connected under Apps is checked through Apps.
+                  c.linkedApp
+                    ? appAct.mutate({ slug: c.linkedApp, action: 'check' })
+                    : act.mutate({ action: 'check', id: c.id })
+                }
               />
             ) : null}
             {c.source && (c.state === 'connected' || c.state === 'error') && !confirm ? (

@@ -67,7 +67,7 @@ export function listTasks(db: Db): TaskView[] {
     const status: TaskStatus =
       e.status === 'awaiting_ok' || e.status === 'waiting_card' || e.status === 'needs_you'
         ? 'needs_input'
-        : e.status === 'running' || e.status === 'not_started' || e.status === 'owner_driving'
+        : e.status === 'running' || e.status === 'owner_driving'
           ? 'working'
           : e.status === 'done'
             ? 'done'

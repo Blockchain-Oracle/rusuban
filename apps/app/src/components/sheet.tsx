@@ -12,6 +12,10 @@ import { Text } from '@/components/ui/text';
 /** Close a sheet: back where it was opened from, or Home when it was opened by its address. */
 const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
+/** Open sheets, newest last: Escape closes only the one on top. */
+const open: number[] = [];
+let nextId = 0;
+
 export function Sheet({
   label,
   children,
@@ -26,12 +30,19 @@ export function Sheet({
   // Escape closes it on the web, as any panel does.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
+    const id = ++nextId;
+    open.push(id);
     // Capture phase: a focused text field (search) must not swallow it first.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
+      if (e.key !== 'Escape' || open[open.length - 1] !== id) return;
+      e.stopPropagation();
+      close();
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      open.splice(open.indexOf(id), 1);
+    };
   }, []);
   const head = (
     <View className="flex-row items-center justify-between">

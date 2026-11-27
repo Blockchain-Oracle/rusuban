@@ -18,8 +18,21 @@ type Inline =
 const INLINE =
   /(\*\*[^*\n]{1,300}\*\*|__[^_\n]{1,300}__|`[^`\n]{1,300}`|\[[^\][\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)|(?<![\w/])https?:\/\/[^\s<>"'`]{2,500}|\*[^*\n]{1,300}\*|_[^_\n]{1,300}_)/g;
 
-/** What ends a sentence after a bare link, not part of it. */
-const TRAILING = /[.,;:!?)\]'"]+$/;
+/**
+ * A bare link without the sentence's punctuation after it. A closing bracket stays when the link
+ * opened one itself (en.wikipedia.org/wiki/Rust_(programming_language)).
+ */
+function trimLink(tok: string): string {
+  let href = tok;
+  while (/[.,;:!?)\]'"]$/.test(href)) {
+    const c = href.slice(-1);
+    const opens = (href.match(c === ']' ? /\[/g : /\(/g) ?? []).length;
+    const closes = (href.match(c === ']' ? /\]/g : /\)/g) ?? []).length;
+    if ((c === ')' || c === ']') && closes <= opens) break;
+    href = href.slice(0, -1);
+  }
+  return href;
+}
 
 /** Past this many characters an answer renders as plain text (no answer is this long by design). */
 const MAX_CHARS = 20_000;
@@ -37,7 +50,7 @@ function parseInline(src: string): Inline[] {
       out.push({ t: 'link', s: tok.slice(1, tok.indexOf('](')), href: m[2] ?? '' });
     else if (tok.startsWith('http')) {
       // A bare address in the answer: a link to itself, minus the sentence's punctuation.
-      const href = tok.replace(TRAILING, '');
+      const href = trimLink(tok);
       out.push({ t: 'url', s: href, href });
       if (href.length < tok.length) out.push({ t: 'text', s: tok.slice(href.length) });
     } else out.push({ t: 'i', s: tok.slice(1, -1) });

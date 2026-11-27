@@ -8,8 +8,11 @@ interface Structured {
   contents: { heading: string | undefined; content: string }[];
 }
 
-/** A record that is a component's own source (<Shot src=… alt=… />), not prose a reader sees. */
-const JSX = /^\s*<[A-Z][\w.]*[\s/>]/;
+/**
+ * A record that is only a self-closing component's own source (<Shot src=… alt=… />), not prose
+ * a reader sees. Components with children (a <Quote>) keep their text.
+ */
+const JSX = /^\s*<[A-Z][\w.]*\b[^>]*\/>\s*$/;
 
 export const { staticGET: GET } = createFromSource(source, {
   // https://docs.orama.com/docs/orama-js/supported-languages

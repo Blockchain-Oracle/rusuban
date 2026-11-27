@@ -435,7 +435,8 @@ app.all('/w/:id/*', async (c) => {
   }).catch(() => null);
   // Streams stay open on purpose; anything else this slow is worth knowing about.
   if (!rest.includes('/stream') && Date.now() - t0 > 5_000)
-    log(`[proxy] ${id}: ${method} ${rest} took ${Date.now() - t0} ms`);
+    // Long path segments (share-link tokens, ids) never reach the log.
+    log(`[proxy] ${id}: ${method} ${rest.replace(/[\w-]{16,}/g, '…')} took ${Date.now() - t0} ms`);
   if (!res) return c.json({ error: 'waking' }, 503);
   const out = new Headers(res.headers);
   // fetch already decoded the body; the length and encoding no longer describe it.

@@ -351,7 +351,8 @@ export function listConnections(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS
       ? 'missing'
       : off.has(c.id)
         ? 'off'
-        : check && !check.ok && clock.now() - check.at < MS.day
+        : // An account connected under Apps is checked there; its (absent) connector's check isn't it.
+          !linked && check && !check.ok && clock.now() - check.at < MS.day
           ? 'error'
           : 'connected';
     return {
@@ -377,7 +378,7 @@ export function listConnections(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS
       connectApp: state === 'missing' ? (app ?? null) : null,
       connectionId: conn?.connectionId ?? null,
       checkedAt: state === 'missing' ? null : (check?.at ?? conn?.checkedAt ?? null),
-      checkNote: state === 'missing' ? null : plainNote(check?.note),
+      checkNote: state === 'missing' || linked ? null : plainNote(check?.note),
       lastUsedAt: used?.lastAt ?? null,
       callsThisMonth: used?.calls ?? 0,
       items: c.source ? (itemCounts.get(c.id) ?? 0) : 0,

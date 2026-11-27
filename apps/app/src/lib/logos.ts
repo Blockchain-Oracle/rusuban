@@ -18,7 +18,7 @@ export const LOGOS: Record<string, number> = {
   "google": require('@rusuban/brand/logos/google.svg'),
   // Raster: the SVG's blur filter doesn't draw on iOS.
   "google-calendar": require('@rusuban/brand/logos/google-calendar.png'),
-  "google-drive": require('@rusuban/brand/logos/google-drive.svg'),
+  "google-drive": require('@rusuban/brand/logos/google-drive.png'),
   "ollama": require('@rusuban/brand/logos/ollama.svg'),
   "openai": require('@rusuban/brand/logos/openai.svg'),
   "pinecone": require('@rusuban/brand/logos/pinecone.svg'),
