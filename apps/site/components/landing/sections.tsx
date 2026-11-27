@@ -100,7 +100,7 @@ const BUILT_ON = [
 
 export function BuiltOn() {
   return (
-    <Section className="pb-6 pt-24">
+    <Section className="pb-6 pt-12">
       <p className="mb-5 text-center text-[13px] uppercase tracking-[0.18em] text-muted">
         Built on
       </p>

@@ -3,7 +3,14 @@
 import { motion, useReducedMotion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { APP_URL } from '@/lib/site';
-import { ApprovalCard, AppWindow, CallCard, ConnectorsTile, NeedsYouCard } from './fragments';
+import {
+  ApprovalCard,
+  AppWindow,
+  CallCard,
+  CodeCard,
+  ConnectorsTile,
+  NeedsYouCard,
+} from './fragments';
 import { Pill } from './ui';
 
 /**
@@ -14,7 +21,7 @@ import { Pill } from './ui';
 export function Hero() {
   const still = useReducedMotion() ?? false;
   return (
-    <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-5 pb-20 pt-10 text-center md:px-8 md:pt-14">
+    <div className="relative mx-auto flex max-w-[1180px] flex-col items-center px-5 pb-16 pt-10 text-center md:px-8 md:pt-14">
       <motion.div
         initial={still ? false : { opacity: 0, filter: 'blur(10px)', y: 14 }}
         animate={{ opacity: 1, filter: 'blur(0px)', y: 0 }}
@@ -89,6 +96,17 @@ export function Hero() {
         >
           <ConnectorsTile />
         </Fly>
+        {/* A code task under the window, in the flow, so the page below makes room for it. */}
+        <Fly
+          still={still}
+          from={{ x: 0, y: 120 }}
+          delay={1.65}
+          drift={5}
+          inFlow
+          className="relative mx-auto mt-5 hidden w-fit md:block"
+        >
+          <CodeCard />
+        </Fly>
       </div>
     </div>
   );
@@ -101,6 +119,7 @@ function Fly({
   drift,
   className,
   still,
+  inFlow = false,
 }: {
   children: ReactNode;
   from: { x: number; y: number };
@@ -108,9 +127,11 @@ function Fly({
   drift: number;
   className?: string;
   still: boolean;
+  /** Takes up space in the layout instead of floating over it. */
+  inFlow?: boolean;
 }) {
   return (
-    <div className={`absolute z-10 text-left ${className ?? ''}`}>
+    <div className={`${inFlow ? '' : 'absolute'} z-10 text-left ${className ?? ''}`}>
       <motion.div
         initial={
           still

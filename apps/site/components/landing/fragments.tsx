@@ -256,3 +256,53 @@ export function AppWindow({ className }: { className?: string }) {
     </div>
   );
 }
+
+/** A code task at the point it stops for you: the diff, the tests, and the draft PR waiting. */
+export function CodeCard({ className }: { className?: string }) {
+  const diff = [
+    { sign: '+', text: "import { rateLimit } from '../lib/limit';" },
+    { sign: '-', text: "app.post('/api/login', login);" },
+    { sign: '+', text: "app.post('/api/login', rateLimit({ max: 5, per: '1m' }), login);" },
+  ];
+  return (
+    <div
+      className={cx(
+        'w-[440px] max-w-full rounded-card bg-night p-4 text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,0.55)]',
+        className,
+      )}
+    >
+      <div className="mb-3 flex items-center gap-2">
+        <Logo slug="github" name="GitHub" size={24} />
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-medium">Rate-limit /api/login</p>
+          <p className="text-[11px] text-white/50">abu/kitchen · 2 files · +21 −1</p>
+        </div>
+        <span className="ml-auto shrink-0 text-[11px] text-white/50">waits for you</span>
+      </div>
+      <div className="overflow-hidden rounded-lg border border-white/10 bg-black/40 font-mono text-[11px] leading-[19px]">
+        <p className="border-b border-white/10 px-3 py-1 text-white/45">src/routes/login.ts</p>
+        {diff.map((d) => (
+          <p
+            key={d.text}
+            className={cx(
+              'truncate px-3',
+              d.sign === '+' ? 'bg-success/15 text-[#7EE2A8]' : 'bg-danger/15 text-[#FF9A86]',
+            )}
+          >
+            <span className="mr-2 select-none opacity-60">{d.sign}</span>
+            {d.text}
+          </p>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-2">
+        <span className="flex items-center gap-1.5 text-[12px] text-white/75">
+          <span className="size-1.5 rounded-full bg-success" /> npm test · 14 passed
+        </span>
+        <span className="ml-auto rounded-lg bg-white/10 px-3 py-1.5 text-[12px]">View diff</span>
+        <span className="rounded-lg bg-primary px-3 py-1.5 text-[12px] font-medium">
+          Open draft PR
+        </span>
+      </div>
+    </div>
+  );
+}
