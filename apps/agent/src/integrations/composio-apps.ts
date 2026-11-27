@@ -41,6 +41,8 @@ const toolkitSchema = z.looseObject({
   slug: z.string().min(1),
   name: z.string().min(1),
   auth_schemes: z.array(z.string()).nullish(),
+  /** The single-toolkit route lists sign-in modes here instead of in auth_schemes. */
+  auth_config_details: z.array(z.looseObject({ mode: z.string() })).nullish(),
   composio_managed_auth_schemes: z.array(z.string()).nullish(),
   no_auth: z.boolean().nullish(),
   is_local_toolkit: z.boolean().nullish(),
@@ -60,15 +62,15 @@ const pageSchema = z.looseObject({
   total_items: z.number().nullish(),
 });
 
-function authOf(t: z.infer<typeof toolkitSchema>): AppAuth {
-  const schemes = t.auth_schemes ?? [];
+export function authOf(t: z.infer<typeof toolkitSchema>): AppAuth {
+  const schemes = [...(t.auth_schemes ?? []), ...(t.auth_config_details ?? []).map((d) => d.mode)];
   if (t.no_auth || schemes.includes('NO_AUTH')) return 'none';
   if ((t.composio_managed_auth_schemes ?? []).some((s) => /^OAUTH/i.test(s))) return 'oauth';
   if (schemes.some((s) => /API_KEY|BEARER|BASIC/i.test(s))) return 'api_key';
   return 'own_app';
 }
 
-function entryOf(raw: unknown): CatalogEntry | null {
+export function entryOf(raw: unknown): CatalogEntry | null {
   const parsed = toolkitSchema.safeParse(raw);
   if (!parsed.success || parsed.data.is_local_toolkit) return null;
   const t = parsed.data;

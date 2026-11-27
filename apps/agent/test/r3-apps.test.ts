@@ -21,7 +21,10 @@ test('a tool reads only when its name and its hints both say so', () => {
 });
 
 test('deletes are destructive whatever the hints say', () => {
-  assert.equal(toolEffect('notion', t('NOTION_ARCHIVE_NOTION_PAGE', ['updateHint'])), 'destructive');
+  assert.equal(
+    toolEffect('notion', t('NOTION_ARCHIVE_NOTION_PAGE', ['updateHint'])),
+    'destructive',
+  );
   assert.equal(toolEffect('todoist', t('TODOIST_DELETE_TASK')), 'destructive');
   assert.equal(toolEffect('x', t('X_DO_THING', ['destructiveHint'])), 'destructive');
 });
@@ -88,8 +91,19 @@ test('items come out of any app’s answer (Outlook, Notion, Linear shapes)', ()
   assert.equal(n?.url, 'https://notion.so/p1');
 
   // The largest list wins over a small one beside it.
-  const linear = { teams: [{ id: 't' }], issues: { nodes: [{ id: 'i1', title: 'A' }, { id: 'i2', title: 'B' }] } };
-  assert.deepEqual(recordsIn(linear).map((r) => r.id), ['i1', 'i2']);
+  const linear = {
+    teams: [{ id: 't' }],
+    issues: {
+      nodes: [
+        { id: 'i1', title: 'A' },
+        { id: 'i2', title: 'B' },
+      ],
+    },
+  };
+  assert.deepEqual(
+    recordsIn(linear).map((r) => r.id),
+    ['i1', 'i2'],
+  );
   // Nothing with an id is not an item.
   assert.equal(thingOf({ title: 'no id' }), null);
 });
@@ -117,4 +131,51 @@ test('an app action card says what it does, where, and every argument', () => {
   ]);
   // The model can't widen what the card is for: effect is a closed set.
   assert.throws(() => linkedActionKind.schema.parse({ ...a, effect: 'read' }));
+});
+
+test('sign-in kinds read the same from the catalogue list and the single-app route', async () => {
+  const { entryOf } = await import('../src/integrations/composio-apps.ts');
+  // List route: auth_schemes.
+  assert.equal(
+    entryOf({ slug: 'hackernews', name: 'Hacker News', auth_schemes: ['NO_AUTH'], no_auth: true })
+      ?.auth,
+    'none',
+  );
+  // Detail route: auth_config_details (shapes read live on 27 Nov 2026).
+  assert.equal(
+    entryOf({
+      slug: 'hackernews',
+      name: 'Hacker News',
+      composio_managed_auth_schemes: [],
+      auth_config_details: [{ mode: 'NO_AUTH', name: 'HackerNews' }],
+    })?.auth,
+    'none',
+  );
+  assert.equal(
+    entryOf({
+      slug: 'notion',
+      name: 'Notion',
+      composio_managed_auth_schemes: ['OAUTH2'],
+      auth_config_details: [{ mode: 'OAUTH2' }, { mode: 'API_KEY' }],
+    })?.auth,
+    'oauth',
+  );
+  assert.equal(
+    entryOf({
+      slug: 'perplexityai',
+      name: 'Perplexity',
+      composio_managed_auth_schemes: [],
+      auth_config_details: [{ mode: 'API_KEY' }],
+    })?.auth,
+    'api_key',
+  );
+  assert.equal(
+    entryOf({
+      slug: 'twitter',
+      name: 'Twitter',
+      composio_managed_auth_schemes: [],
+      auth_config_details: [{ mode: 'OAUTH2' }],
+    })?.auth,
+    'own_app',
+  );
 });
