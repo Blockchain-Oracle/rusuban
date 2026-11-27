@@ -21,6 +21,7 @@ import { domainAllowed } from './modules/errands/errands.ts';
  *   node --env-file=agent.env server.mjs brain-check    (one streamed agent turn with a tool)
  *   node --env-file=agent.env server.mjs run-now <timer> (e.g. poll.box: due now, runs on the next drain)
  *   node --env-file=agent.env server.mjs workshop-check (signed status of the workshop Sprite)
+ *   node --env-file=agent.env server.mjs measure-writers [--count 20] [--models a,b] (Ollama vs the fast model on real notes)
  */
 export async function runCli(db: Db, config: Config, args: string[]): Promise<number> {
   const [command, ...rest] = args;
@@ -60,6 +61,15 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     });
     console.log(`revoked ${id}`);
     return 0;
+  }
+  // Ollama vs the brain provider's fast model, writing the same notes on real items.
+  if (command === 'measure-writers') {
+    const { measureWriters } = await import('./modules/notes/measure.ts');
+    const models = flag('--models')
+      ?.split(',')
+      .map((m) => m.trim())
+      .filter(Boolean);
+    return measureWriters(db, config, { count: Number(flag('--count') ?? 20) || 20, models });
   }
   if (command === 'run-now') {
     const kind = rest[0];
