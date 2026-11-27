@@ -152,7 +152,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
         next: next ? { title: next.title, at: next.nextRunAt } : null,
       },
       memory: { facts: mem.reduce((n, m) => n + m.count, 0), sources: mem.map((m) => m.source) },
-      connections: listConnections(db).map((x) => ({
+      connections: listConnections(db, config).map((x) => ({
         id: x.id,
         logo: x.logo,
         name: x.name,
@@ -584,14 +584,17 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     const gw = await gateway(db, log);
     const scopes = new Map((gw?.connections ?? []).map((x) => [x.provider, x.scopes ?? []]));
     return c.json({
-      items: listConnections(db).map((x) => ({ ...x, scopes: scopes.get(x.provider) ?? [] })),
+      items: listConnections(db, config).map((x) => ({
+        ...x,
+        scopes: scopes.get(x.provider) ?? [],
+      })),
     });
   });
 
   app.post('/connections/check', async (c) => {
     const only = c.req.query('id');
     await checkAgain(db, config, log, only);
-    return c.json({ items: listConnections(db) });
+    return c.json({ items: listConnections(db, config) });
   });
 
   app.post('/connections/:id/disconnect', async (c) => {

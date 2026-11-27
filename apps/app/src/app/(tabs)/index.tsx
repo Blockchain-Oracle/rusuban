@@ -20,6 +20,7 @@ import { Text } from '@/components/ui/text';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
 import { greeting } from '@/lib/format';
 import { groupItems, useNeedsYou, useNextEvents } from '@/lib/items';
+import { useConnections } from '@/lib/you';
 
 /** The agent's own thread (constant shared with the agent: AGENT_THREAD.id). */
 const AGENT_THREAD = 'agent';
@@ -189,6 +190,7 @@ function Rail() {
   const groups = groupItems(needs.data?.items ?? []).slice(0, 4);
   const waiting = pending.data?.items ?? [];
   const upcoming = (events.data?.items ?? []).slice(0, 2);
+  const gmail = useConnections().data?.items.find((c) => c.id === 'gmail')?.state === 'connected';
   return (
     <ScrollView
       className="w-[360px] flex-none border-l border-line"
@@ -251,7 +253,8 @@ function Rail() {
           <Text className="text-[14px] text-muted">Nothing in the next day and a half.</Text>
         ) : null}
       </View>
-      <MoneyCard />
+      {/* Money back reads your Gmail: without it the card would offer a scan of nothing. */}
+      {gmail ? <MoneyCard /> : null}
     </ScrollView>
   );
 }

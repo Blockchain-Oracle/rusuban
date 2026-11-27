@@ -75,6 +75,11 @@ onTimer('trial.ending', async (timer, { db, config }) => {
 
 onDrain('notes-backfill', async (ctx) => {
   if (getSetting<boolean>(ctx.db, BACKFILLED)) return 0;
+  // A Cloud workspace starts with no mail of its owner's: nothing to look back on.
+  if (ctx.config.MODE === 'cloud') {
+    setSetting(ctx.db, BACKFILLED, true);
+    return 0;
+  }
   const brain = await loadBrain(ctx.db, ctx.config, ctx.log);
   if (!brain) return 0;
   const recent = ctx.db

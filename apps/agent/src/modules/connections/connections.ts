@@ -280,7 +280,14 @@ export async function checkAgain(
 
 export type ConnectionState = 'connected' | 'error' | 'off' | 'missing';
 
-export function listConnections(db: Db) {
+/** Composio-backed accounts and the toolkit whose connected account they need. */
+const TOOLKIT: Record<string, 'gmail' | 'googlecalendar' | 'googledrive'> = {
+  gmail: 'gmail',
+  calendar: 'googlecalendar',
+  drive: 'googledrive',
+};
+
+export function listConnections(db: Db, config?: Pick<Config, 'COMPOSIO_ACCOUNTS'>) {
   const cache = db.select().from(connectionsCache).all();
   const byProvider = new Map(cache.map((c) => [c.provider, c]));
   const checks = getSetting<Record<string, CheckResult>>(db, CHECKS_SETTING) ?? {};
@@ -298,9 +305,13 @@ export function listConnections(db: Db) {
     const conn = byProvider.get(c.provider);
     const check = checks[c.id];
     const used = calls.get(c.id) ?? (c.provider !== 'composio' ? calls.get(c.provider) : undefined);
+    // A Composio account counts only when this agent has its own connected account for it (a
+    // Cloud workspace shares the Composio key, not anyone's accounts).
+    const toolkit = TOOLKIT[c.id];
+    const noAccount = Boolean(toolkit && config && !config.COMPOSIO_ACCOUNTS[toolkit]);
     const state: ConnectionState = off.has(c.id)
       ? 'off'
-      : !conn
+      : !conn || noAccount
         ? 'missing'
         : check && !check.ok && clock.now() - check.at < MS.day
           ? 'error'
