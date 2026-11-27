@@ -1,4 +1,5 @@
 import type { GatewayClient } from '@rusuban/sprites';
+import { isCloud } from '../core/mode.ts';
 
 /**
  * Browserbase sessions through the Sprites connector (probe BB1, D26). The session is created
@@ -9,7 +10,8 @@ import type { GatewayClient } from '@rusuban/sprites';
  */
 
 /** The free plan caps a session at 15 minutes; the runner ends well before that. */
-export const SESSION_SECONDS = 15 * 60;
+/** One browser session's length: 3 minutes on Rusuban Cloud's shared browser hours. */
+export const SESSION_SECONDS = isCloud() ? 3 * 60 : 15 * 60;
 export const VIEWPORT = { width: 1280, height: 800 };
 
 export interface Session {

@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdirSync, openSync, rmSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLOUD, type HubConfig } from './config.ts';
 import type { Store, Workspace } from './store.ts';
@@ -19,13 +19,14 @@ interface Running {
 
 const running = new Map<string, Running>();
 const starting = new Map<string, Promise<number>>();
+/** Ports held until their process has really exited (a stopped one may still answer /health). */
+const reserved = new Set<number>();
 
 const folderOf = (cfg: HubConfig, id: string) => join(cfg.DATA_ROOT, 'w', id);
 
 function freePort(): number {
-  const used = new Set([...running.values()].map((r) => r.port));
   let p: number = CLOUD.firstPort;
-  while (used.has(p)) p++;
+  while (reserved.has(p)) p++;
   return p;
 }
 
@@ -83,15 +84,23 @@ export async function ensureRunning(cfg: HubConfig, store: Store, ws: Workspace)
     const dir = folderOf(cfg, ws.id);
     mkdirSync(dir, { recursive: true });
     const port = freePort();
+    reserved.add(port);
     const log = openSync(join(dir, 'agent.log'), 'a');
-    const child = spawn(process.execPath, [join(cfg.AGENT_DIR, 'server.mjs')], {
-      cwd: cfg.AGENT_DIR,
-      env: envFor(cfg, ws, port, store.state.tryInbox?.email ?? null),
-      stdio: ['ignore', log, log],
-    });
+    let child: ChildProcess;
+    try {
+      child = spawn(process.execPath, [join(cfg.AGENT_DIR, 'server.mjs')], {
+        cwd: cfg.AGENT_DIR,
+        env: envFor(cfg, ws, port, store.state.tryInbox?.email ?? null),
+        stdio: ['ignore', log, log],
+      });
+    } finally {
+      // The child has its own copy of the log file; ours would leak with every start.
+      closeSync(log);
+    }
     const ready = waitReady(port, child);
     running.set(ws.id, { child, port, ready });
     child.on('exit', () => {
+      reserved.delete(port);
       if (running.get(ws.id)?.child === child) running.delete(ws.id);
     });
     try {
@@ -116,6 +125,8 @@ export function stop(id: string): void {
 
 /** Restarts a workspace so it picks up new settings (a trial kept). */
 export async function restart(cfg: HubConfig, store: Store, ws: Workspace): Promise<number> {
+  // A start still in progress settles first (a warm workspace may be mid-boot when claimed).
+  await starting.get(ws.id)?.catch(() => undefined);
   const r = running.get(ws.id);
   if (r) {
     const exited = new Promise<void>((res) => r.child.once('exit', () => res()));
@@ -161,7 +172,13 @@ export function sweep(cfg: HubConfig, store: Store): void {
       changed = true;
       continue;
     }
-    if (ws.kind !== 'warm' && running.has(ws.id) && now - ws.lastSeen > CLOUD.idleStopMs)
+    const ticking = ws.tickedAt !== undefined && now - ws.tickedAt < CLOUD.tickGraceMs;
+    if (
+      ws.kind !== 'warm' &&
+      running.has(ws.id) &&
+      !ticking &&
+      now - ws.lastSeen > CLOUD.idleStopMs
+    )
       stop(ws.id);
   }
   if (changed) store.save();

@@ -46,8 +46,10 @@ export const CLOUD = {
   /** A workspace process stops after this long without a request (it starts again on the next). */
   idleStopMs: 20 * 60_000,
   /** Workspaces that get the tick while their owner is away (and how many may be started for it). */
-  tickWithinMs: 6 * 60 * 60_000,
+  tickWithinMs: 24 * 60 * 60_000,
   tickStartsMax: 8,
+  /** A ticked workspace stays up this long to do its work before idle stop may end it. */
+  tickGraceMs: 5 * 60_000,
   firstPort: 9100,
   readyTimeoutMs: 30_000,
   /** Sign-in and keep codes. */

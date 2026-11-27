@@ -344,10 +344,16 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
   // A routine queued before the monthly limit was reached waits like other background work.
   const meta = routineMeta(owner);
   const pausedRoutine = Boolean(meta && !meta.byHand && overLimit(db));
-  if (!brain || !gw || pausedRoutine) {
-    const text = pausedRoutine
-      ? 'Skipped: the monthly limit is reached. Raise it in Usage, or press Run now.'
-      : 'No AI service is connected yet, so I cannot answer. Add one with setup (step 3).';
+  // A Cloud workspace spends shared credits: at its cap nothing runs, chat included.
+  const cloudCapped = config.MODE === 'cloud' && overLimit(db);
+  if (!brain || !gw || pausedRoutine || cloudCapped) {
+    const text = cloudCapped
+      ? config.WORKSPACE_KIND === 'kept'
+        ? "This month's AI budget for your agent is used up, so I can't answer until next month. Set up your own agent to use your own key."
+        : "This trial's AI budget is used up, so I can't answer more. Set up your own agent to keep going with your own key."
+      : pausedRoutine
+        ? 'Skipped: the monthly limit is reached. Raise it in Usage, or press Run now.'
+        : 'No AI service is connected yet, so I cannot answer. Add one with setup (step 3).';
     for (const chunk of [
       { type: 'start', messageId: assistantId },
       { type: 'text-start', id: 't' },

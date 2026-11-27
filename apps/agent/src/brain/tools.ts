@@ -16,7 +16,7 @@ import { gateway } from '../core/gateway.ts';
 import { ownerZone, wallToInstant } from '../core/localtime.ts';
 import type { Db } from '../db/client.ts';
 import { items } from '../db/schema.ts';
-import { MAX_ACTIVE_WATCHERS, parseTarget } from '../http/watchers.ts';
+import { maxActiveWatchers, parseTarget } from '../http/watchers.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import { ownerAsked, ownerStated } from '../integrations/jev.ts';
 import { publicPage, readPage, webSearch } from '../integrations/web.ts';
@@ -509,7 +509,7 @@ function internalTools(s: RunScope) {
         cadenceMinutes: z.number().int().min(15).max(10_080).optional(),
       }),
       execute: async ({ url, want, kind, targetPrice, cadenceMinutes }) => {
-        if (listWatchers(s.db).filter((w) => w.status === 'active').length >= MAX_ACTIVE_WATCHERS)
+        if (listWatchers(s.db).filter((w) => w.status === 'active').length >= maxActiveWatchers())
           return { created: false, note: 'Too many active watchers; ask the owner to stop one.' };
         const target = parseTarget(targetPrice);
         if (kind === 'price_below' && !target)

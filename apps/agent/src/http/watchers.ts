@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { clock } from '../core/clock.ts';
+import { isCloud } from '../core/mode.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import { publicPage } from '../integrations/web.ts';
 import { currencyOf, type Money, parseNumber, toMinor } from '../modules/money/amount.ts';
@@ -13,7 +14,9 @@ import {
 } from '../modules/watchers/watchers.ts';
 import type { AppEnv, Deps } from './context.ts';
 
-export const MAX_ACTIVE_WATCHERS = 25;
+/** Active watchers at once: fewer on Rusuban Cloud's shared credits (3 on a trial). */
+export const maxActiveWatchers = () =>
+  isCloud() ? (process.env.WORKSPACE_KIND === 'kept' ? 10 : 3) : 25;
 
 const newBody = z.object({
   url: z.string().trim().min(8).max(2_000),
@@ -52,7 +55,7 @@ export function watcherRoutes({ db, worker }: Deps) {
   app.post('/watchers', async (c) => {
     const parsed = newBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
-    if (listWatchers(db).filter((w) => w.status === 'active').length >= MAX_ACTIVE_WATCHERS)
+    if (listWatchers(db).filter((w) => w.status === 'active').length >= maxActiveWatchers())
       return c.json({ error: 'too_many_watchers' }, 409);
     const target = parseTarget(parsed.data.target);
     if (parsed.data.kind === 'price_below' && !target) return c.json({ error: 'bad_target' }, 400);
@@ -76,7 +79,7 @@ export function watcherRoutes({ db, worker }: Deps) {
       if (
         status === 'active' &&
         getWatcher(db, c.req.param('id'))?.status !== 'active' &&
-        listWatchers(db).filter((x) => x.status === 'active').length >= MAX_ACTIVE_WATCHERS
+        listWatchers(db).filter((x) => x.status === 'active').length >= maxActiveWatchers()
       )
         return c.json({ error: 'too_many_watchers' }, 409);
       const w = updateWatcher(db, c.req.param('id'), { status });

@@ -566,6 +566,10 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       .object({ usd: z.number().positive().max(100_000).nullable() })
       .safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'bad_request' }, 400);
+    // Cloud runs on shared credits: the limit can go down, never off or past the workspace's cap.
+    const cap = config.MODE === 'cloud' ? (config.CAP_MONTHLY_USD ?? 0) : null;
+    if (cap !== null && (body.data.usd === null || body.data.usd > cap))
+      return c.json({ error: 'cloud_cap', cap }, 403);
     setMonthlyLimit(db, body.data.usd);
     recordActivity(db, {
       kind: 'settings_changed',
@@ -659,7 +663,8 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     let list: Awaited<ReturnType<typeof checkpoints>> = [];
     let checkpointError: string | null = null;
     try {
-      list = await checkpoints(db);
+      // Cloud: the Sprite's checkpoints are the whole Cloud's, not this agent's.
+      if (config.MODE !== 'cloud') list = await checkpoints(db);
     } catch (err) {
       checkpointError = String(err).slice(0, 200);
     }
@@ -680,6 +685,15 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       lastRewind: lastRewind ?? null,
     });
   });
+
+  // In Rusuban Cloud a checkpoint or a Rewind would cover the whole Cloud Sprite (every workspace
+  // and the hub), not this agent: both are off there.
+  app.use('/agent/checkpoint', async (c, next) =>
+    config.MODE === 'cloud' ? c.json({ error: 'not_in_cloud' }, 403) : next(),
+  );
+  app.use('/agent/rewind', async (c, next) =>
+    config.MODE === 'cloud' ? c.json({ error: 'not_in_cloud' }, 403) : next(),
+  );
 
   app.post('/agent/checkpoint', async (c) => {
     const ok = await checkpointNow(

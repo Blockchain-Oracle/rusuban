@@ -91,7 +91,11 @@ const splitFrom = (from = '') => {
     : { name: null, address: from.trim() || null };
 };
 
-const CODE_IN_SUBJECT = /\b([A-HJ-NP-Z2-9]{4})\b/gi;
+/** A workspace code: four letters and digits, always mixed (so never an ordinary word). */
+const CODE_IN_SUBJECT =
+  /\b(?=[A-HJ-NP-Z2-9]*\d)(?=[A-HJ-NP-Z2-9]*[A-HJ-NP-Z])([A-HJ-NP-Z2-9]{4})\b/gi;
+/** Pages of the inbox read per pass, newest first, until a handled message is reached. */
+const PAGES_MAX = 6;
 
 /** How many handled message ids the hub remembers (the inbox is read newest-first, 25 at a time). */
 const SEEN_KEPT = 500;
@@ -110,18 +114,34 @@ export async function routeTryInbox(
   const g = await gateway();
   if (!inbox || !g) return 0;
   const box = encodeURIComponent(inbox.inboxId);
-  const list = await g.json<{ messages?: Message[] }>(
-    'agentmail',
-    `/v0/inboxes/${box}/messages?labels=received&limit=25`,
-  );
   const seen = new Set(store.state.inboxSeen);
-  const fresh = (list.messages ?? []).filter((m) => !seen.has(m.message_id)).reverse();
+  // Newest first, page after page, until a page reaches mail already handled (a burst of more
+  // than one page is never skipped).
+  const fresh: Message[] = [];
+  let token: string | undefined;
+  for (let page = 0; page < PAGES_MAX; page++) {
+    const list = await g.json<{ messages?: Message[]; next_page_token?: string }>(
+      'agentmail',
+      `/v0/inboxes/${box}/messages?labels=received&limit=25${token ? `&page_token=${encodeURIComponent(token)}` : ''}`,
+    );
+    const msgs = list.messages ?? [];
+    fresh.push(...msgs.filter((m) => !seen.has(m.message_id)));
+    if (msgs.some((m) => seen.has(m.message_id)) || !list.next_page_token) break;
+    token = list.next_page_token;
+  }
+  fresh.reverse();
   let routed = 0;
   for (const m of fresh) {
     const subject = m.subject ?? '';
-    const ws = [...subject.matchAll(CODE_IN_SUBJECT)]
-      .map((x) => store.byCode(x[1] ?? ''))
-      .find(Boolean);
+    // Exactly one workspace's code, or it goes nowhere (never a guess between two).
+    const matches = [
+      ...new Set(
+        [...subject.matchAll(CODE_IN_SUBJECT)]
+          .map((x) => store.byCode(x[1] ?? ''))
+          .filter((w): w is NonNullable<typeof w> => Boolean(w)),
+      ),
+    ];
+    const ws = matches.length === 1 ? matches[0] : undefined;
     try {
       if (ws) {
         const full = await g.json<Message>(

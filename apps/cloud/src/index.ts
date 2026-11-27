@@ -86,7 +86,7 @@ const info = (ws: Workspace) => ({
   id: ws.id,
   kind: ws.kind === 'kept' ? 'kept' : 'trial',
   endsAt: ws.kind === 'kept' ? null : ws.endsAt,
-  ended: Boolean(ws.expiredAt),
+  ended: Boolean(ws.expiredAt) || Boolean(ws.endsAt && ws.endsAt < Date.now()),
   tryInbox: store.state.tryInbox?.email ?? null,
   tryCode: ws.code,
   email: ws.email ? maskEmail(ws.email) : null,
@@ -135,12 +135,14 @@ const tryBody = z.object({
 });
 
 app.post('/try', async (c) => {
+  // Read the body first: from here to the reservation nothing awaits, so two requests at once
+  // can't both pass the limits.
+  const body = tryBody.safeParse(await c.req.json().catch(() => ({})));
+  if (!body.success) return c.json({ error: 'bad_request' }, 400);
   const ip = ipOf(c);
   const starts = recent(store.state.trialStarts[ip], 24 * 60 * 60_000);
   if (starts.length >= CLOUD.trialsPerIpPerDay) return c.json({ error: 'too_many_from_here' }, 429);
   if (liveTrials() >= CLOUD.liveTrialsMax) return c.json({ error: 'trials_full' }, 503);
-  const body = tryBody.safeParse(await c.req.json().catch(() => ({})));
-  if (!body.success) return c.json({ error: 'bad_request' }, 400);
   let tz = body.data.timezone;
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz });
@@ -344,6 +346,28 @@ app.post('/keep/verify', async (c) => {
   return c.json({ kept: true, ...info(ws) });
 });
 
+// ── Owner only: sign-in entries for agents on their own Sprites ───────────────
+const registerBody = z.object({
+  email: z.string().trim().email().max(320),
+  url: z.string().url().startsWith('https://'),
+});
+/**
+ * Through the running hub (it holds the state in memory; a second process writing the file
+ * would be overwritten by the hub's next save). Only with the owner secret.
+ */
+app.post('/admin/register', async (c) => {
+  if (!same(c.req.header('x-hub-secret') ?? '', cfg.OWNER_SECRET))
+    return c.json({ error: 'not_found' }, 404);
+  const parsed = registerBody.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
+  store.state.directory[normalEmail(parsed.data.email)] = {
+    kind: 'agent',
+    url: parsed.data.url.replace(/\/+$/, ''),
+  };
+  store.save();
+  return c.json({ registered: true });
+});
+
 // ── Workspaces ────────────────────────────────────────────────────────────────
 /** Trial or kept, when it ends, its try-inbox address and code (the app's trial pill). */
 app.get('/w/:id/_hub', (c) => {
@@ -365,10 +389,16 @@ app.all('/w/:id/*', async (c) => {
   if (!ws || ws.kind === 'warm') return c.json({ error: 'not_found' }, 404);
   if (ws.expiredAt || (ws.endsAt && ws.endsAt < Date.now())) return ended(c);
   const url = new URL(c.req.url);
-  const rest = url.pathname.slice(`/w/${id}`.length) || '/';
-  // Hub-only routes are reached from here, never from outside.
-  if (rest.startsWith('/internal') || rest.startsWith('/hooks'))
+  const raw = url.pathname.slice(`/w/${id}`.length) || '/';
+  // Hub-only routes are reached from here, never from outside: judged on the decoded, resolved
+  // path (no %69nternal, //internal or /x/../internal), which is also what is forwarded.
+  let rest: string;
+  try {
+    rest = new URL(decodeURIComponent(raw).replace(/\/{2,}/g, '/'), 'http://w').pathname;
+  } catch {
     return c.json({ error: 'not_found' }, 404);
+  }
+  if (/^\/(internal|hooks)(\/|$)/i.test(rest)) return c.json({ error: 'not_found' }, 404);
   let port: number;
   try {
     port = await ensureRunning(cfg, store, ws);
@@ -407,16 +437,27 @@ app.post('/hooks/tick', async (c) => {
 async function wake(): Promise<void> {
   sweep(cfg, store);
   await routeTryInbox(cfg, store, log).catch((err) => log(`[inbox] ${String(err)}`));
-  // Workspaces used in the last hours get their tick (watchers, routines, the brief).
+  // Every live workspace gets its tick in turn (watchers, routines, the brief): the ones running
+  // now, plus the longest-waiting few that have to be started for it. Kept agents always count;
+  // trials while they last.
+  const now = Date.now();
+  const due = Object.values(store.state.workspaces)
+    .filter(
+      (w) =>
+        w.kind !== 'warm' &&
+        !w.expiredAt &&
+        (w.kind === 'kept' || now - w.lastSeen < CLOUD.tickWithinMs),
+    )
+    .sort((a, b) => (a.tickedAt ?? 0) - (b.tickedAt ?? 0));
   let starts = 0;
-  for (const ws of Object.values(store.state.workspaces)) {
-    if (ws.kind === 'warm' || ws.expiredAt || Date.now() - ws.lastSeen > CLOUD.tickWithinMs)
-      continue;
+  for (const ws of due) {
     if (!isRunning(ws.id) && starts++ >= CLOUD.tickStartsMax) continue;
+    ws.tickedAt = now;
     await internal(cfg, store, ws, '/tick', {}).catch((err) =>
       log(`[tick] ${ws.id}: ${String(err)}`),
     );
   }
+  store.save();
 }
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404));

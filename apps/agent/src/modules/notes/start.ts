@@ -58,7 +58,8 @@ export function ensureAgentThreadAtBoot(db: Db, config: Config): void {
 
 onTimer('trial.ending', async (timer, { db, config }) => {
   const endsAt = Number((timer.payload as { endsAt?: number }).endsAt);
-  if (!endsAt || endsAt < clock.now()) return undefined;
+  // Kept since (the hub restarts it as kept): it no longer ends.
+  if (config.WORKSPACE_KIND === 'kept' || !endsAt || endsAt < clock.now()) return undefined;
   // In the visitor's own time (their browser's zone, passed in when the trial started).
   const at = new Date(endsAt).toLocaleTimeString('en-GB', {
     hour: '2-digit',

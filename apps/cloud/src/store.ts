@@ -24,6 +24,8 @@ export interface Workspace {
   /** The visitor's timezone, from their browser. */
   timezone: string;
   lastSeen: number;
+  /** When the hub last passed it the tick (round-robin; it stays up a few minutes to do the work). */
+  tickedAt?: number;
   /** Set when a trial ended: its folder is gone and requests get "trial ended". */
   expiredAt?: number;
 }
@@ -87,8 +89,9 @@ export class Store {
   newWorkspace(kind: WorkspaceKind, timezone = 'UTC'): Workspace {
     const used = new Set(Object.values(this.state.workspaces).map((w) => w.code));
     let code = '';
+    // Always letters and digits mixed, so no ordinary word in a subject line can be a code.
     do code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
-    while (used.has(code));
+    while (used.has(code) || !/\d/.test(code) || !/[A-Z]/.test(code));
     const ws: Workspace = {
       id: randomBytes(6)
         .toString('base64url')
