@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { APICallError, generateText, wrapLanguageModel } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { failover, isOutOfCredit } from '../src/brain/models.ts';
+import { failover, isOutOfCredit, jsonOnly } from '../src/brain/models.ts';
 
 const answer = (text: string) => ({
   content: [{ type: 'text' as const, text }],
@@ -67,4 +67,10 @@ test('other errors are not hidden by the spare', async () => {
     middleware: failover('mock-main-2', 'mock-spare', spare, () => {}),
   });
   await assert.rejects(generateText({ model, prompt: 'hi', maxRetries: 0 }), /tool schema/);
+});
+
+test('a JSON reply is cleaned down to the object', () => {
+  assert.equal(jsonOnly('```json\n{"a":1}\n```'), '{"a":1}');
+  assert.equal(jsonOnly('<think>plan {x}</think>Here you go: {"b":[1,2]} done'), '{"b":[1,2]}');
+  assert.equal(jsonOnly('no json here'), 'no json here');
 });

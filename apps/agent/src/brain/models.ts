@@ -75,9 +75,42 @@ export function modelsFor(
         transformRequestBody: (body) =>
           /^kimi/.test(String(body.model)) ? body : { reasoning_effort: 'none', ...body },
       });
-      return { brain: p(ids.brain), fast: quick(ids.fast) };
+      const json = (m: LanguageModel) =>
+        wrapLanguageModel({ model: m as WrappableModel, middleware: jsonInPrompt });
+      return { brain: json(p(ids.brain)), fast: json(quick(ids.fast)) };
     }
   }
+}
+
+/**
+ * Ollama Cloud ignores a requested JSON schema (measured 27 Nov on glm-5.3: its own field names,
+ * sometimes in a code fence) but follows one written into the prompt exactly. So a call that wants
+ * JSON gets the schema as its first instruction, and the reply is cleaned down to the object.
+ */
+const jsonInPrompt: LanguageModelMiddleware = {
+  specificationVersion: 'v4',
+  transformParams: async ({ params }) => {
+    const rf = params.responseFormat;
+    if (rf?.type !== 'json' || !rf.schema) return params;
+    const content = `Reply with one JSON object only: no code fences, no other text. It must match this JSON Schema exactly (the same property names, nothing extra):\n${JSON.stringify(rf.schema)}`;
+    return { ...params, prompt: [{ role: 'system', content }, ...params.prompt] };
+  },
+  wrapGenerate: async ({ doGenerate, params }) => {
+    const r = await doGenerate();
+    if (params.responseFormat?.type !== 'json') return r;
+    return {
+      ...r,
+      content: r.content.map((c) => (c.type === 'text' ? { ...c, text: jsonOnly(c.text) } : c)),
+    };
+  },
+};
+
+/** The JSON object inside a reply: thinking, fences and chatter around it dropped. */
+export function jsonOnly(text: string): string {
+  const t = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  const start = t.indexOf('{');
+  const end = t.lastIndexOf('}');
+  return start >= 0 && end > start ? t.slice(start, end + 1) : t;
 }
 
 /** Settings → Models: per-provider overrides of the default model ids. */
