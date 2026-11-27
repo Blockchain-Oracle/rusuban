@@ -121,8 +121,22 @@ interface ToolStep {
   input?: Record<string, unknown>;
 }
 
-const quoted = (v: unknown, max = 48) => {
-  const t = typeof v === 'string' ? v.trim() : '';
+/**
+ * A search as plain words: Gmail operators (newer_than:90d, from:x), OR/AND, quotes and
+ * brackets dropped, repeats folded ("(VTpass OR vtpass) sandbox" → "VTpass sandbox").
+ */
+const plainQuery = (q: string) => {
+  const seen = new Set<string>();
+  return q
+    .replace(/\b[a-z_]+:\S+/gi, ' ')
+    .replace(/["()]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w && !/^(OR|AND|NOT|-)$/.test(w))
+    .filter((w) => (seen.has(w.toLowerCase()) ? false : seen.add(w.toLowerCase()) && true))
+    .join(' ');
+};
+const quoted = (v: unknown, max = 44) => {
+  const t = typeof v === 'string' ? plainQuery(v.trim()) : '';
   return t ? `“${t.length > max ? `${t.slice(0, max - 1)}…` : t}”` : '';
 };
 const hostOf = (u: unknown) => {
@@ -307,8 +321,9 @@ export function Thread({
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const input = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [attached, setAttached] = useState(itemId);
-  // Starters fill an empty conversation; once you have written, they live behind the + button.
-  const talked = chat.messages.some((m) => m.role === 'user' && metaKind(m) !== 'prep');
+  // Starters fill an empty conversation (or the agent thread's lone welcome); once there is
+  // anything else, they live behind the + button in the composer.
+  const talked = chat.messages.length > 1;
   const [menu, setMenu] = useState(false);
   // A notification's Reply opens Home with its item: attach it and put the cursor in the composer.
   const seededItem = useRef(itemId);
