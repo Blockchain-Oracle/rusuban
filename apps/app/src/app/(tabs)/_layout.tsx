@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { View } from 'react-native';
+import { TrialGate } from '@/components/trial';
 import { usePendingApprovals } from '@/lib/approvals';
 import { useSession } from '@/lib/session';
 
@@ -11,7 +12,11 @@ export default function TabsLayout() {
   if (status === 'unpaired') return <Redirect href="/welcome" />;
   // A watch-only device reads only the live view; the owner screens would answer 403.
   if (role === 'viewer') return <Redirect href="/viewer" />;
-  return <Tabs />;
+  return (
+    <TrialGate>
+      <Tabs />
+    </TrialGate>
+  );
 }
 
 function Tabs() {

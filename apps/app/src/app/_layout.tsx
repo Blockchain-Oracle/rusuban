@@ -106,6 +106,9 @@ function Shell() {
         <Stack.Screen name="index" />
         <Stack.Screen name="welcome" />
         <Stack.Screen name="connect" />
+        <Stack.Screen name="try" />
+        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="keep" />
         <Stack.Screen name="notifications" />
         <Stack.Screen name="first-day" />
         <Stack.Screen name="viewer" />

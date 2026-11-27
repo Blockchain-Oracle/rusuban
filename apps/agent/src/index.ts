@@ -40,7 +40,7 @@ const { conversations: cut, ...recovered } = recoverAtBoot(db);
 recoverConversations(db, cut);
 ensureSystemTimers(db);
 ensureBriefTimer(db, config.OWNER_TIMEZONE);
-ensureAgentThreadAtBoot(db);
+ensureAgentThreadAtBoot(db, config);
 // A Cloud workspace starts with the hub's monthly AI cap (the owner can't raise it past that).
 if (config.MODE === 'cloud' && config.CAP_MONTHLY_USD !== undefined)
   setMonthlyLimit(db, config.CAP_MONTHLY_USD);

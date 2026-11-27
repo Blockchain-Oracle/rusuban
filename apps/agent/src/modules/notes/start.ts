@@ -1,9 +1,11 @@
 import { AGENT_THREAD, MS } from '@rusuban/shared';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { loadBrain } from '../../brain/models.ts';
+import type { Config } from '../../config.ts';
 import { clock } from '../../core/clock.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
-import { onDrain } from '../../core/worker.ts';
+import { ensureTimer } from '../../core/timers.ts';
+import { onDrain, onTimer } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import { items } from '../../db/schema.ts';
 import type { Item } from '../items/store.ts';
@@ -28,16 +30,48 @@ const BACKFILLED = 'agent.thread.backfilled';
 const BACKFILL_DAYS = 3;
 const BACKFILL_MAX = 8;
 
-export function ensureAgentThreadAtBoot(db: Db): void {
+const TRIAL_ENDING_BEFORE_MS = 2 * MS.hour;
+
+export function ensureAgentThreadAtBoot(db: Db, config: Config): void {
   ensureAgentThread(db);
+  const cloud = config.MODE === 'cloud';
+  const trial = cloud && config.WORKSPACE_KIND !== 'kept';
+  // A Cloud trial's ending note, two hours before (once; a kept agent never ends).
+  if (trial && config.TRIAL_ENDS_AT)
+    ensureTimer(db, {
+      kind: 'trial.ending',
+      dueAt: Math.max(clock.now(), config.TRIAL_ENDS_AT - TRIAL_ENDING_BEFORE_MS),
+      payload: { endsAt: config.TRIAL_ENDS_AT },
+    });
   if (getSetting<boolean>(db, WELCOMED)) return;
+  // A warm Cloud workspace isn't anyone's yet: it says hello once it is (after the hub restarts it).
+  if (trial && !config.TRIAL_ENDS_AT) return;
   postNote(
     db,
-    "I'm Rusuban, your agent on its own computer. I read what you connect, tell you here what matters, and get the next step ready on my own: the reply, the claim, the research. Nothing leaves without your OK. Ask me anything below, or try a starter.",
+    cloud && config.TRY_INBOX && config.TRY_CODE
+      ? `I'm Rusuban, your own agent on its own computer${trial ? ' for the next 24 hours' : ''}. Try me: forward an email to ${config.TRY_INBOX} with ${config.TRY_CODE} in the subject (a bill, a booking, anything you'd hand an assistant) and I'll tell you here what matters and get the next step ready. Or ask me below to research something, watch a price or look up a site. Nothing leaves without your OK.`
+      : "I'm Rusuban, your agent on its own computer. I read what you connect, tell you here what matters, and get the next step ready on my own: the reply, the claim, the research. Nothing leaves without your OK. Ask me anything below, or try a starter.",
     { kind: 'welcome', title: 'Rusuban', actions: ['ask'] },
   );
   setSetting(db, WELCOMED, true);
 }
+
+onTimer('trial.ending', async (timer, { db, config }) => {
+  const endsAt = Number((timer.payload as { endsAt?: number }).endsAt);
+  if (!endsAt || endsAt < clock.now()) return undefined;
+  // In the visitor's own time (their browser's zone, passed in when the trial started).
+  const at = new Date(endsAt).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: config.OWNER_TIMEZONE,
+  });
+  postNote(
+    db,
+    `This trial ends at ${at}, and everything in it is deleted then. Keep this agent with your email to stay: it stops ending and you can sign in anywhere.`,
+    { kind: 'welcome', title: 'Trial ending', href: '/keep', actions: ['open'], tone: 'needs' },
+  );
+  return undefined;
+});
 
 onDrain('notes-backfill', async (ctx) => {
   if (getSetting<boolean>(ctx.db, BACKFILLED)) return 0;

@@ -3,6 +3,7 @@ import type { Db } from '../db/client.ts';
 import { prepEnabled } from '../modules/notes/prep.ts';
 import { overLimit } from '../modules/usage/usage.ts';
 import { gateway } from './gateway.ts';
+import { isCloud } from './mode.ts';
 
 /**
  * Why something can't happen, said once: each condition has one line of copy and the exact fix,
@@ -10,12 +11,12 @@ import { gateway } from './gateway.ts';
  * renders the active ones where they matter instead of hiding things silently.
  */
 
-export type Where = 'home' | 'inbox' | 'rules' | 'settings';
+export type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work';
 
 export interface Condition {
   id: string;
   copy: string;
-  /** `place:/route` opens a screen; `cli:<command>` is run on the owner's Mac. */
+  /** `place:/route` opens a screen; `site:/path` the docs; `cli:<command>` runs on the owner's Mac. */
   fix: string | null;
   fixCopy: string | null;
   where: Where[];
@@ -61,6 +62,20 @@ export const CONDITIONS = {
     where: ['settings'],
     level: 'info',
   },
+  'no-calls': {
+    copy: 'Phone calls need your own agent, with ElevenLabs and a phone number of yours',
+    fix: 'site:/docs/self-hosting',
+    fixCopy: 'Set up your own',
+    where: ['work'],
+    level: 'info',
+  },
+  'no-code': {
+    copy: 'Code tasks need your own agent: they run in a locked workshop beside it',
+    fix: 'site:/docs/self-hosting',
+    fixCopy: 'Set up your own',
+    where: ['work'],
+    level: 'info',
+  },
 } satisfies Record<string, Omit<Condition, 'id'>>;
 
 export async function activeConditions(
@@ -75,6 +90,14 @@ export async function activeConditions(
     ids.push('no-brain');
   if (overLimit(db)) ids.push('monthly-limit');
   if (!prepEnabled(db)) ids.push('prep-off');
-  if (gw && !gw.has('ollama')) ids.push('ollama-off');
-  return ids.map((id) => ({ id, ...(CONDITIONS[id] as Omit<Condition, 'id'>) }));
+  if (gw && !gw.has('ollama') && !isCloud()) ids.push('ollama-off');
+  if (gw && !gw.has('elevenlabs')) ids.push('no-calls');
+  if (!_config.WORKSHOP_URL) ids.push('no-code');
+  return ids.map((id) => {
+    const c = CONDITIONS[id] as Omit<Condition, 'id'>;
+    // A Cloud workspace's owner has no Mac setup to run: the fix there is the docs.
+    return isCloud() && c.fix?.startsWith('cli:')
+      ? { id, ...c, fix: null, fixCopy: null }
+      : { id, ...c };
+  });
 }

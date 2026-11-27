@@ -21,6 +21,7 @@ import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
 import { LogoTile } from '@/components/logo-tile';
+import { TrialGate, TrialPill } from '@/components/trial';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
@@ -48,7 +49,11 @@ export default function WebTabsLayout() {
   if (status === 'unpaired') return <Redirect href="/welcome" />;
   // A watch-only device reads only the live view; the owner screens would answer 403.
   if (role === 'viewer') return <Redirect href="/viewer" />;
-  return <Shell />;
+  return (
+    <TrialGate>
+      <Shell />
+    </TrialGate>
+  );
 }
 
 /** Below this width (a phone browser) the sidebar gives way to a top bar and bottom tabs. */
@@ -209,6 +214,7 @@ function Shell() {
               >
                 <Search size={16} color="#A3A3A3" />
               </Pressable>
+              <TrialPill />
               <AgentPill state="awake" />
             </View>
           </View>
@@ -227,6 +233,7 @@ function Shell() {
                   ⌘K
                 </Text>
               </Pressable>
+              <TrialPill />
               <AgentPill state="awake" />
             </View>
           </View>

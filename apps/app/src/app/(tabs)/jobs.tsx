@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DottedCanvas } from '@/components/canvas';
+import { ConditionBanners } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
@@ -77,6 +78,7 @@ export default function JobsScreen() {
             </Text>
           </Text>
           <NewRow onScan={() => scan.mutate()} />
+          <ConditionBanners where="work" info />
 
           <View className="flex-row gap-3">
             <Stat label="Owed to you" value={owed?.main ?? '—'} more={owed?.more} />

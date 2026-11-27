@@ -1,62 +1,130 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
+import { ArrowRight, QrCode, Sparkles, Terminal } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Mark } from '@/components/brand/mark';
-import { DottedCanvas } from '@/components/canvas';
+import { AuthFrame } from '@/components/auth-frame';
 import { LogoTile } from '@/components/logo-tile';
-import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { cn } from '@/lib/cn';
 import { openSite } from '@/lib/site';
 
 const WORKS_WITH = [
   ['gmail', 'Gmail'],
   ['google-calendar', 'Calendar'],
   ['google-drive', 'Drive'],
+  ['slack', 'Slack'],
   ['box', 'Box'],
   ['github', 'GitHub'],
-  ['elevenlabs', 'ElevenLabs'],
 ] as const;
 
-/** Welcome: connect your own agent, or watch Abu's live (viewer mode, C17). */
+const DOORS: {
+  title: string;
+  line: string;
+  icon: typeof Sparkles;
+  href?: Href;
+  site?: string;
+  primary?: boolean;
+}[] = [
+  {
+    title: 'Try it now',
+    line: 'Your own agent for 24 hours. No sign-up, no keys.',
+    icon: Sparkles,
+    href: '/try',
+    primary: true,
+  },
+  {
+    title: 'Connect my agent',
+    line: 'Scan the QR code your setup printed, or open its link.',
+    icon: QrCode,
+    href: '/connect',
+  },
+  {
+    title: 'Set up my own',
+    line: 'Run it on a Sprite in your Fly.io account.',
+    icon: Terminal,
+    site: '/docs/self-hosting',
+  },
+];
+
+/**
+ * The front door, the same for everyone (visitors, judges, developers, the owner): try an agent
+ * of your own now, connect the one your setup made, or set one up; and sign in with email to an
+ * agent you already have.
+ */
 export default function Welcome() {
   return (
-    <DottedCanvas>
-      <SafeAreaView className="flex-1">
-        <View className="mx-auto w-full max-w-[520px] flex-1 justify-center gap-8 px-6">
-          <Mark size={64} />
-          <View className="gap-3">
-            <Text className="font-sans-medium text-[40px] leading-[44px] text-muted">
-              Your agent,{'\n'}
-              <Text className="font-sans-medium text-[40px] leading-[44px] text-ink">
-                on its own computer
-              </Text>
-            </Text>
-            <Text className="text-[17px] leading-6 text-muted">
-              It reads your inbox and calendar, chases money owed to you, calls businesses and runs
-              errands — and never acts without your OK.
-            </Text>
-          </View>
-          <View className="flex-row flex-wrap gap-2">
-            {WORKS_WITH.map(([slug, name]) => (
-              <LogoTile key={slug} slug={slug} name={name} size={44} />
-            ))}
-          </View>
-          <View className="gap-3">
-            <Button size="lg" onPress={() => router.push('/connect')}>
-              <Text>Connect my agent</Text>
-            </Button>
-            <Button size="lg" variant="outline" onPress={() => router.push('/viewer')}>
-              <Text>Watch Abu's agent live</Text>
-            </Button>
+    <AuthFrame>
+      <View className="gap-3">
+        <Text className="font-sans-medium text-[34px] leading-[40px] text-muted">
+          Your own agent,{'\n'}
+          <Text className="font-sans-medium text-[34px] leading-[40px] text-ink">
+            on its own computer
+          </Text>
+        </Text>
+        <Text className="text-[16px] leading-6 text-muted">
+          It reads what you connect, tells you what matters, and gets the next step ready. Nothing
+          leaves without your OK.
+        </Text>
+      </View>
+      <View className="flex-row flex-wrap gap-2">
+        {WORKS_WITH.map(([slug, name]) => (
+          <LogoTile key={slug} slug={slug} name={name} size={38} />
+        ))}
+      </View>
+      <View className="gap-2.5">
+        {DOORS.map((d) => {
+          const Icon = d.icon;
+          return (
             <Pressable
-              onPress={() => openSite('/docs')}
-              className="items-center py-2 active:opacity-70"
+              key={d.title}
+              onPress={() => (d.href ? router.push(d.href) : d.site ? openSite(d.site) : null)}
+              accessibilityRole="button"
+              className={cn(
+                'flex-row items-center gap-4 rounded-[20px] border p-4 active:opacity-90',
+                d.primary
+                  ? 'border-primary bg-primary'
+                  : 'border-line bg-surface web:hover:border-muted',
+              )}
             >
-              <Text className="text-[14px] text-primary">What is Rusuban? Read the docs →</Text>
+              <View
+                className={cn(
+                  'h-11 w-11 items-center justify-center rounded-tile',
+                  d.primary ? 'bg-white/15' : 'bg-primary/10',
+                )}
+              >
+                <Icon size={20} color={d.primary ? '#FFFFFF' : '#097BFF'} strokeWidth={2.2} />
+              </View>
+              <View className="flex-1 gap-0.5">
+                <Text
+                  className={cn(
+                    'font-sans-semibold text-[16px]',
+                    d.primary ? 'text-primary-ink' : 'text-ink',
+                  )}
+                >
+                  {d.title}
+                </Text>
+                <Text
+                  className={cn(
+                    'text-[13.5px] leading-5',
+                    d.primary ? 'text-primary-ink/80' : 'text-muted',
+                  )}
+                >
+                  {d.line}
+                </Text>
+              </View>
+              <ArrowRight size={18} color={d.primary ? '#FFFFFF' : '#A3A3A3'} />
             </Pressable>
-          </View>
-        </View>
-      </SafeAreaView>
-    </DottedCanvas>
+          );
+        })}
+      </View>
+      <View className="flex-row flex-wrap items-center gap-x-1.5">
+        <Text className="text-[14px] text-muted">Have an agent already?</Text>
+        <Pressable onPress={() => router.push('/sign-in')} hitSlop={8}>
+          <Text className="font-sans-medium text-[14px] text-primary">Sign in with email</Text>
+        </Pressable>
+      </View>
+      <Pressable onPress={() => openSite('/docs')} className="self-start active:opacity-70">
+        <Text className="text-[13px] text-muted">What is Rusuban? Read the docs →</Text>
+      </Pressable>
+    </AuthFrame>
   );
 }

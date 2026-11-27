@@ -97,7 +97,9 @@ export function normaliseAgentUrl(input: string): string | null {
   try {
     const u = new URL(raw.includes('://') ? raw : `https://${raw}`);
     if (u.protocol !== 'https:' && u.hostname !== 'localhost') return null;
-    return `${u.protocol}//${u.host}`;
+    // A Rusuban Cloud workspace lives under the hub's address: /w/<id> is part of it.
+    const ws = u.pathname.match(/^\/w\/[a-z0-9]{4,40}/)?.[0] ?? '';
+    return `${u.protocol}//${u.host}${ws}`;
   } catch {
     return null;
   }

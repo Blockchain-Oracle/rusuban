@@ -15,6 +15,7 @@ import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
 import { STARTERS, starterText, Thread, toUi, useHistory } from '@/components/thread/thread';
+import { TrialPill, TryInboxCard } from '@/components/trial';
 import { Text } from '@/components/ui/text';
 import { usePendingApprovals, verbOf } from '@/lib/approvals';
 import { greeting } from '@/lib/format';
@@ -87,7 +88,10 @@ function HomeHeader() {
     <View className="gap-4 pt-6">
       {Platform.OS !== 'web' ? (
         <View className="flex-row items-center justify-between">
-          <AgentPill state={needs.isError ? 'offline' : 'awake'} />
+          <View className="flex-row items-center gap-2">
+            <AgentPill state={needs.isError ? 'offline' : 'awake'} />
+            <TrialPill />
+          </View>
           <View className="flex-row items-center gap-2">
             <Pressable
               onPress={() => router.push('/threads')}
@@ -117,6 +121,7 @@ function HomeHeader() {
         </Text>
       </Text>
       <ConditionBanners where="home" />
+      <TryInboxCard />
       {waiting.length || groups.length ? (
         <View className="flex-row flex-wrap gap-2">
           {waiting.length ? (

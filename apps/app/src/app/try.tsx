@@ -1,0 +1,135 @@
+import { router } from 'expo-router';
+import { Check } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { AuthFrame } from '@/components/auth-frame';
+import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
+import { ApiError } from '@/lib/api';
+import { startTrial } from '@/lib/cloud';
+import { useSession } from '@/lib/session';
+import { openSite } from '@/lib/site';
+
+const STEPS = [
+  'Giving your agent its own space on a Sprite',
+  'Starting it',
+  'Connecting its services: AI, search, a browser, email',
+  'Ready',
+];
+/** Steps tick on while the hub works (usually 2–4 s; up to ~20 s when nothing is warm). */
+const STEP_MS = 900;
+
+type Failure = { title: string; line: string; retry: boolean } | null;
+
+const FAILURES: Record<string, Failure> = {
+  too_many_from_here: {
+    title: 'Too many trials from here today',
+    line: 'Each address can start three a day. Set up your own, or come back tomorrow.',
+    retry: false,
+  },
+  trials_full: {
+    title: 'Trials are full right now',
+    line: 'Every trial slot is in use. Try again in a minute.',
+    retry: true,
+  },
+};
+
+/** Try it now: a real agent of your own, started on Rusuban Cloud while the steps tick by. */
+export default function Try() {
+  const { adopt } = useSession();
+  const [step, setStep] = useState(0);
+  const [failed, setFailed] = useState<Failure>(null);
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
+
+  useEffect(() => {
+    if (started.current === attempt) return;
+    started.current = attempt;
+    setFailed(null);
+    setStep(0);
+    const tick = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 2)), STEP_MS);
+    void (async () => {
+      try {
+        const t = await startTrial();
+        await adopt({ url: t.agentUrl, token: t.token });
+        clearInterval(tick);
+        setStep(STEPS.length - 1);
+        setTimeout(() => router.replace('/'), 500);
+      } catch (err) {
+        clearInterval(tick);
+        setFailed(
+          (err instanceof ApiError ? FAILURES[err.code] : null) ?? {
+            title: "Couldn't start your agent",
+            line: 'Rusuban Cloud didn’t answer. Check your connection and try again.',
+            retry: true,
+          },
+        );
+      }
+    })();
+    return () => clearInterval(tick);
+  }, [attempt, adopt]);
+
+  return (
+    <AuthFrame>
+      <View className="gap-2">
+        <Text className="font-sans-medium text-[30px] leading-9 text-muted">
+          Starting{' '}
+          <Text className="font-sans-medium text-[30px] leading-9 text-ink">your agent</Text>
+        </Text>
+        <Text className="text-[15px] leading-6 text-muted">
+          It's yours for 24 hours. Keep it with your email any time.
+        </Text>
+      </View>
+      <View className="gap-1 rounded-card border border-line bg-surface p-3">
+        {STEPS.map((s, i) => {
+          const done = i < step || (i === step && i === STEPS.length - 1);
+          const now = i === step && !done && !failed;
+          if (i > step) return null;
+          return (
+            <Animated.View
+              key={s}
+              entering={FadeInDown.duration(260)}
+              className="flex-row items-center gap-3 rounded-tile px-2 py-2.5"
+            >
+              <View className="h-6 w-6 items-center justify-center">
+                {done ? (
+                  <View className="h-6 w-6 items-center justify-center rounded-full bg-success">
+                    <Check size={14} color="#FFFFFF" strokeWidth={2.8} />
+                  </View>
+                ) : now ? (
+                  <ActivityIndicator size="small" color="#097BFF" />
+                ) : (
+                  <View className="h-2 w-2 rounded-full bg-muted" />
+                )}
+              </View>
+              <Text className={done || now ? 'text-[15px] text-ink' : 'text-[15px] text-muted'}>
+                {s}
+              </Text>
+            </Animated.View>
+          );
+        })}
+      </View>
+      {failed ? (
+        <View className="gap-3 rounded-card border border-line bg-surface p-5">
+          <Text className="font-sans-semibold text-[16px] text-ink">{failed.title}</Text>
+          <Text className="text-[14px] leading-5 text-muted">{failed.line}</Text>
+          {failed.retry ? (
+            <Button onPress={() => setAttempt((a) => a + 1)}>
+              <Text>Try again</Text>
+            </Button>
+          ) : null}
+          <Button variant="outline" onPress={() => openSite('/docs/self-hosting')}>
+            <Text>Set up my own</Text>
+          </Button>
+        </View>
+      ) : null}
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
+        className="self-start py-1 active:opacity-70"
+      >
+        <Text className="text-[14px] text-muted">← Back</Text>
+      </Pressable>
+    </AuthFrame>
+  );
+}

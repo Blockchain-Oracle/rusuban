@@ -38,6 +38,8 @@ interface SessionValue {
   /** 'viewer' devices only read the agent's public view; every owner screen is closed to them. */
   role: DeviceView['role'] | null;
   pair: (input: { url: string; code: string; name: string }) => Promise<void>;
+  /** A device token the Cloud hub handed over (Try it now, or sign in with email). */
+  adopt: (input: { url: string; token: string }) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -102,9 +104,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus('paired');
   }, []);
 
+  const adopt = useCallback(async (input: { url: string; token: string }) => {
+    const url = normaliseAgentUrl(input.url);
+    if (!url) throw new ApiError(400, 'bad_url');
+    const saved = { url, token: input.token };
+    const me = await api<{ device: DeviceView }>(saved, '/api/whoami');
+    await Promise.all([
+      secure.set(KEY_URL, url),
+      secure.set(KEY_TOKEN, input.token),
+      secure.set(KEY_ROLE, me.device.role),
+    ]);
+    setAgent(saved);
+    setDevice(me.device);
+    setRole(me.device.role);
+    setStatus('paired');
+  }, []);
+
   const value = useMemo(
-    () => ({ status, agent, device, role, pair, signOut }),
-    [status, agent, device, role, pair, signOut],
+    () => ({ status, agent, device, role, pair, adopt, signOut }),
+    [status, agent, device, role, pair, adopt, signOut],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
