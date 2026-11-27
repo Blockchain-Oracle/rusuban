@@ -88,8 +88,14 @@ const TONE: Record<NonNullable<NoteData['tone']>, { dot: string; word: string } 
   info: null,
 };
 
-const clock = (at: number) =>
-  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** The time it happened; older than today it carries the day too ("Wed 14:43"). */
+const clock = (at: number) => {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return at >= new Date().setHours(0, 0, 0, 0)
+    ? time
+    : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+};
 
 function NoteIcon({ note }: { note: NoteData }) {
   const src = note.source ? SOURCE_LOGO[note.source as keyof typeof SOURCE_LOGO] : undefined;
