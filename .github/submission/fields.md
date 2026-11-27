@@ -20,11 +20,11 @@ Rusuban
 
 ## 5. What does your agent do? A sentence or two is perfect.
 
-Rusuban is a personal agent that lives on its own Fly.io Sprite and handles what needs you: it sorts your mail, calendar and Slack with Jev, finds refunds you're owed, calls businesses, runs web errands and watchers, and turns "fix this in my repo" into a pull request. Nothing leaves without your OK: each email, call, checkout or pull request waits on a card you can edit, approve or undo (calls, money and deletes always do), and every API key stays in a Sprites connector, never on the Sprite.
+Rusuban is a personal agent that lives on its own Fly.io Sprite and handles what needs you: it sorts your mail, calendar and Slack with Jev, finds refunds you're owed, calls businesses, researches questions with quotes it checks word for word, runs web errands and watchers, and turns "fix this in my repo" into a pull request. Nothing leaves without your OK: each email, call, checkout or pull request waits on a card you can edit, approve or undo (calls, money and deletes always do), and every API key stays in a Sprites connector, never on the Sprite.
 
 ## 6. Which Sprites connector (or connectors) did you use?
 
-TypeSafe (Jev), Pinecone, Box, OpenAI, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio (Gmail, Calendar, Drive). Ollama, Anthropic and Gemini are supported as the brain too.
+TypeSafe (Jev), Pinecone, Box, Ollama, OpenAI, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio (Gmail, Calendar, Drive). Anthropic and Gemini are supported as the brain too.
 
 ## 7. Link to your code
 
@@ -42,9 +42,9 @@ https://rusuban.xyz/live
 
 ## 10. Is there anything else you'd like the judges to know?
 
-You can try it without an account. Open https://rusuban.xyz/live (or the app at https://app.rusuban.xyz and choose "Watch Abu's agent live") to see my own agent working right now, redacted by the agent itself. Email the address on that page: Jev sorts your message, the agent drafts a reply, and the reply waits for my OK before it reaches you.
+You can try it without an account, two ways. "Try it free" at https://app.rusuban.xyz/try gives you an agent of your own on Rusuban Cloud in a few seconds, for 24 hours, with no sign-up: connect Gmail, ask it to research something, attach a PDF. Or open https://rusuban.xyz/live to see my own agent working right now, redacted by the agent itself; email the address on that page, and the reply it drafts waits for my OK before it reaches you.
 
-How it uses the partners: Jev makes every judgement call (does this need you, is this money owed, does a watched page match, did your own words ask for this action). Pinecone holds memory, one namespace per source, so "disconnect and forget" deletes a whole namespace. Box keeps each refund case's evidence, the ledger of everything sent, and the manifest that lets Rewind restore a Sprite checkpoint without sending anything twice. Ollama is a full brain option through its connector.
+How it uses the partners: Jev makes every judgement call (does this need you, is this money owed, does a watched page match, did your own words ask for this action). Pinecone holds memory, one namespace per source, so "disconnect and forget" deletes a whole namespace. Box keeps each refund case's evidence, the ledger of everything sent, and the manifest that lets Rewind restore a Sprite checkpoint without sending anything twice. Ollama writes the drafts I review and takes over by itself if the main model provider runs out of credit.
 
 How it uses Sprites: two Sprites per install. The agent sleeps between requests and wakes on a signed QStash tick every 5 minutes; each unit of work holds a Tasks API lease so the Sprite stays awake while it works; every deploy saves a checkpoint. Code from your repos runs on a second, locked-down Sprite with no GitHub or mail access, and the agent opens the pull request only after you approve the diff.
 
@@ -61,5 +61,6 @@ Anyone can run their own with one command on a Mac: curl -fsSL https://rusuban.x
 | Link to the demo | Live page ready now; the video still to be recorded ([script](demo-script.md)) |
 | Public post tagging @flydotio, with a short demo | Draft in [post.md](post.md); you post it |
 | The form | Text above; you submit it |
-| Web app, Android APK, docs | Live |
+| Web app, Rusuban Cloud trials, Android APK, docs | Live |
+| Mac app (Apple silicon) | On https://rusuban.xyz/download; notarizing waits on the Developer ID certificate |
 | iPhone TestFlight public link | Waiting on Apple's beta review |

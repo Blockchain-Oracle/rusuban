@@ -9,9 +9,11 @@
 </p>
 
 <h1 align="center">Rusuban · 留守番</h1>
-<p align="center">Everything that needs you, handled by your own agent.<br/>It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and nothing leaves without your OK.</p>
+<p align="center">Everything that needs you, handled by your own agent.<br/>It sorts your mail, chases refunds, calls businesses, researches with quotes it checks, runs errands and writes code, and nothing leaves without your OK.</p>
 
 <p align="center">
+  <a href="https://app.rusuban.xyz/try"><b>Try it free</b></a>
+  &nbsp;·&nbsp;
   <a href="https://app.rusuban.xyz"><b>Open the app</b></a>
   &nbsp;·&nbsp;
   <a href="https://rusuban.xyz/live"><b>Watch it live</b></a>
@@ -23,7 +25,7 @@
   <a href="https://rusuban.xyz/setup"><b>Set up your own</b></a>
 </p>
 
-Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no provider API key sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. You use it from the web, an iPhone or an Android phone.
+Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no provider API key sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. You use it from the web, an iPhone, an Android phone or the Mac. To try it without setting anything up, **Rusuban Cloud** gives you your own agent for 24 hours, no sign-up.
 
 Built for **Fly.io Hacksgiving 2026**. Jump to [how Rusuban meets the hackathon](#how-rusuban-meets-the-hackathon).
 
@@ -54,7 +56,7 @@ Rusuban is your own agent on its own computer. It reads what you connect, sorts 
   </a>
 </p>
 
-The same card shape guards everything outward: an email reply, a calendar change, a phone call, a web errand's checkout, a pull request, a published mini-app.
+The same card shape guards everything outward: an email reply, a calendar change, a phone call, a web errand's checkout, a pull request, a published live page.
 
 | Who decides | What happens |
 | --- | --- |
@@ -95,7 +97,7 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
 
 [Open the detailed map](https://rusuban.xyz/docs/architecture) · [Edit the Mermaid source](.github/diagrams/system.mmd)
 
-- **Two Sprites.** `rusuban-agent` runs one Hono service: the HTTP API, a worker and SQLite on the Sprite's own disk. `rusuban-workshop` runs code tasks and mini-app builds with Codex or Claude Code, behind an outbound allowlist, with no GitHub, mail or anything that can send. The agent fetches the repo, sends it over a signed request, and opens the pull request itself after your OK.
+- **Two Sprites.** `rusuban-agent` runs one Hono service: the HTTP API, a worker and SQLite on the Sprite's own disk. `rusuban-workshop` runs code tasks and live-page builds with Codex or Claude Code, behind an outbound allowlist, with no GitHub, mail or anything that can send. The agent fetches the repo, sends it over a signed request, and opens the pull request itself after your OK.
 - **Asleep until it's needed.** One Upstash QStash schedule posts a signed tick every 5 minutes. The agent answers at once, then runs whatever is due: checks, routines, chases, reminders, the morning brief. Any app request wakes it too.
 - **Awake while it works.** Every unit of work holds a Tasks API lease through the Sprite's local socket ([`lease.ts`](packages/sprites/src/lease.ts)), so the Sprite doesn't sleep in the middle of it. If a send is cut short anyway, it becomes **May have run**, never a silent retry.
 - **Rewind without re-sending.** Every deploy saves a Sprite checkpoint. Before a restore, the agent writes a manifest to Box (revoked devices, rule changes, every effect already sent), so nothing goes out twice, and every card still waiting expires instead of running.
@@ -123,12 +125,13 @@ The recorded walkthrough is on its way. Until it lands, the cover opens the real
 | **TypeSafe Jev** | Every judgement call: does a new email, event or message need you, can it wait, how urgent is it; is this money owed; does a watched page match; did your own words ask for this action. | [`jev.ts`](apps/agent/src/integrations/jev.ts) · [`triage.ts`](apps/agent/src/modules/items/triage.ts) · [docs](https://rusuban.xyz/docs/jev) |
 | **Pinecone** | Memory by meaning, one namespace per source. Disconnecting a source deletes its namespace and the items it kept. | [`memory.ts`](apps/agent/src/modules/memory/memory.ts) · [docs](https://rusuban.xyz/docs/pinecone) |
 | **Box** | A folder per money case with the evidence, the append-only ledger of everything sent, Rewind manifests, and Box items in the brief. | [`box.ts`](apps/agent/src/integrations/box.ts) · [`ledger.ts`](apps/agent/src/core/ledger.ts) · [docs](https://rusuban.xyz/docs/box) |
-| **Ollama Cloud** | A full brain option (`glm-5.3`) next to OpenAI, Anthropic and Gemini, through the same AI SDK loop and stall timers. | [`models.ts`](apps/agent/src/brain/models.ts) · [docs](https://rusuban.xyz/docs/models) |
+| **Ollama Cloud** | On the live install it writes the drafts you review, and takes over the whole brain when the main provider is out of credit; it can be the only brain too (`glm-5.3`), through the same AI SDK loop and stall timers. | [`models.ts`](apps/agent/src/brain/models.ts) · [docs](https://rusuban.xyz/docs/models) |
 | **OpenAI · Anthropic · Gemini** | The brain and a fast model from whichever one key you bring; Codex or Claude Code in the workshop. | [`models.ts`](apps/agent/src/brain/models.ts) |
 | **Composio** | Gmail, Calendar and Drive, through a Custom API connector. | [`composio.ts`](apps/agent/src/integrations/composio.ts) |
 | **GitHub · Slack · AgentMail** | Pull requests; mentions and messages in the brief; the agent's own address and the visitor lane. | [`github.ts`](apps/agent/src/integrations/github.ts) · [`slack.ts`](apps/agent/src/modules/items/slack.ts) · [`sources.ts`](apps/agent/src/modules/items/sources.ts) |
 | **ElevenLabs + Twilio** | Phone calls on your own number, with a fixed AI disclosure no brief can change, and the transcript back. | [`elevenlabs.ts`](apps/agent/src/integrations/elevenlabs.ts) · [docs](https://rusuban.xyz/docs/calls) |
-| **Browserbase · Firecrawl · Exa** | A real browser you can watch and take over; page reads for watchers; web search. | [`browserbase.ts`](apps/agent/src/integrations/browserbase.ts) · [`web.ts`](apps/agent/src/integrations/web.ts) |
+| **Browserbase · Firecrawl · Exa** | A real browser you can watch and take over (or one that only looks); page reads for watchers; web search for research. | [`browserbase.ts`](apps/agent/src/integrations/browserbase.ts) · [`web.ts`](apps/agent/src/integrations/web.ts) |
+| **OpenAlex · arXiv** | Open paper indexes for research briefs; public APIs, no key. PDFs are read page by page and every quote is checked against them in code. | [`scholar.ts`](apps/agent/src/integrations/scholar.ts) · [`verify.ts`](apps/agent/src/modules/research/verify.ts) · [docs](https://rusuban.xyz/docs/research) |
 | **Upstash QStash** | The signed 5-minute tick that wakes the agent. Not a connector: it calls the agent. | [`hooks.ts`](apps/agent/src/http/hooks.ts) |
 
 ## How Rusuban meets the hackathon
@@ -138,19 +141,20 @@ Fly.io asked for "a personal agent that lives on a Sprite" that uses "at least o
 | Requirement or partner | How Rusuban meets it | Check it here |
 | --- | --- | --- |
 | **"A personal agent that lives on a Sprite"** | The agent runs as a Sprite service on `rusuban-agent`, sleeps when idle and wakes on a signed tick or any request. A second Sprite, the workshop, runs untrusted code away from your accounts. | [`/health`](https://rusuban-agent-b6w3x.sprites.app/health) · [Watch it live](https://rusuban.xyz/live) · [Sprites docs](https://rusuban.xyz/docs/sprites) |
-| **"At least one Sprites connector"** | Twelve on the live install: OpenAI, TypeSafe, Pinecone, Box, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio. Ollama, Anthropic and Gemini are supported too. No provider API key is on either Sprite. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [Connectors](https://rusuban.xyz/docs/connectors) |
+| **"At least one Sprites connector"** | Thirteen on the live install: OpenAI, Ollama, TypeSafe, Pinecone, Box, GitHub, Slack, AgentMail, ElevenLabs, Browserbase, Firecrawl, Exa, and a Custom API connector for Composio. Anthropic and Gemini are supported too. No provider API key is on either Sprite. | [`gateway.ts`](packages/sprites/src/gateway.ts) · [Connectors](https://rusuban.xyz/docs/connectors) |
 | **Code, demo, a sentence or two** | This repository, the live agent and its demo, and the submission text. | [Demo](#demo-video) · [`.github/submission`](.github/submission/fields.md) |
 | **TypeSafe Jev** | Jev makes every judgement call, including the trust check that decides whether one of your rules may skip a card. | [Jev docs](https://rusuban.xyz/docs/jev) |
 | **Pinecone** | Memory per source namespace; disconnect deletes the namespace. | [Pinecone docs](https://rusuban.xyz/docs/pinecone) · [Memory](https://rusuban.xyz/docs/memory) |
 | **Box** | Case evidence, the send ledger and Rewind manifests. | [Box docs](https://rusuban.xyz/docs/box) · [Rewind](https://rusuban.xyz/docs/rewind) |
-| **Ollama** | A full brain option through the Ollama connector. | [Models](https://rusuban.xyz/docs/models) |
+| **Ollama** | Drafts on the live install, the automatic fallback when another provider is out of credit, and a full brain option. | [Models](https://rusuban.xyz/docs/models) |
 
 ## Proof
 
-The developer's own agent has been running since 25 November 2026. On 26 November its public feed showed 122 things done in a day, 4 cards waiting on the owner (a call, a pull request, a mini-app and an email reply), 3 open money cases worth ₦7,353.33 + $1, a watcher, a web errand and two code tasks.
+The developer's own agent has been running since 25 November 2026. On 27 November its public feed showed 97 things done that day, 5 cards waiting on the owner (two email replies, a call, a pull request and a live page), open money cases, a watcher, a web errand, two code tasks and a research brief.
 
 | What | Where to see it |
 | --- | --- |
+| A research brief: how Fly.io bills a Sprite, running and asleep, with 8 quotes each found word for word in its source by code, saved to the owner's Box | [Research](https://rusuban.xyz/docs/research) |
 | A pull request card: `Blockchain-Oracle/rusuban-playground`, a `/health` route, 2 files +13 −0, `npm test` passed | [Code tasks](https://rusuban.xyz/docs/code-tasks) |
 | A phone call card with the fixed disclosure line | [Phone calls](https://rusuban.xyz/docs/calls) |
 | A watcher that found *A Light in the Attic* at £51.77, under a £60 target | [Errands and watchers](https://rusuban.xyz/docs/errands) |
@@ -162,15 +166,18 @@ The developer's own agent has been running since 25 November 2026. On 26 Novembe
 
 | Surface | What you do there |
 | --- | --- |
-| **Home and the brief** | What needs you, from Gmail, Calendar, Drive, Slack, Box and the agent's inbox, each with a reason; a morning push. [Brief](https://rusuban.xyz/docs/brief) |
-| **Chat** | Ask anything; tool steps show as one live line; cards appear inline. [The app](https://rusuban.xyz/docs/the-app) |
+| **Home** | Your agent's own thread: its notes as things come in, cards waiting for you, the ask box (attach a PDF or text file there); on a wide screen, what waits for you and today's tasks on the right. [The app](https://rusuban.xyz/docs/the-app) |
+| **Inbox and the brief** | What needs you, from Gmail, Calendar, Drive, Slack, Box and the agent's inbox, sorted by Jev; each item in one sentence with one next step (Write a reply, Add it to my calendar…) that starts the chat for you; a morning brief. [Brief](https://rusuban.xyz/docs/brief) |
 | **Approvals** | Every card, with Approve, Edit, Deny, allow this once, in this conversation or always. [Approvals](https://rusuban.xyz/docs/approvals) |
-| **Jobs** | Money back, calls, web errands, watchers, code tasks and mini-apps, with live steps. |
+| **Work** | Money back, research, calls, web errands, watchers, code tasks and live pages, with live steps. |
+| **Research** | A short answer from the web and open papers in which every quote was checked word for word, with its PDF page; saved to Box. [Research](https://rusuban.xyz/docs/research) |
 | **Money back** | Refunds owed, price rises, trials about to bill and double charges, found in 90 days of mail. [Money back](https://rusuban.xyz/docs/money-back) |
-| **Mini-apps** | Small dashboards built from your data, run in a sandbox with no network. [Mini-apps](https://rusuban.xyz/docs/mini-apps) |
+| **Live pages** | Small dashboards built from your data, shown right in the thread, run in a sandbox with no network. [Live pages](https://rusuban.xyz/docs/mini-apps) |
 | **You** | Activity, usage and a monthly limit, routines, memory, connections, rules, devices, the agent and Rewind, settings. [Rules](https://rusuban.xyz/docs/rules) · [Rewind](https://rusuban.xyz/docs/rewind) |
 
-**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/nlOJrYs5YtlhDDshHuzKai6qkO-EAWjlD7S0_aFyL08.apk) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
+**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/uFrLUO28Vvp48Et3s7JiqNV7HW9g3pv3u088V2AKdRA.apk) · [Mac (Apple silicon)](https://rusuban.xyz/download) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
+
+**Try it free.** [Rusuban Cloud](https://app.rusuban.xyz/try) starts an agent of your own in a few seconds, with no sign-up, for 24 hours: connect Gmail and the rest, and keep it with your email if you like it. Each trial is its own agent process with its own folder on the Cloud Sprite; the hub only starts it and passes it its requests, mail and ticks. Calls, code tasks and live pages need your own agent.
 
 ## Set up your own
 
@@ -198,16 +205,19 @@ pnpm --filter @rusuban/site dev     # the site and docs on :3100
 | Folder | What it is |
 | --- | --- |
 | [`apps/agent`](apps/agent) | The agent service on the Sprite: Hono, SQLite, the worker, the brain, the approval engine, every module |
-| [`apps/workshop`](apps/workshop) | The code-task and mini-app runner on the second Sprite |
+| [`apps/workshop`](apps/workshop) | The code-task and live-page runner on the second Sprite |
 | [`apps/app`](apps/app) | The Expo app for web, iPhone and Android |
 | [`apps/site`](apps/site) | The landing page and docs (Next.js + Fumadocs, static) |
+| [`apps/cloud`](apps/cloud) | Rusuban Cloud: the hub on its own Sprite that starts a 24-hour agent per visitor and signs owners in by email |
+| [`apps/desktop`](apps/desktop) | The Mac app (Tauri), with native notifications |
 | [`apps/installer`](apps/installer) | The one-command installer and the release builder |
 | [`packages/sprites`](packages/sprites) | Gateway discovery, Tasks API leases, checkpoints, signed requests |
 | [`packages/shared`](packages/shared) · [`packages/brand`](packages/brand) | Shared constants; logos and design tokens |
 
 ## Honest limits
 
-- The developer's live agent thinks with OpenAI. Ollama, Anthropic and Gemini work through the same code but are not connected on that install.
+- The developer's live agent thinks with OpenAI, with Ollama Cloud writing drafts; if OpenAI runs out of credit, the agent switches to Ollama by itself. Anthropic and Gemini work through the same code but are not connected on that install.
+- Attaching a file works on the web and the Mac; on phones it arrives with the next app build.
 - The iPhone app waits on Apple's beta review for its public TestFlight link; the web app and the Android APK work today.
 - Shopping stops at checkout. You pay in the live browser yourself.
 - If you sign Codex in with a ChatGPT plan, that sign-in is kept on the workshop Sprite; API keys always stay in connectors.

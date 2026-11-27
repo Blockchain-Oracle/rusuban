@@ -1,7 +1,7 @@
 # Rusuban · 留守番
 
 **Everything that needs you, handled by your own agent.**
-It sorts your mail, chases refunds, calls businesses, runs errands and writes code, and nothing leaves without your OK.
+It sorts your mail, chases refunds, calls businesses, researches with quotes it checks, runs errands and writes code, and nothing leaves without your OK.
 
 Built for Fly.io Hacksgiving 2026: a personal agent that lives on a Fly.io Sprite and reaches every account through Sprites connectors.
 
@@ -28,19 +28,20 @@ Rusuban is your own agent on its own computer, a Fly.io Sprite. It reads what yo
 
 <p align="center"><img src="../assets/captures/case-detail.png" width="960" alt="A money-back case for Google Play: Refund owed ₦253.33, evidence in Box, Call them" /></p>
 
-The same card guards an email reply, a calendar change, a phone call, a web errand's checkout, a pull request and a published mini-app. Money, calls, deletes, new recipients, errands, pull requests and publishing always ask; anything else skips its card only under a rule you confirmed on a second device. Emails wait 20 seconds after you approve, so Undo still cancels them.
+The same card guards an email reply, a calendar change, a phone call, a web errand's checkout, a pull request and a published live page. Money, calls, deletes, new recipients, errands, pull requests and publishing always ask; anything else skips its card only under a rule you confirmed on a second device. Emails wait 20 seconds after you approve, so Undo still cancels them.
 
 ## What it does
 
-- **Brief and Needs you:** Gmail, Calendar, Drive, Slack, Box and its own inbox, sorted by Jev, each with a reason, and a morning push.
+- **Home and Inbox:** Home is your agent's own thread, where its notes arrive. Gmail, Calendar, Drive, Slack, Box and its own inbox are sorted by Jev; each item that needs you comes as one sentence with one next step ("Write a reply") that starts the chat for you; a morning brief.
 - **Money back:** refunds owed, price rises, trials about to bill and double charges, found in 90 days of mail, with evidence in Box.
 - **Phone calls:** on your own Twilio number through ElevenLabs, with a fixed AI disclosure no brief can change, and the transcript back.
 - **Errands and watchers:** a real browser you can watch and take over, stopping at checkout; page watchers for price drops and restocks.
 - **Code tasks:** "add a /health route to my repo": a coding agent works on a second, locked-down Sprite; you read the diff and approve a draft pull request.
-- **Mini-apps:** small dashboards from your own data, run in a sandbox with no network.
+- **Research:** a short answer from the web and open papers (OpenAlex, arXiv) in which every quote was found word for word in its source by code, with its PDF page; saved to Box. Attach a PDF in any thread and ask about it.
+- **Live pages:** small dashboards from your own data, shown right in the thread, run in a sandbox with no network.
 - **Memory, rules, routines, activity, usage, devices and Rewind,** all on the You screen.
 
-It runs on the web, an iPhone and an Android phone.
+It runs on the web, an iPhone, an Android phone and the Mac.
 
 ## How it works
 
@@ -58,10 +59,11 @@ It runs on the web, an iPhone and an Android phone.
 | **TypeSafe Jev** | Every judgement call: does this need you, how urgent, is this money owed, does a watched page match, did your own words ask for this action. |
 | **Pinecone** | Memory by meaning, one namespace per source; disconnect and forget deletes the namespace. |
 | **Box** | Case evidence, the ledger of everything sent, and Rewind manifests. |
-| **Ollama** | A full brain option through the Ollama connector, next to OpenAI, Anthropic and Gemini. |
+| **Ollama** | Writes the drafts you review, takes over when the main model provider is out of credit, and can be the whole brain. |
 
 ## Try it
 
+- **Try it free, no sign-up:** https://app.rusuban.xyz/try (your own agent on Rusuban Cloud for 24 hours)
 - **Watch it live:** https://rusuban.xyz/live (email the address there and watch the reply wait for my OK)
 - **The app:** https://app.rusuban.xyz
 - **Docs:** https://rusuban.xyz/docs
@@ -69,4 +71,4 @@ It runs on the web, an iPhone and an Android phone.
 
 ## Limits
 
-My live agent thinks with OpenAI; Ollama, Anthropic and Gemini work through the same code but aren't connected on that install. The iPhone app waits on Apple's beta review for its public TestFlight link. Shopping stops at checkout: you pay in the live browser yourself.
+My live agent thinks with OpenAI, with Ollama writing drafts and taking over if OpenAI runs out of credit; Anthropic and Gemini work through the same code but aren't connected on that install. Attaching files on phones arrives with the next app build. The iPhone app waits on Apple's beta review for its public TestFlight link. Shopping stops at checkout: you pay in the live browser yourself.
