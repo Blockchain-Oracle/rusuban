@@ -4,7 +4,7 @@ import { acquireLease, type GatewayClient } from '@rusuban/sprites';
 import { generateText, type LanguageModel, Output } from 'ai';
 import { desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { loadBrain } from '../../brain/models.ts';
+import { isOutOfCredit, loadBrain } from '../../brain/models.ts';
 import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
@@ -357,27 +357,21 @@ async function run(db: Db, config: Config, id: string, log: (m: string) => void)
     reportJob(db, {
       kind: 'research',
       source: 'web',
-      title: job.question.slice(0, 80),
-      text: `Research ready: ${brief.answer.split(/(?<=\.)\s/)[0] ?? brief.answer} (${brief.findings.length} quotes checked against ${usable.length} sources.)`,
+      title: job.question.slice(0, 140),
+      text: `Research ready: ${lead(brief.answer)} (${brief.findings.length} quotes checked against ${usable.length} sources.)`,
       href: `/research/${id}`,
       tone: 'good',
       conversationId: job.conversationId,
     });
   } catch (err) {
     log(`[research] ${id}: ${String(err)}`);
-    update(db, id, {
-      status: 'failed',
-      error: String(err)
-        .replace(/^Error:\s*/, '')
-        .slice(0, 300),
-    });
+    const why = plainFailure(err);
+    update(db, id, { status: 'failed', error: why });
     reportJob(db, {
       kind: 'research',
       source: 'web',
-      title: job.question.slice(0, 80),
-      text: `Research stopped: ${String(err)
-        .replace(/^Error:\s*/, '')
-        .slice(0, 160)}`,
+      title: job.question.slice(0, 140),
+      text: `Research stopped: ${why}`,
       href: `/research/${id}`,
       tone: 'bad',
       conversationId: job.conversationId,
@@ -385,6 +379,28 @@ async function run(db: Db, config: Config, id: string, log: (m: string) => void)
   } finally {
     await lease?.release().catch(() => undefined);
   }
+}
+
+/** The answer's opening for a note: its first sentence, or two when the first is a bare "No." */
+export function lead(answer: string): string {
+  const sentences = answer.trim().split(/(?<=[.!?])\s+/);
+  const first = sentences[0] ?? answer;
+  return first.length < 40 && sentences[1] ? `${first} ${sentences[1]}` : first;
+}
+
+/** Why a research job stopped, in words the owner can act on (the raw error goes to the log). */
+export function plainFailure(err: unknown): string {
+  const raw = String(err);
+  if (isOutOfCredit(err) || /no credits|insufficient_quota|exceeded your current quota/i.test(raw))
+    return 'The AI model account it runs on is out of credit, and no other model was connected to take over.';
+  if (/NoObjectGenerated|could not parse/i.test(raw))
+    return "The model's answer came back in a shape it couldn't read. Trying again usually works.";
+  if (/timeout|timed out|aborted/i.test(raw))
+    return 'It took too long and was stopped. Try a narrower question.';
+  if (/No model or connectors/i.test(raw)) return 'No AI model is connected to this agent yet.';
+  if (/No sources came back|None of the sources could be read/.test(raw))
+    return raw.replace(/^Error:\s*/, '');
+  return 'Something went wrong while it was researching. Trying again usually works.';
 }
 
 const BOX_SETTING = 'box.research';

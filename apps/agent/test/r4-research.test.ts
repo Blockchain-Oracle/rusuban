@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { relevantText } from '../src/modules/research/passages.ts';
+import { lead, plainFailure } from '../src/modules/research/research.ts';
 import { findQuote, normalize } from '../src/modules/research/verify.ts';
 
 test('a quote matches despite curly quotes, dashes, spacing and markdown', () => {
@@ -95,4 +96,29 @@ test('PDF passages keep their page markers', () => {
   ];
   const out = relevantText('How does sleep deprivation affect memory recall?', { pages }, 5_000);
   assert.match(out, /\[page 3\]\n\nSleep deprivation reduced recall/);
+});
+
+test('notes say why research stopped in plain words, and lead with more than a bare "No."', () => {
+  assert.match(
+    plainFailure(
+      new Error(
+        'AI_RetryError: Failed after 2 attempts. Last error: AI_APICallError: You have no credits remaining.',
+      ),
+    ),
+    /out of credit/,
+  );
+  assert.doesNotMatch(
+    plainFailure(new Error('AI_NoObjectGeneratedError: No object generated')),
+    /AI_/,
+  );
+  assert.equal(
+    lead('No. In the trial, continuous restriction lost more. More text.'),
+    'No. In the trial, continuous restriction lost more.',
+  );
+  assert.equal(
+    lead(
+      'Intermittent fasting led to slightly more weight loss in short trials. Long ones showed none.',
+    ),
+    'Intermittent fasting led to slightly more weight loss in short trials.',
+  );
 });
