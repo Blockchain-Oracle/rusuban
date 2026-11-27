@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Platform, View } from 'react-native';
 import { type Agent, ApiError, api, normaliseAgentUrl } from './api';
+import { forgetCache } from './query';
 import { secure } from './storage';
 
 /**
@@ -52,6 +53,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<DeviceView['role'] | null>(null);
 
   const signOut = useCallback(async () => {
+    await forgetCache();
     await Promise.all([secure.remove(KEY_URL), secure.remove(KEY_TOKEN), secure.remove(KEY_ROLE)]);
     setAgent(null);
     setDevice(null);
@@ -86,6 +88,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const pair = useCallback(async (input: { url: string; code: string; name: string }) => {
     const url = normaliseAgentUrl(input.url);
     if (!url) throw new ApiError(400, 'bad_url');
+    await forgetCache();
     const res = await api<{ token: string; device: DeviceView }>({ url, token: null }, '/pair', {
       body: {
         code: input.code,
@@ -109,6 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!url) throw new ApiError(400, 'bad_url');
     const saved = { url, token: input.token };
     const me = await api<{ device: DeviceView }>(saved, '/api/whoami');
+    await forgetCache();
     await Promise.all([
       secure.set(KEY_URL, url),
       secure.set(KEY_TOKEN, input.token),

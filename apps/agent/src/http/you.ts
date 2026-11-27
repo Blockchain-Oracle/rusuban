@@ -636,6 +636,10 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     const others = listDevices(db).filter(
       (d) => !d.revokedAt && d.role === 'owner' && d.id !== me.id,
     );
+    // Rusuban Cloud: another device joins by signing in with the agent's email (a trial keeps
+    // it first); there is no Mac setup to make a code on.
+    if (config.MODE === 'cloud' && others.length === 0)
+      return c.json({ signIn: true, kept: config.WORKSPACE_KIND === 'kept' });
     if (others.length === 0)
       // Only one owner device: the card could never be confirmed. Pair from the Mac instead.
       return c.json({

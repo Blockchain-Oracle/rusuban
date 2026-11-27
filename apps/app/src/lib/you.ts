@@ -472,6 +472,9 @@ export function useAddDevice() {
         card?: { id: string };
         needsMac?: boolean;
         command?: string;
+        /** Rusuban Cloud: sign in on the other device with the email (keep the trial first). */
+        signIn?: boolean;
+        kept?: boolean;
       }>(agent, '/api/devices/add', { body: b }),
   });
 }

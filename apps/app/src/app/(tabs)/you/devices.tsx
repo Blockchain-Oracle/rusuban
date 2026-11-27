@@ -145,6 +145,15 @@ function AddDevice() {
             <Pill label="Open the card" onPress={() => router.push(`/approval/${r.card?.id}`)} />
           ) : null}
         </View>
+      ) : r?.signIn ? (
+        <View className="gap-2">
+          <Note>
+            {r.kept
+              ? 'On your phone or another computer, open Rusuban and choose Sign in with email. Use the email you kept this agent with.'
+              : 'Keep this agent with your email first. Then open Rusuban on your phone and sign in with that email.'}
+          </Note>
+          {r.kept ? null : <Pill label="Keep this agent" onPress={() => router.push('/keep')} />}
+        </View>
       ) : r?.needsMac ? (
         <View className="gap-2">
           <Note>

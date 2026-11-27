@@ -3,7 +3,7 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
-import { type Agent, api } from './api';
+import { type Agent, api, normaliseAgentUrl } from './api';
 
 /**
  * Expo push on iOS/Android. The token goes to the agent; a tap on a notification
@@ -64,13 +64,8 @@ const ITEM_ID = /^[a-z]+:[\w.:@-]{1,200}$/;
 /** Responses already handled in this app run (kept across agent switches). */
 const seen = new Set<string>();
 
-const originOf = (url: unknown) => {
-  try {
-    return typeof url === 'string' ? new URL(url).origin : null;
-  } catch {
-    return null;
-  }
-};
+/** The agent's full address (a Cloud workspace is a path on the hub's host: /w/<id>). */
+const addressOf = (url: unknown) => (typeof url === 'string' ? normaliseAgentUrl(url) : null);
 
 /**
  * Opens the screen a notification points at (including the one that launched the app), and
@@ -88,7 +83,7 @@ export function routePushTaps(agent: Agent | null): () => void {
     Notifications.clearLastNotificationResponse();
     const data = r.notification.request.content.data ?? {};
     // Reply and Done act only on the agent that sent the notification.
-    const mine = originOf(data.agent) === originOf(agent.url);
+    const mine = addressOf(data.agent) !== null && addressOf(data.agent) === addressOf(agent.url);
     const itemId =
       mine && typeof data.itemId === 'string' && ITEM_ID.test(data.itemId) ? data.itemId : null;
     if (agent && itemId && r.actionIdentifier === 'done') {

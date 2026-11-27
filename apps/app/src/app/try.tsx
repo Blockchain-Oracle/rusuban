@@ -42,6 +42,15 @@ export default function Try() {
   const [failed, setFailed] = useState<Failure>(null);
   const [attempt, setAttempt] = useState(0);
   const started = useRef(-1);
+  // A trial the hub already made for us: a retry signs it in again instead of making another.
+  const handoff = useRef<{ agentUrl: string; token: string } | null>(null);
+  const alive = useRef(true);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (started.current === attempt) return;
@@ -51,13 +60,16 @@ export default function Try() {
     const tick = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 2)), STEP_MS);
     void (async () => {
       try {
-        const t = await startTrial();
-        await adopt({ url: t.agentUrl, token: t.token });
+        handoff.current ??= await startTrial();
+        if (!alive.current) return;
+        await adopt({ url: handoff.current.agentUrl, token: handoff.current.token });
+        if (!alive.current) return;
         clearInterval(tick);
         setStep(STEPS.length - 1);
         setTimeout(() => router.replace('/'), 500);
       } catch (err) {
         clearInterval(tick);
+        if (!alive.current) return;
         setFailed(
           (err instanceof ApiError ? FAILURES[err.code] : null) ?? {
             title: "Couldn't start your agent",

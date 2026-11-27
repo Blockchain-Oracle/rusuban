@@ -20,7 +20,18 @@ export const queryClient = new QueryClient({
   },
 });
 
-const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: 'rusuban.cache' });
+const CACHE_KEY = 'rusuban.cache';
+const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: CACHE_KEY });
+
+/**
+ * Another agent (sign out, sign in, a new trial, pairing): nothing of the last one's may show,
+ * in memory or in the saved copy that paints the first screen.
+ */
+export async function forgetCache(): Promise<void> {
+  await queryClient.cancelQueries();
+  queryClient.clear();
+  await AsyncStorage.removeItem(CACHE_KEY).catch(() => undefined);
+}
 
 // React Native: online and focus come from expo-network and AppState (TanStack RN guide).
 if (Platform.OS !== 'web') {

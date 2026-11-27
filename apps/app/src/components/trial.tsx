@@ -104,5 +104,7 @@ export function TrialEnded() {
 /** Wraps the tabs: a Cloud trial that ended shows the ended screen instead. */
 export function TrialGate({ children }: { children: React.ReactNode }) {
   const ws = useWorkspace().data;
-  return ws?.ended ? <TrialEnded /> : children;
+  // Known from the end time too, not only once the hub has swept it away.
+  const over = ws?.ended || (ws?.kind === 'trial' && ws.endsAt !== null && ws.endsAt < Date.now());
+  return over ? <TrialEnded /> : children;
 }
