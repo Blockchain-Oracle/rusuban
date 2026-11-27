@@ -4,6 +4,7 @@ import { ownerAddress } from '../../approvals/targets.ts';
 import type { Config } from '../../config.ts';
 import { clock } from '../../core/clock.ts';
 import { gateway } from '../../core/gateway.ts';
+import { isCloud } from '../../core/mode.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
 import { onTimer, type WorkerContext } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
@@ -338,7 +339,8 @@ export async function pollAgentmail(ctx: WorkerContext): Promise<void> {
   await withPoll(
     ctx,
     'agentmail',
-    (_c, gw) => gw.has('agentmail'),
+    // A Cloud workspace shares the AgentMail key with every other one: its mail comes from the hub.
+    (_c, gw) => !isCloud() && gw.has('agentmail'),
     async (gw) => {
       const inbox = await ensureInbox(db, gw);
       if (!inbox) return;

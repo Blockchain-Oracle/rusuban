@@ -4,9 +4,14 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
+import { isCloud } from '../../core/mode.ts';
 import { offNow } from '../../core/sources.ts';
 import type { Db } from '../../db/client.ts';
 import { memories } from '../../db/schema.ts';
+
+/** Pinecone holds the owner's memory; Cloud workspaces share the key, so they keep memory locally. */
+const usePinecone = <T extends { has(p: string): boolean }>(gw: T | null | undefined): gw is T =>
+  !isCloud() && Boolean(gw?.has('pinecone'));
 
 /**
  * Memory v1: facts per source in Pinecone's integrated index (one namespace per
@@ -51,7 +56,7 @@ export async function remember(
     .returning()
     .get();
   announce(db, input.source);
-  if (gw?.has('pinecone')) {
+  if (usePinecone(gw)) {
     const pineconeId = `m${row.id}`;
     try {
       await gw.fetch(
@@ -88,7 +93,7 @@ export async function recall(
   const k = opts.k ?? 5;
   const sources = opts.sources ?? knownSources(db);
   const out = new Map<number, Remembered>();
-  if (gw?.has('pinecone') && query.trim()) {
+  if (usePinecone(gw) && query.trim()) {
     const results = await Promise.all(
       sources.map(async (ns) => {
         try {
@@ -168,7 +173,7 @@ async function deleteVectors(
   namespace: string,
   ids: string[] | 'all',
 ): Promise<void> {
-  if (!gw?.has('pinecone')) return;
+  if (!usePinecone(gw)) return;
   if (ids !== 'all' && ids.length === 0) return;
   try {
     await gw.fetch('pinecone', `${base}/vectors/delete`, {
@@ -273,7 +278,7 @@ export async function editMemory(
     .returning()
     .get();
   announce(db, cur.source);
-  if (gw?.has('pinecone') && cur.pineconeId) {
+  if (usePinecone(gw) && cur.pineconeId) {
     try {
       await gw.fetch(
         'pinecone',

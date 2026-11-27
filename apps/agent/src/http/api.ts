@@ -60,6 +60,23 @@ export function apiRoutes(deps: Deps) {
     return c.json({ device: deviceView(c.get('device')), ip, ipSource: source });
   });
 
+  /** Rusuban Cloud: whether this is a trial or kept workspace, when a trial ends, its try inbox. */
+  app.get('/workspace', (c) =>
+    c.json(
+      config.MODE === 'cloud'
+        ? {
+            mode: 'cloud',
+            id: config.WORKSPACE_ID ?? null,
+            kind: config.WORKSPACE_KIND ?? 'trial',
+            endsAt: config.WORKSPACE_KIND === 'kept' ? null : (config.TRIAL_ENDS_AT ?? null),
+            tryInbox: config.TRY_INBOX ?? null,
+            tryCode: config.TRY_CODE ?? null,
+            hubUrl: config.HUB_URL ?? null,
+          }
+        : { mode: 'own', hubUrl: config.HUB_URL ?? null },
+    ),
+  );
+
   app.use('*', ownerOnly);
 
   // While the boot Rewind check runs or a Rewind is being written, nothing may change.

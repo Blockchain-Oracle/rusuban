@@ -10,6 +10,7 @@ import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
+import { isCloud } from '../../core/mode.ts';
 import { sendPush } from '../../core/push.ts';
 import { onDrain, type WorkerContext } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
@@ -305,7 +306,9 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
         },
         { publicUrl: ctx.config.PUBLIC_URL },
       ).catch(() => undefined);
-    if (bucket === 'needs_you' && item.source !== 'agentmail') queuePrep(ctx.db, item);
+    // Visitor mail to the owner's agent is draft-only; in Cloud, the try inbox is the owner's own.
+    if (bucket === 'needs_you' && (item.source !== 'agentmail' || isCloud()))
+      queuePrep(ctx.db, item);
   }
   // A line per sorted item for Activity and the live view (which shows only source and bucket).
   if (row && (bucket === 'needs_you' || bucket === 'can_wait'))

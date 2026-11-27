@@ -45,6 +45,15 @@ export function hookRoutes(deps: Deps) {
     // QStash messages for Usage (one schedule, 288 a day; C14).
     recordUnits(db, { service: 'upstash', unit: 'message', units: 1 });
     void worker.kick('tick').catch((err) => deps.log(`[tick] drain failed: ${String(err)}`));
+    // Rusuban Cloud has no schedule of its own: the owner's tick wakes it too.
+    if (config.HUB_URL && config.HUB_SECRET)
+      void fetch(`${config.HUB_URL}/hooks/tick`, {
+        method: 'POST',
+        headers: { 'x-hub-secret': config.HUB_SECRET },
+        signal: AbortSignal.timeout(10_000),
+      })
+        .then((r) => r.body?.cancel())
+        .catch(() => undefined);
     return c.json({ accepted: true }, 202);
   });
 

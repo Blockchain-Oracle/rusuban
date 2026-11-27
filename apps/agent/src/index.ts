@@ -23,6 +23,7 @@ import { recheckCases, reconcileCases, wireCases } from './modules/money/cases.t
 import { ensureMoneyTimers } from './modules/money/scan.ts';
 import { ensureAgentThreadAtBoot } from './modules/notes/start.ts';
 import { installRoutinePolicy } from './modules/routines/routines.ts';
+import { setMonthlyLimit } from './modules/usage/usage.ts';
 
 const config = loadConfig();
 const db = openDb(dbFile(config.DATA_DIR));
@@ -40,6 +41,9 @@ recoverConversations(db, cut);
 ensureSystemTimers(db);
 ensureBriefTimer(db, config.OWNER_TIMEZONE);
 ensureAgentThreadAtBoot(db);
+// A Cloud workspace starts with the hub's monthly AI cap (the owner can't raise it past that).
+if (config.MODE === 'cloud' && config.CAP_MONTHLY_USD !== undefined)
+  setMonthlyLimit(db, config.CAP_MONTHLY_USD);
 const codeRuled = sweepCodeRules(db);
 ensureMoneyTimers(db);
 const casesRechecked = recheckCases(db);

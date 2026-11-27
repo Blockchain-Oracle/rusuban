@@ -53,6 +53,30 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
+  /** `cloud`: a workspace the Rusuban Cloud hub runs (see core/mode.ts); otherwise the owner's own. */
+  MODE: z.enum(['own', 'cloud']).default('own'),
+  /** Cloud workspaces: id, trial or kept, and when a trial ends (epoch ms). */
+  WORKSPACE_ID: z.string().optional(),
+  WORKSPACE_KIND: z.enum(['trial', 'kept']).optional(),
+  TRIAL_ENDS_AT: z.coerce.number().optional(),
+  /** The try inbox and this workspace's subject code (mail with it in the subject lands here). */
+  TRY_INBOX: z.string().optional(),
+  TRY_CODE: z.string().optional(),
+  /** Monthly AI spend cap in USD a Cloud workspace starts with. */
+  CAP_MONTHLY_USD: z.coerce.number().optional(),
+  /**
+   * The secret the hub signs its calls with (sign-in tokens, mail, ticks), and the hub's URL
+   * (the owner's agent passes its 5-minute tick on, so Cloud wakes with it).
+   */
+  HUB_SECRET: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.length >= 32 ? v : undefined)),
+  HUB_URL: z
+    .string()
+    .url()
+    .optional()
+    .transform((v) => (v ? v.replace(/\/+$/, '') : undefined)),
   /** The workshop's public URL and the request-signing secret it shares with the agent. */
   WORKSHOP_URL: z
     .string()

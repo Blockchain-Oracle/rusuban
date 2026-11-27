@@ -8,6 +8,7 @@ import { usage } from './db/schema.ts';
 import { apiRoutes } from './http/api.ts';
 import type { AppEnv, Deps } from './http/context.ts';
 import { hookRoutes } from './http/hooks.ts';
+import { internalRoutes } from './http/internal.ts';
 import { pairRoutes } from './http/pair.ts';
 import { publicRoutes } from './http/public.ts';
 import { activeShare } from './modules/apps/apps.ts';
@@ -87,6 +88,7 @@ export function createApp(deps: Deps) {
   app.route('/api', apiRoutes(deps));
   app.route('/public', publicRoutes(deps));
   app.route('/hooks', hookRoutes(deps));
+  app.route('/internal', internalRoutes(deps));
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
   app.onError((err, c) => {
