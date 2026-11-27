@@ -66,6 +66,7 @@ sprite file push -p apps/cloud/dist/hub.mjs apps/cloud/dist/hub.mjs.map "$CLOUD:
 say "✓ hub and agent bundle on $CLOUD (dependencies installed)"
 
 run "$CLOUD" sprite-env services delete hub >/dev/null || true
+run "$CLOUD" node "--env-file=$ROOT/hub.env" "$ROOT/hub/hub.mjs" drop-warm >/dev/null || true
 run "$CLOUD" sprite-env services create hub --cmd node \
   --args "--env-file=$ROOT/hub.env,$ROOT/hub/hub.mjs" --dir "$ROOT/hub" --http-port 8080 --no-stream >/dev/null
 say "✓ hub service registered on port 8080"

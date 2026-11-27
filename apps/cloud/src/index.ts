@@ -1,4 +1,6 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { type HttpBindings, serve } from '@hono/node-server';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -40,6 +42,16 @@ if (command === 'register') {
   store.state.directory[normalEmail(email)] = { kind: 'agent', url: url.replace(/\/+$/, '') };
   store.save();
   console.log('registered');
+  process.exit(0);
+}
+if (command === 'drop-warm') {
+  // After a deploy: the ready-made workspace ran the old agent; the next start makes a new one.
+  for (const w of Object.values(store.state.workspaces))
+    if (w.kind === 'warm') {
+      rmSync(join(cfg.DATA_ROOT, 'w', w.id), { recursive: true, force: true });
+      delete store.state.workspaces[w.id];
+    }
+  store.save();
   process.exit(0);
 }
 if (command === 'list') {
