@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '@/components/brand-logo';
 import { DottedCanvas } from '@/components/canvas';
@@ -51,6 +51,8 @@ export default function Inbox() {
   };
   const items = buckets[tab].data?.items ?? [];
   const brands = brandsIn(items);
+  // Wide enough for the service chips to wrap instead of scrolling sideways.
+  const roomy = useWindowDimensions().width >= 900;
   const shown = source ? items.filter((i) => brandOf(i).key === source) : items;
   const groups = groupItems(shown);
   const meta = TABS.find((t) => t.bucket === tab) ?? TABS[0];
@@ -102,9 +104,10 @@ export default function Inbox() {
           </View>
           {brands.length > 1 ? (
             <ScrollView
-              horizontal
+              horizontal={!roomy}
+              scrollEnabled={!roomy}
               showsHorizontalScrollIndicator={false}
-              contentContainerClassName="gap-2"
+              contentContainerClassName={roomy ? 'flex-row flex-wrap gap-2' : 'gap-2'}
             >
               <Pressable
                 onPress={() => setSource(null)}
