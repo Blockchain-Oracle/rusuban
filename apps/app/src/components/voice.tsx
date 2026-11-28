@@ -72,17 +72,21 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
         if (cancelled || !conv) return;
         const dynamicVariables = { thread_id: s.threadId, owner_name: s.ownerName };
         if (s.token)
-          conv.startSession({
-            conversationToken: s.token,
-            connectionType: 'webrtc',
-            dynamicVariables,
-          });
+          await Promise.resolve(
+            conv.startSession({
+              conversationToken: s.token,
+              connectionType: 'webrtc',
+              dynamicVariables,
+            }),
+          );
         else if (s.signedUrl)
-          conv.startSession({
-            signedUrl: s.signedUrl,
-            connectionType: 'websocket',
-            dynamicVariables,
-          });
+          await Promise.resolve(
+            conv.startSession({
+              signedUrl: s.signedUrl,
+              connectionType: 'websocket',
+              dynamicVariables,
+            }),
+          );
       } catch {
         if (!cancelled) setError("Couldn't start voice. Check that ElevenLabs is connected.");
       }

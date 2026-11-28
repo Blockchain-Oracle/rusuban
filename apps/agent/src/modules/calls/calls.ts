@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { MS } from '@rusuban/shared';
 import { acquireLease, type GatewayClient } from '@rusuban/sprites';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind, callError } from '../../approvals/kinds.ts';
@@ -67,8 +67,22 @@ export async function draftCall(
   const { db, config, gw } = deps;
   // A trial borrows Rusuban Cloud's phone number: a few real calls, then it says so.
   if (config.MODE === 'cloud' && config.WORKSPACE_KIND !== 'kept') {
-    const placed = db.select({ id: calls.id }).from(calls).where(isNotNull(calls.startedAt)).all();
-    if (placed.length >= TRIAL_CALLS) return { status: 'trial_limit' as const };
+    // Cards still waiting count too, so four cards can't slip past a cap of three.
+    const used = db
+      .select({ id: calls.id })
+      .from(calls)
+      .where(
+        inArray(calls.status, [
+          'awaiting_ok',
+          'dialing',
+          'in_progress',
+          'processing',
+          'done',
+          'uncertain',
+        ]),
+      )
+      .all();
+    if (used.length >= TRIAL_CALLS) return { status: 'trial_limit' as const };
   }
   const spec = actionKind('call.place');
   const callId = randomUUID();

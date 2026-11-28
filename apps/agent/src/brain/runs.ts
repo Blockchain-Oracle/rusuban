@@ -461,6 +461,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     const routine = routineMeta(owner);
     const prep = prepMeta(owner);
     const task = taskMeta(owner);
+    // Started by the agent for one job: decided by how the thread began, not its latest words.
+    const taskThread = rows.some((m) => taskMeta(m));
     const spoken = (owner?.metadata as { kind?: string } | null)?.kind === 'voice';
     const tools = buildTools(
       {
@@ -471,7 +473,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
         conversationId,
         // A routine's words were saved earlier; they never stand in for the owner asking now.
         ownerText: owner && !routine && !prep && !task ? textOf(owner) : null,
-        inTask: Boolean(task),
+        inTask: taskThread,
         ownerMessageAt: owner?.createdAt ?? 0,
         delimiter,
         state: trust,

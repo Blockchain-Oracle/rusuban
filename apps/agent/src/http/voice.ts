@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { addUserMessage, ensureConversation, queueRun, runStream } from '../brain/runs.ts';
+import { clock } from '../core/clock.ts';
 import { follow } from '../core/events.ts';
 import { gateway } from '../core/gateway.ts';
 import { getSetting } from '../core/settings.ts';
@@ -49,9 +50,12 @@ export function voiceBrainRoutes({ db, worker }: Deps) {
     const id = `chatcmpl-${randomUUID()}`;
     const created = Math.floor(Date.now() / 1000);
     const encoder = new TextEncoder();
+    let open = true;
+    let stopFeed: (() => void) | undefined;
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
-        const chunk = (content: string, finish: 'stop' | null = null) =>
+        const chunk = (content: string, finish: 'stop' | null = null) => {
+          if (!open) return;
           controller.enqueue(
             encoder.encode(
               `data: ${JSON.stringify({
@@ -69,39 +73,59 @@ export function voiceBrainRoutes({ db, worker }: Deps) {
               })}\n\n`,
             ),
           );
+        };
         const end = () => {
+          if (!open) return;
           chunk('', 'stop');
           controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+          open = false;
           controller.close();
         };
         if (!said) return end();
+        const saidAt = clock.now();
         addUserMessage(db, thread, { id: randomUUID(), text: said, voice: true });
-        const run = queueRun(db, thread, 'you');
-        void worker.kick('voice');
         let spoke = false;
         const filler = setTimeout(() => {
           if (spoke) return;
           spoke = true;
           chunk('One moment... ');
         }, FILLER_AFTER_MS);
-        await new Promise<void>((resolve) => {
-          const cap = setTimeout(resolve, TURN_MAX_MS);
-          const feed = follow(db, runStream(run.id), 0, async (row) => {
-            if (row.type === 'end') {
+        const deadline = Date.now() + TURN_MAX_MS;
+        /** Follows one run to its end (or the turn's deadline), speaking its words if `speak`. */
+        const followRun = (runId: string, speak: boolean) =>
+          new Promise<void>((resolve) => {
+            const finish = () => {
               clearTimeout(cap);
               feed.stop();
+              stopFeed = undefined;
               resolve();
-              return;
-            }
-            const ch = row.payload as { type?: string; delta?: string };
-            if (ch.type === 'text-delta' && ch.delta) {
-              spoke = true;
-              chunk(speakable(ch.delta));
-            }
+            };
+            const cap = setTimeout(finish, Math.max(0, deadline - Date.now()));
+            const feed = follow(db, runStream(runId), 0, async (row) => {
+              if (row.type === 'end') return finish();
+              const ch = row.payload as { type?: string; delta?: string };
+              if (speak && ch.type === 'text-delta' && ch.delta) {
+                spoke = true;
+                chunk(speakable(ch.delta));
+              }
+            });
+            stopFeed = finish;
           });
-        });
+        // A run already under way finishes first (unspoken); the run after it answers these words.
+        for (let turn = 0; turn < 3 && open && Date.now() < deadline; turn++) {
+          const run = queueRun(db, thread, 'you');
+          void worker.kick('voice');
+          const fresh = run.createdAt >= saidAt;
+          await followRun(run.id, fresh);
+          if (fresh) break;
+        }
         clearTimeout(filler);
         end();
+      },
+      // ElevenLabs hung up (the owner spoke over it): stop following; the thread still gets the answer.
+      cancel() {
+        open = false;
+        stopFeed?.();
       },
     });
     return new Response(stream, {
