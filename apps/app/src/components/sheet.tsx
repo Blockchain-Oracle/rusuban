@@ -21,11 +21,14 @@ export function Sheet({
   children,
   width = 640,
   scroll = true,
+  action,
 }: {
   label: string;
   children: ReactNode;
   width?: number;
   scroll?: boolean;
+  /** Beside Close, e.g. Delete. */
+  action?: ReactNode;
 }) {
   // Escape closes it on the web, as any panel does.
   useEffect(() => {
@@ -47,14 +50,17 @@ export function Sheet({
   const head = (
     <View className="flex-row items-center justify-between">
       <Text className="text-[13px] text-muted">{label}</Text>
-      <Pressable
-        onPress={close}
-        hitSlop={12}
-        accessibilityLabel="Close"
-        className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
-      >
-        <X size={18} color="#A3A3A3" />
-      </Pressable>
+      <View className="flex-row items-center gap-1">
+        {action}
+        <Pressable
+          onPress={close}
+          hitSlop={12}
+          accessibilityLabel="Close"
+          className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
+        >
+          <X size={18} color="#A3A3A3" />
+        </Pressable>
+      </View>
     </View>
   );
   const body = scroll ? (

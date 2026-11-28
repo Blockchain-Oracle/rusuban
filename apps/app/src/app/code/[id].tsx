@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
 import { CodeSteps } from '@/components/code-steps';
+import { DeleteJobButton } from '@/components/delete-job';
 import { DiffView } from '@/components/diff-view';
 import { LogoTile } from '@/components/logo-tile';
 import { Action, MONO, Sheet } from '@/components/sheet';
@@ -28,9 +29,10 @@ import { RequirePaired } from '@/lib/session';
  * Close PR to take it back.
  */
 export default function CodeTaskScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <RequirePaired>
-      <Sheet label="Code task" width={860}>
+      <Sheet label="Code task" width={860} action={<DeleteJobButton kind="code" id={id} />}>
         <Task />
       </Sheet>
     </RequirePaired>

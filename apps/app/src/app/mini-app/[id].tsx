@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, Pressable, TextInput, View } from 'react-n
 import { AppFrame } from '@/components/app-frame';
 import { ApprovalCard } from '@/components/approval-card';
 import { CodeSteps } from '@/components/code-steps';
+import { DeleteJobButton } from '@/components/delete-job';
 import { Action, MONO, Sheet } from '@/components/sheet';
 import { Text } from '@/components/ui/text';
 import { useApproval } from '@/lib/approvals';
@@ -19,9 +20,10 @@ import { RequirePaired } from '@/lib/session';
  * live app with share links you can turn off. The page runs sandboxed and only reads.
  */
 export default function MiniAppScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
   return (
     <RequirePaired>
-      <Sheet label="Live page" width={980}>
+      <Sheet label="Live page" width={980} action={<DeleteJobButton kind="page" id={id} />}>
         <MiniApp />
       </Sheet>
     </RequirePaired>

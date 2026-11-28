@@ -4,6 +4,7 @@ import { Check, PenLine, Phone, RotateCcw, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
+import { DeleteJobButton } from '@/components/delete-job';
 import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
@@ -43,14 +44,17 @@ function CaseDetail() {
     <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
       <View className="flex-row items-center justify-between">
         <Text className="text-[13px] text-muted">Money back</Text>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={12}
-          accessibilityLabel="Close"
-          className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
-        >
-          <X size={18} color="#A3A3A3" />
-        </Pressable>
+        <View className="flex-row items-center gap-1">
+          <DeleteJobButton kind="case" id={id} />
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityLabel="Close"
+            className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
+          >
+            <X size={18} color="#A3A3A3" />
+          </Pressable>
+        </View>
       </View>
       {q.data ? (
         <Detail

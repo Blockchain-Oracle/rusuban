@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ExternalLink, Eye, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { DeleteJobButton } from '@/components/delete-job';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
@@ -26,14 +27,17 @@ function WatcherDetail() {
     <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
       <View className="flex-row items-center justify-between">
         <Text className="text-[13px] text-muted">Watcher</Text>
-        <Pressable
-          onPress={() => router.back()}
-          hitSlop={12}
-          accessibilityLabel="Close"
-          className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
-        >
-          <X size={18} color="#A3A3A3" />
-        </Pressable>
+        <View className="flex-row items-center gap-1">
+          <DeleteJobButton kind="watcher" id={id} />
+          <Pressable
+            onPress={() => router.back()}
+            hitSlop={12}
+            accessibilityLabel="Close"
+            className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
+          >
+            <X size={18} color="#A3A3A3" />
+          </Pressable>
+        </View>
       </View>
       {q.data ? <Detail w={q.data.watcher} hits={q.data.hits} /> : null}
       {q.isError ? (

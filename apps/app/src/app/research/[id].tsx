@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
+import { DeleteJobButton } from '@/components/delete-job';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
@@ -45,14 +46,17 @@ function ResearchDetail() {
     <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
       <View className="flex-row items-center justify-between">
         <Text className="text-[13px] text-muted">Research</Text>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-          hitSlop={12}
-          accessibilityLabel="Close"
-          className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
-        >
-          <X size={18} color="#A3A3A3" />
-        </Pressable>
+        <View className="flex-row items-center gap-1">
+          <DeleteJobButton kind="research" id={id} />
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+            hitSlop={12}
+            accessibilityLabel="Close"
+            className="h-9 w-9 items-center justify-center rounded-xl bg-tab-card"
+          >
+            <X size={18} color="#A3A3A3" />
+          </Pressable>
+        </View>
       </View>
       {q.data ? <Detail r={q.data} /> : null}
       {q.isError ? (
