@@ -4,14 +4,20 @@ import {
   Bot,
   Brain,
   Briefcase,
+  CheckCircle2,
   Eye,
+  FileText,
   Globe,
   LayoutDashboard,
+  Library,
   Mail,
   MessagesSquare,
   Phone,
+  Receipt,
   Repeat,
   Search as SearchIcon,
+  ShieldCheck,
+  Table2,
 } from 'lucide-react-native';
 import type { ComponentType } from 'react';
 import { useState } from 'react';
@@ -29,14 +35,21 @@ const KIND: Record<
   { label: string; icon: ComponentType<{ size?: number; color?: string }> }
 > = {
   thread: { label: 'Threads', icon: MessagesSquare },
+  card: { label: 'Waiting for your OK', icon: CheckCircle2 },
   item: { label: 'Needs you', icon: Mail },
+  research: { label: 'Research', icon: SearchIcon },
   case: { label: 'Money back', icon: Briefcase },
   call: { label: 'Calls', icon: Phone },
   errand: { label: 'Errands', icon: Globe },
   watcher: { label: 'Watchers', icon: Eye },
   code: { label: 'Code', icon: Bot },
   app: { label: 'Live pages', icon: LayoutDashboard },
+  table: { label: 'Tables', icon: Table2 },
+  folder: { label: 'Papers folders', icon: Library },
+  paper: { label: 'Papers', icon: FileText },
+  payment: { label: 'Payments', icon: Receipt },
   routine: { label: 'Routines', icon: Repeat },
+  rule: { label: 'Rules', icon: ShieldCheck },
   memory: { label: 'Memory', icon: Brain },
   activity: { label: 'Activity', icon: Activity },
 };

@@ -542,12 +542,26 @@ export function Thread({
     setFile(null);
     setFolder(null);
   };
-  /** A suggested task runs as written, the way the owner would have typed it. */
+  /**
+   * A suggested task runs as written, the way the owner would have typed it. One that arrives
+   * while an answer is still coming (a task added from the Tasks panel) waits its turn instead
+   * of being dropped.
+   */
+  const queued = useRef<string[]>([]);
   const sendNow = (t: string) => {
-    if (busy) return;
+    if (busy) {
+      queued.current.push(t);
+      return;
+    }
     play('send');
     void chat.sendMessage({ text: t });
   };
+  useEffect(() => {
+    if (busy || !queued.current.length) return;
+    const t = queued.current.shift() as string;
+    play('send');
+    void chat.sendMessage({ text: t });
+  }, [busy, chat]);
   // An item's suggested step ("Write a reply") arrives already asked, once.
   const autoSent = useRef(false);
   useEffect(() => {

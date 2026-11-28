@@ -59,7 +59,32 @@ void Notifications.setNotificationCategoryAsync('note', [
   { identifier: 'done', buttonTitle: 'Done', options: { opensAppToForeground: true } },
 ]).catch(() => undefined);
 
+/**
+ * A card waiting for your OK: Approve (only on an unlocked phone) and Deny. A card that is
+ * approved only after reading it (a call, money, a delete) offers Deny alone; tapping it opens it.
+ */
+void Notifications.setNotificationCategoryAsync('card', [
+  {
+    identifier: 'approve',
+    buttonTitle: 'Approve',
+    options: { opensAppToForeground: true, isAuthenticationRequired: true },
+  },
+  {
+    identifier: 'deny',
+    buttonTitle: 'Deny',
+    options: { opensAppToForeground: true, isDestructive: true },
+  },
+]).catch(() => undefined);
+void Notifications.setNotificationCategoryAsync('card_floor', [
+  {
+    identifier: 'deny',
+    buttonTitle: 'Deny',
+    options: { opensAppToForeground: true, isDestructive: true },
+  },
+]).catch(() => undefined);
+
 const ITEM_ID = /^[a-z]+:[\w.:@-]{1,200}$/;
+const CARD_ID = /^[\w-]{6,80}$/;
 
 /** Responses already handled in this app run (kept across agent switches). */
 const seen = new Set<string>();
@@ -86,6 +111,19 @@ export function routePushTaps(agent: Agent | null): () => void {
     const mine = addressOf(data.agent) !== null && addressOf(data.agent) === addressOf(agent.url);
     const itemId =
       mine && typeof data.itemId === 'string' && ITEM_ID.test(data.itemId) ? data.itemId : null;
+    const cardId =
+      mine && typeof data.approvalId === 'string' && CARD_ID.test(data.approvalId)
+        ? data.approvalId
+        : null;
+    if (agent && cardId && (r.actionIdentifier === 'approve' || r.actionIdentifier === 'deny')) {
+      // Decided from the notification; the card's page opens to show what happened.
+      void api(agent, `/api/approvals/${encodeURIComponent(cardId)}/decide`, {
+        method: 'POST',
+        body: { decision: r.actionIdentifier === 'approve' ? 'once' : 'deny' },
+      }).catch(() => undefined);
+      router.push(`/approval/${cardId}` as never);
+      return;
+    }
     if (agent && itemId && r.actionIdentifier === 'done') {
       void api(agent, `/api/items/${encodeURIComponent(itemId)}/done`, {
         method: 'POST',

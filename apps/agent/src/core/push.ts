@@ -24,6 +24,11 @@ export interface PushMessage {
   url?: string;
   /** A note about an item: the phone offers Reply (typed in the notification) and Done. */
   note?: { itemId: string };
+  /**
+   * A card waiting for the owner: the phone offers Approve (unlocked phones only) and Deny, or
+   * only Deny for a card on the floor (a call, money, a delete), which is approved after reading.
+   */
+  card?: { approvalId: string; floor: boolean };
 }
 
 export interface PushOptions {
@@ -104,6 +109,7 @@ async function deliver(db: Db, msg: PushMessage, opts: PushOptions): Promise<Sen
     ...(msg.url ? { url: msg.url } : {}),
     // A note names its agent, so a reply from the notification goes back only to it.
     ...(msg.note ? { itemId: msg.note.itemId, kind: 'note', agent: opts.publicUrl } : {}),
+    ...(msg.card ? { approvalId: msg.card.approvalId, kind: 'card', agent: opts.publicUrl } : {}),
   };
 
   const expoRows = rows.filter((r) => r.kind === 'expo' && Expo.isExpoPushToken(r.token));
@@ -114,6 +120,7 @@ async function deliver(db: Db, msg: PushMessage, opts: PushOptions): Promise<Sen
     data,
     sound: 'default',
     ...(msg.note ? { categoryId: 'note' } : {}),
+    ...(msg.card ? { categoryId: msg.card.floor ? 'card_floor' : 'card' } : {}),
   }));
   let offset = 0;
   for (const chunk of expo.chunkPushNotifications(messages)) {

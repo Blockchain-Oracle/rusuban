@@ -13,6 +13,7 @@ import { type ApprovalDecision, approvals, outbox, rules } from '../db/schema.ts
 import { hashOf, withoutKeys } from './canonical.ts';
 import type { GateResult } from './gate.ts';
 import {
+  ACTION_KINDS,
   type ActionKind,
   actionKind,
   type ExecContext,
@@ -258,12 +259,28 @@ export function propose(db: Db, config: Config, input: ProposeInput): ProposeRes
   return result;
 }
 
+/** A card approved only after reading it: a floor kind (calls, money, deletes) or one of ours. */
+function onFloor(card: Approval): boolean {
+  const spec = ACTION_KINDS.get(card.kind);
+  if (!spec) return true;
+  try {
+    return Boolean(spec.floor?.(card.action as never));
+  } catch {
+    return true;
+  }
+}
+
 function pushNewCard(db: Db, config: Config, card: Approval): void {
   if (!config.PUBLIC_URL) return;
   const title = (card.preview as { title?: string }).title ?? card.kind;
   void sendPush(
     db,
-    { title: 'Waiting for your OK', body: title, url: `/approval/${card.id}` },
+    {
+      title: 'Waiting for your OK',
+      body: title,
+      url: `/approval/${card.id}`,
+      card: { approvalId: card.id, floor: onFloor(card) },
+    },
     { publicUrl: config.PUBLIC_URL },
   ).catch(() => {
     // A push that can't go out never blocks the card: it waits in Approvals either way.
