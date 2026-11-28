@@ -21,7 +21,8 @@ const UNDO_MS = 6_000;
 /** Items per tab (the agent's cap), so Clear all covers everything listed. */
 const TAB_LIMIT = 500;
 
-const TABS: { bucket: Bucket; label: string; empty: string }[] = [
+/** The tabs. What was filed isn't one: it's a line under the list (see FiledLine). */
+const TABS: { bucket: Exclude<Bucket, 'ignore'>; label: string; empty: string }[] = [
   {
     bucket: 'needs_you',
     label: 'Needs you',
@@ -37,12 +38,6 @@ const TABS: { bucket: Bucket; label: string; empty: string }[] = [
     bucket: 'can_wait',
     label: 'Later',
     empty: 'Nothing for later. News from people, with nothing to answer, lands here.',
-  },
-  {
-    bucket: 'ignore',
-    label: 'Filed',
-    empty:
-      'Nothing filed. Codes, your own sign-ins and app approvals, service notices, receipts, newsletters and promotions land here.',
   },
 ];
 
@@ -75,6 +70,7 @@ export default function Inbox() {
   const shown = source ? items.filter((i) => brandOf(i).key === source) : items;
   const groups = groupItems(shown);
   const meta = TABS.find((t) => t.bucket === tab) ?? TABS[0];
+  const reviewing = tab === 'ignore';
   const bulk = useBulkItems();
   // The last "Clear all", kept for a few seconds so it can be undone.
   const [cleared, setCleared] = useState<string[] | null>(null);
@@ -105,8 +101,8 @@ export default function Inbox() {
           <View className="gap-1">
             <Text className="font-sans-medium text-[28px] text-ink">Inbox</Text>
             <Text className="text-[14px] text-muted">
-              Everything your agent read from your apps, sorted by Jev (TypeSafe's model that judges
-              what needs you).
+              What needs you, who owes you an answer, and news worth reading later, sorted by Jev
+              (TypeSafe's model that judges what needs you).
             </Text>
           </View>
           <ConditionBanners where="inbox" />
@@ -145,7 +141,13 @@ export default function Inbox() {
               );
             })}
           </View>
-          {brands.length > 1 ? (
+          {reviewing ? (
+            <FiledReview
+              items={buckets.ignore.data?.items ?? []}
+              onBack={() => setTab('needs_you')}
+            />
+          ) : null}
+          {!reviewing && brands.length > 1 ? (
             <ScrollView
               horizontal={!roomy}
               scrollEnabled={!roomy}
@@ -180,7 +182,7 @@ export default function Inbox() {
               ))}
             </ScrollView>
           ) : null}
-          {groups.length ? (
+          {!reviewing && groups.length ? (
             <View className="flex-row items-center justify-between">
               <Text className="text-[13px] text-muted">
                 {shown.length} item{shown.length === 1 ? '' : 's'}
@@ -196,7 +198,12 @@ export default function Inbox() {
               </Pressable>
             </View>
           ) : null}
-          <View className="gap-1 rounded-card border border-line bg-surface p-2">
+          <View
+            className={cn(
+              'gap-1 rounded-card border border-line bg-surface p-2',
+              reviewing && 'hidden',
+            )}
+          >
             {groups.map((g) => (
               <ItemRow key={g[0]?.id} group={g} />
             ))}
@@ -217,6 +224,9 @@ export default function Inbox() {
               </View>
             ) : null}
           </View>
+          {!reviewing ? (
+            <FiledLine items={buckets.ignore.data?.items} onReview={() => setTab('ignore')} />
+          ) : null}
         </ScrollView>
         {cleared ? (
           <View className="absolute inset-x-0 bottom-6 items-center px-5" pointerEvents="box-none">
@@ -232,5 +242,116 @@ export default function Inbox() {
         ) : null}
       </SafeAreaView>
     </DottedCanvas>
+  );
+}
+
+/** What Jev filed, grouped the way the owner thinks of it. Items sorted before kinds existed
+ * fall back to Gmail's own tab. */
+const FILED_GROUPS: { label: string; match: (i: Item) => boolean }[] = [
+  { label: 'Codes', match: (i) => i.triage?.rule === 'one-time code' },
+  {
+    label: 'Your own sign-ins and app approvals',
+    match: (i) =>
+      kindOf(i) === 'account_notice' || String(i.triage?.rule ?? '').startsWith('your own'),
+  },
+  {
+    label: 'Service notices and setup reminders',
+    match: (i) => kindOf(i) === 'service_update' || gmailTab(i) === 'CATEGORY_UPDATES',
+  },
+  { label: 'Receipts', match: (i) => kindOf(i) === 'receipt' },
+  {
+    label: 'Newsletters',
+    match: (i) =>
+      kindOf(i) === 'newsletter' || ['CATEGORY_SOCIAL', 'CATEGORY_FORUMS'].includes(gmailTab(i)),
+  },
+  {
+    label: 'Promotions',
+    match: (i) => kindOf(i) === 'marketing' || gmailTab(i) === 'CATEGORY_PROMOTIONS',
+  },
+  { label: 'Cold pitches', match: (i) => kindOf(i) === 'cold_pitch' },
+  { label: 'Other', match: () => true },
+];
+const kindOf = (i: Item) => (i.triage?.kind as { choice?: string } | undefined)?.choice;
+const gmailTab = (i: Item) =>
+  ((i.detail.labels as string[] | undefined) ?? []).find((l) => l.startsWith('CATEGORY_')) ?? '';
+
+function groupFiled(items: Item[]) {
+  const out = FILED_GROUPS.map((g) => ({ label: g.label, items: [] as Item[] }));
+  for (const i of items) {
+    const at = FILED_GROUPS.findIndex((g) => g.match(i));
+    out[at]?.items.push(i);
+  }
+  return out.filter((g) => g.items.length);
+}
+
+/**
+ * One quiet line under the Inbox: what the agent filed because it asks nothing of the owner.
+ * Gmail keeps every one of them; Rusuban isn't a second inbox, so they aren't a tab.
+ */
+function FiledLine({ items, onReview }: { items: Item[] | undefined; onReview: () => void }) {
+  if (!items?.length) return null;
+  const groups = groupFiled(items);
+  const parts = groups
+    .filter((g) => g.label !== 'Other')
+    .slice(0, 4)
+    .map((g) => `${g.items.length} ${g.label.toLowerCase()}`);
+  return (
+    <View className="gap-1 px-1">
+      <Text className="text-[13px] leading-5 text-muted">
+        I filed {items.length} that ask nothing of you
+        {parts.length ? `: ${parts.join(', ')}` : ''}. They stay in Gmail as usual.{' '}
+        <Text onPress={onReview} className="font-sans-medium text-[13px] text-primary">
+          Review what I filed
+        </Text>
+      </Text>
+    </View>
+  );
+}
+
+/** Checking Jev's work: what was filed, by kind, each kind opened on demand. */
+function FiledReview({ items, onBack }: { items: Item[]; onBack: () => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = groupFiled(items);
+  return (
+    <View className="gap-3">
+      <View className="flex-row items-center justify-between">
+        <Text className="font-sans-medium text-[17px] text-ink">What I filed ({items.length})</Text>
+        <Text onPress={onBack} className="font-sans-medium text-[14px] text-primary">
+          Back to Needs you
+        </Text>
+      </View>
+      <Text className="text-[13px] leading-5 text-muted">
+        These ask nothing of you, so they never reach Home or your phone. If one should have, open
+        it and move it: mail from that sender follows.
+      </Text>
+      <View className="gap-1 rounded-card border border-line bg-surface p-2">
+        {groups.map((g) => {
+          const on = open === g.label;
+          const senders = [...new Set(g.items.map((i) => brandOf(i).name))].slice(0, 4);
+          return (
+            <View key={g.label}>
+              <Pressable
+                onPress={() => setOpen(on ? null : g.label)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: on }}
+                className="flex-row items-center justify-between gap-3 rounded-tile px-3 py-3 active:bg-tab-card"
+              >
+                <View className="flex-1 gap-0.5">
+                  <Text className="font-sans-medium text-[15px] text-ink">
+                    {g.label} <Text className="text-[14px] text-muted">{g.items.length}</Text>
+                  </Text>
+                  <Text className="text-[13px] text-muted" numberOfLines={1}>
+                    {senders.join(', ')}
+                    {g.items.length > senders.length ? '…' : ''}
+                  </Text>
+                </View>
+                <Text className="text-[13px] text-primary">{on ? 'Hide' : 'Show'}</Text>
+              </Pressable>
+              {on ? groupItems(g.items).map((x) => <ItemRow key={x[0]?.id} group={x} />) : null}
+            </View>
+          );
+        })}
+      </View>
+    </View>
   );
 }

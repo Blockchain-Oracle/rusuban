@@ -35,7 +35,7 @@ const ALL_STEPS: Step[] = [
   {
     icon: Inbox,
     title: 'Inbox is everything it read',
-    body: 'Mail and anything you connect, sorted into Needs you, Later and Filed, each with one line on why it landed there.',
+    body: 'Only what needs you, who owes you an answer, and news worth reading later. Codes, your own sign-ins and promotions are filed and stay in Gmail.',
   },
   {
     icon: ShieldCheck,
