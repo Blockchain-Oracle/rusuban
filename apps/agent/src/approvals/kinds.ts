@@ -13,6 +13,7 @@ import {
   outsideCallingHours,
   placeCall,
 } from '../integrations/elevenlabs.ts';
+import { browsers } from '../modules/errands/browser.ts';
 import { appPublishKind, appShareKind, codePrKind } from './kinds-code.ts';
 import { linkedActionKind } from './kinds-linked.ts';
 import { agentmailReplyKind } from './kinds-visitor.ts';
@@ -244,6 +245,12 @@ const draftEmail: ActionKind<{ to: string[]; subject: string; body: string; thre
 
 // ── Google Calendar ─────────────────────────────────────────────────────────
 
+/** The calendar account a card was bound to when it was made, for the call that adds it. */
+function boundCalendar(p: Record<string, unknown>): { account?: string } {
+  const a = (p.binding as { calendarAccount?: string | null } | undefined)?.calendarAccount;
+  return a ? { account: a } : {};
+}
+
 const createEvent: ActionKind<{
   title: string;
   start: string;
@@ -294,17 +301,21 @@ const createEvent: ActionKind<{
     };
   },
   async revalidate(p, ctx) {
-    const bound = (p.binding as { calendarAccount?: string | null } | undefined)?.calendarAccount;
+    const binding = p.binding as { calendarAccount?: string | null } | undefined;
     const now = ctx.config.COMPOSIO_ACCOUNTS.googlecalendar ?? null;
-    return bound && now && bound !== now
-      ? 'the Google Calendar account changed since the card'
-      : null;
+    // A card made before the account was checked (no binding): asked again, never guessed.
+    if (!binding) return 'it was made before Rusuban checked which calendar it goes to; ask again';
+    if (binding.calendarAccount && binding.calendarAccount !== now)
+      return 'the Google Calendar account changed since the card';
+    return null;
   },
   async execute(p, ctx) {
     const data = await composioExecute<{ id?: string; htmlLink?: string }>(ctx.gw, ctx.config, {
       slug: 'GOOGLECALENDAR_CREATE_EVENT',
       toolkit: 'googlecalendar',
       retries: 0,
+      // The account the owner reviewed, never whichever is connected now.
+      ...boundCalendar(p),
       args: {
         calendar_id: 'primary',
         summary: p.title,
@@ -320,7 +331,7 @@ const createEvent: ActionKind<{
     return {
       result: { eventId: data?.id, link: data?.htmlLink },
       externalRef: data?.id,
-      undo: data?.id ? { eventId: data.id } : undefined,
+      undo: data?.id ? { eventId: data.id, ...boundCalendar(p) } : undefined,
     };
   },
   async compensate(u, ctx) {
@@ -328,6 +339,7 @@ const createEvent: ActionKind<{
       slug: 'GOOGLECALENDAR_DELETE_EVENT',
       toolkit: 'googlecalendar',
       retries: 0,
+      ...(typeof u.account === 'string' ? { account: u.account } : {}),
       args: { calendar_id: 'primary', event_id: u.eventId, send_updates: 'all' },
     });
     return { deletedEvent: u.eventId };
@@ -630,6 +642,7 @@ type ErrandArgs = {
   budget: string | null;
   shopping: boolean;
   errandId: string;
+  checkFirst?: string;
 };
 
 const errandPlanKind: ActionKind<ErrandArgs> = {
@@ -646,6 +659,8 @@ const errandPlanKind: ActionKind<ErrandArgs> = {
     budget: z.string().trim().max(40).nullable(),
     shopping: z.boolean(),
     errandId: z.string().min(1).max(100),
+    /** A retry after a press that sent or paid: check the site before it runs again. */
+    checkFirst: z.string().max(300).optional(),
   }),
   floor: () => 'A browser errand asks before it starts.',
   target: (a) => a.domains.join(','),
@@ -662,6 +677,7 @@ const errandPlanKind: ActionKind<ErrandArgs> = {
         : 'Anything that buys, pays, sends, posts, deletes or confirms',
     },
     ...(a.budget ? [{ label: 'Budget', value: a.budget }] : []),
+    ...(a.checkFirst ? [{ label: 'Check first', value: a.checkFirst }] : []),
   ],
   volatile: ['errandId'],
   freeText: true,
@@ -709,8 +725,11 @@ const browserActKind: ActionKind<ActArgs> = {
   freeText: true,
   undoWindowMs: APPROVAL.undoWindowMs.default,
   irreversible: 'What the site does after this button may not be undoable.',
-  // The waiting errand presses the button once this card is approved.
+  // The waiting errand presses the button once this card is approved; with no browser waiting
+  // for it (the session ended), nothing can be pressed and the card says so.
   async execute(p) {
+    if (!browsers.has(String(p.errandId)))
+      throw new NotRunError('The browser for this errand had closed, so nothing was pressed.');
     return { result: { errandId: p.errandId } };
   },
 };

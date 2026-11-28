@@ -49,7 +49,9 @@ export function driveTools(s: RunScope) {
       execute: async ({ title, kind, columns, rows, text }) => {
         const what = `Save "${title}" to your Google Drive`;
         // Not there, or signed out: say so with the fix, and finish this save when it's back.
-        const stopped = (access: { state: 'missing' } | { state: 'expired' }) => {
+        const stopped = (
+          access: { state: 'missing' } | { state: 'expired' } | { state: 'off' },
+        ) => {
           rememberResume(s.db, { slug: 'googledrive', conversationId: s.conversationId, what });
           const c = appCondition('Google Drive', 'googledrive', access);
           return {

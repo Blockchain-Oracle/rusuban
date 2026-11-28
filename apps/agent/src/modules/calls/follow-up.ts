@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
@@ -15,7 +15,7 @@ import { sendPush } from '../../core/push.ts';
 import { getSetting } from '../../core/settings.ts';
 import { onDrain } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
-import { calls, cases } from '../../db/schema.ts';
+import { approvals, calls, cases } from '../../db/schema.ts';
 import { conversationAudio, getConversation } from '../../integrations/elevenlabs.ts';
 import { appAccess, rememberResume } from '../apps/access.ts';
 import { reportJob } from '../notes/notes.ts';
@@ -36,6 +36,11 @@ import { type Agreement, resolveAgreement } from './agreement.ts';
 type Call = typeof calls.$inferSelect;
 
 const RECORDING_GIVE_UP_MS = 2 * MS.hour;
+/** When this agent first failed to get each recording (a backfilled old call gets the same 2 hours). */
+const firstMiss = new Map<string, number>();
+
+/** Smaller than this is not a call recording (an error page, an empty file). */
+const MIN_AUDIO_BYTES = 1_000;
 
 export const recordingFile = (config: Pick<Config, 'DATA_DIR'>, id: string) =>
   join(config.DATA_DIR, 'calls', id, 'audio.mp3');
@@ -101,7 +106,16 @@ async function card(
   args: Record<string, unknown>,
   basis: string,
 ): Promise<string | null> {
+  // Made before a restart: that card, as it is (its binding may differ from now).
+  const made = db
+    .select({ id: approvals.id })
+    .from(approvals)
+    .where(and(eq(approvals.runId, `call:${c.id}`), eq(approvals.toolCallId, key)))
+    .get();
+  if (made) return made.id;
   const spec = actionKind(kind);
+  // A field the card can't take (a 400-character place) must not stop the report: no card.
+  if (!spec.schema.safeParse(args).success) return null;
   const resolved = (await spec.resolve?.(args as never, { gw, config, db })) ?? null;
   if (spec.resolve && !resolved) return null;
   const verdict = await gate(
@@ -186,7 +200,7 @@ async function plan(
           start: a.start,
           end: a.end,
           description,
-          ...(f.location ? { location: f.location } : {}),
+          ...(f.location ? { location: f.location.slice(0, 300) } : {}),
         },
         `From your call with ${c.business}`,
       );
@@ -289,7 +303,13 @@ export async function followUpCall(
       callAt: c.startedAt ?? c.createdAt,
       tz: config.OWNER_TIMEZONE,
     });
-    p = await plan(db, config, gw, c, agreed);
+    const a = agreed;
+    // A card that can't be made still leaves the report: the note says what was agreed.
+    p = await plan(db, config, gw, c, a).catch(() => ({
+      text: `Call with ${c.business} done. ${a.facts.outcome ?? c.summary ?? ''}`.trim(),
+      tone: 'good' as const,
+      cards: [],
+    }));
   } else
     p = {
       text: `Call with ${c.business} didn't go through. ${c.error ?? ''}`.trim(),
@@ -343,8 +363,8 @@ export async function saveRecording(
   const c = row(db, id);
   if (c?.recording !== 'pending' || !c.elevenConversationId) return;
   const file = recordingFile(config, c.id);
-  if (existsSync(file)) {
-    update(db, c.id, { recording: 'saved' });
+  if (existsSync(file) && statSync(file).size > MIN_AUDIO_BYTES) {
+    update(db, c.id, { recording: 'saved', recordingBytes: statSync(file).size });
     return;
   }
   const conv = await getConversation(gw, c.elevenConversationId).catch(() => null);
@@ -353,14 +373,22 @@ export async function saveRecording(
     return;
   }
   const audio = conv ? await conversationAudio(gw, c.elevenConversationId).catch(() => null) : null;
-  if (!audio?.length) {
-    // ElevenLabs can take a while after the call; give up quietly after two hours.
-    if (clock.now() - (c.endedAt ?? c.updatedAt) > RECORDING_GIVE_UP_MS)
+  if (!audio || audio.length <= MIN_AUDIO_BYTES) {
+    // ElevenLabs can take a while after the call; give up quietly two hours after the first miss.
+    const first = firstMiss.get(c.id) ?? clock.now();
+    firstMiss.set(c.id, first);
+    if (clock.now() - first > RECORDING_GIVE_UP_MS) {
+      firstMiss.delete(c.id);
       update(db, c.id, { recording: 'none' });
+    }
     return;
   }
+  // Written whole or not at all: a crash or a full disk never leaves half a recording as "saved".
   mkdirSync(join(config.DATA_DIR, 'calls', c.id), { recursive: true });
-  writeFileSync(file, audio);
+  const part = `${file}.part`;
+  writeFileSync(part, audio);
+  renameSync(part, file);
+  firstMiss.delete(c.id);
   update(db, c.id, { recording: 'saved', recordingBytes: audio.length });
 }
 

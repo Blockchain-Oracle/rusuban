@@ -89,6 +89,7 @@ function local(at: Date, tz: string) {
       timeZone: tz,
       weekday: 'long',
       day: 'numeric',
+      month: 'long',
       hour: 'numeric',
       minute: 'numeric',
       hourCycle: 'h23',
@@ -99,6 +100,7 @@ function local(at: Date, tz: string) {
   return {
     weekday: String(parts.weekday).toLowerCase(),
     day: Number(parts.day),
+    month: String(parts.month).toLowerCase(),
     hour: Number(parts.hour) % 24,
     minute: Number(parts.minute),
   };
@@ -119,6 +121,12 @@ export function wordsMatch(saidAs: string, at: Date, tz: string): boolean {
     if (day !== l.weekday) return false;
   }
   const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
+  // A month the words name must be the month written down ("January 3" is not December 3).
+  const month = new RegExp(`\\b(${MONTH})\\b`).exec(said)?.[1];
+  if (month) {
+    named++;
+    if (!l.month.startsWith(month.slice(0, 3))) return false;
+  }
   const ordinal =
     /\b(\d{1,2})(st|nd|rd|th)\b/.exec(said) ??
     new RegExp(`\\b(\\d{1,2})\\s+(?:of\\s+)?${MONTH}\\b`).exec(said) ??

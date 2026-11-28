@@ -148,8 +148,16 @@ export function useRecordingSource(id: string, saved: boolean) {
       return URL.createObjectURL(await res.blob());
     },
   });
-  if (!saved) return null;
+  if (!saved) return { source: null, failed: false, retry: () => {} };
   if (Platform.OS !== 'web')
-    return { uri: url, headers: { authorization: `Bearer ${agent.token}` } };
-  return web.data ? { uri: web.data } : null;
+    return {
+      source: { uri: url, headers: { authorization: `Bearer ${agent.token}` } },
+      failed: false,
+      retry: () => {},
+    };
+  return {
+    source: web.data ? { uri: web.data } : null,
+    failed: web.isError,
+    retry: () => void web.refetch(),
+  };
 }

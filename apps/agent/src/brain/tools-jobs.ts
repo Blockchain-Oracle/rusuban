@@ -203,9 +203,14 @@ export function jobTools(s: RunScope) {
         }
         if (kind === 'code') {
           const t = await cancelTask(s.db, s.config, id);
-          return t
+          if (!t) return { stopped: false, note: 'No such task.' };
+          // Only "cancelled" is cancelled: the workshop may still be finishing.
+          return t.status === 'cancelled'
             ? done(`Cancelled the code task on ${t.repo}`)
-            : { stopped: false, note: 'No such task.' };
+            : {
+                stopped: false,
+                note: `It's still ${t.status}; the workshop didn't confirm the stop yet.`,
+              };
         }
         if (kind === 'routine') {
           const r = setRoutineEnabled(s.db, id, false);

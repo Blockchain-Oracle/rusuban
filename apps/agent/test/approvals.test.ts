@@ -324,6 +324,7 @@ test('undo after a reversible send queues the compensation once (double tap safe
   const env = setup();
   const t = freezeClock(Date.now());
   try {
+    // Made the way the agent makes it: bound to the calendar account when it's drafted.
     const p = propose(env.db, env.config, {
       runId: 'r',
       toolCallId: 't',
@@ -337,6 +338,7 @@ test('undo after a reversible send queues the compensation once (double tap safe
       basis: null,
       ownerMessageAt: 0,
       gate: ASK,
+      resolved: { binding: { calendarAccount: 'ca_c' }, fields: [] },
     });
     if (p.status !== 'pending_approval') throw new Error('expected pending');
     decide(env.db, p.approval.id, 'once', 'dev1');
@@ -355,6 +357,29 @@ test('undo after a reversible send queues the compensation once (double tap safe
   } finally {
     t.restore();
   }
+});
+
+test('a calendar card with no account binding (made before the check) is never sent', async () => {
+  const env = setup();
+  const p = propose(env.db, env.config, {
+    runId: 'r2',
+    toolCallId: 't2',
+    conversationId: 'c1',
+    kind: 'calendar.create',
+    args: {
+      title: 'Old card',
+      start: '2026-12-01T12:00:00+01:00',
+      end: '2026-12-01T13:00:00+01:00',
+    },
+    basis: null,
+    ownerMessageAt: 0,
+    gate: ASK,
+  });
+  if (p.status !== 'pending_approval') throw new Error('expected pending');
+  decide(env.db, p.approval.id, 'once', 'dev1');
+  const { gw, calls } = fakeGateway(() => ok({ id: 'ev9' }));
+  await processOutbox(deps(env), gw);
+  assert.equal(calls.length, 0, 'nothing reached Google Calendar');
 });
 
 test('expiry: nothing is sent and the card says so', () => {

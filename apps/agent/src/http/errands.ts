@@ -10,9 +10,10 @@ import { clock } from '../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
 import { trackStream } from '../core/streams.ts';
 import { errands } from '../db/schema.ts';
-import { browsers, type Frame, subscribeFrames } from '../modules/errands/browser.ts';
+import { browsers, type Frame, ownerActed, subscribeFrames } from '../modules/errands/browser.ts';
 import {
   errandReason,
+  finishPaid,
   getErrand,
   listErrands,
   RUN_LIMIT_MS,
@@ -154,8 +155,11 @@ export function errandRoutes({ db, config, log }: Deps) {
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     const b = browsers.get(e.id);
     if (!b) return c.json({ error: 'no_browser' }, 409);
+    // The owner's hand on this page: it's never pictured for the receipt.
+    ownerActed(e.id, b.url);
     try {
       await b.input(parsed.data);
+      ownerActed(e.id, b.url);
       return c.json({ ok: true });
     } catch (err) {
       log(`[errand] input ${e.id}: ${String(err)}`);
@@ -173,6 +177,15 @@ export function errandRoutes({ db, config, log }: Deps) {
       const e = getErrand(db, c.req.param('id'));
       if (!e) return c.json({ error: 'not_found' }, 404);
       if (!from.includes(e.status)) return c.json({ error: 'not_now', status: e.status }, 409);
+      ownerActed(e.id);
+      // "I paid": done, with what was paid and a note (finishPaid), not the old "cart ready".
+      if (path === 'paid') {
+        void finishPaid(db, config, e.id).catch(() => undefined);
+        updateErrand(db, e.id, {
+          steps: [...e.steps, { at: clock.now(), text: note }].slice(-60),
+        });
+        return c.json(getErrand(db, e.id));
+      }
       const row = updateErrand(db, e.id, {
         status: to,
         ...(to === 'done' || to === 'stopped' ? { endedAt: clock.now() } : {}),

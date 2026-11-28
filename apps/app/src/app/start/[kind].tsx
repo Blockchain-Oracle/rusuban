@@ -86,14 +86,18 @@ export default function StartScreen() {
 
 function Start({ k }: { k: (typeof KINDS)[string] & {} }) {
   const [text, setText] = useState('');
-  // One id for this start, kept across retries: sent twice, it's still one thread.
-  const [id] = useState(() => randomUUID());
+  // One id per request, kept across retries of the same words (sent twice, it's one thread);
+  // words edited after a failed try are a new request with a new id.
+  const [attempt, setAttempt] = useState<{ id: string; text: string } | null>(null);
   const start = useStartThread();
   const go = () => {
     const words = text.trim();
     if (words.length < 3 || start.isPending) return;
+    const full = `${k.lead}${words}`;
+    const a = attempt?.text === full ? attempt : { id: randomUUID(), text: full };
+    setAttempt(a);
     start.mutate(
-      { id, text: `${k.lead}${words}` },
+      { id: a.id, text: a.text },
       {
         onSuccess: (r) =>
           router.replace({ pathname: '/chat/[id]', params: { id: r.conversationId } }),

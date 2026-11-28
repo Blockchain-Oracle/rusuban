@@ -5,6 +5,7 @@ import type { Config } from '../../config.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
+import { sourcesOff } from '../../core/sources.ts';
 import type { Db } from '../../db/client.ts';
 import { linkedApps } from '../../db/schema.ts';
 import { isBuiltInToolkit } from '../../integrations/composio.ts';
@@ -21,6 +22,7 @@ import { linkedApp, VIA_SPRITES } from '../linked/linked.ts';
 export type Access =
   | { state: 'ok' }
   | { state: 'missing' }
+  | { state: 'off' }
   | { state: 'expired'; note: string | null };
 
 /** Errors that mean the sign-in itself is gone: checking again won't help, reconnecting will. */
@@ -59,14 +61,20 @@ export function appAccess(
   slug: string,
 ): Access {
   const row = linkedApp(db, slug);
+  const id = CONNECTION_ID[slug];
+  // Switched off under Connections: nothing reads or acts there until it's on again.
+  if (id && sourcesOff(db).includes(id)) return { state: 'off' };
   if (row?.status === 'active') return { state: 'ok' };
-  if (row && (row.status === 'expired' || row.status === 'failed'))
-    return { state: 'expired', note: row.statusReason };
+  // The route that actually runs first: the installer's account (or a Sprites connector) works
+  // even when a later attempt to connect it through Apps failed.
   const builtIn = isBuiltInToolkit(slug) && Boolean(config.COMPOSIO_ACCOUNTS[slug]);
   const provider = VIA_SPRITES[slug];
   const sprites = Boolean(provider && gw?.has(provider));
-  if (!builtIn && !sprites) return { state: 'missing' };
-  const id = CONNECTION_ID[slug];
+  if (!builtIn && !sprites) {
+    if (row && (row.status === 'expired' || row.status === 'failed'))
+      return { state: 'expired', note: row.statusReason };
+    return { state: 'missing' };
+  }
   const check = id
     ? getSetting<Record<string, { ok: boolean; at: number; note: string | null }>>(db, CHECKS)?.[id]
     : undefined;

@@ -107,6 +107,18 @@ export function chatRoutes({ db, worker }: Deps) {
     if (!p.success) return c.json({ error: 'bad_request' }, 400);
     const { id, text } = p.data;
     const first = `${id}-start`;
+    // The same id with other words (edited after a dropped answer) is a new start, not this one.
+    const had = db.select().from(messages).where(eq(messages.id, first)).get();
+    const hadText = (had?.parts as { type: string; text?: string }[] | undefined)?.find(
+      (p) => p.type === 'text',
+    )?.text;
+    if (had && hadText !== text) return c.json({ error: 'different_text' }, 409);
+    // An id that names a thread already in use (not this start's) is never joined.
+    if (
+      !had &&
+      db.select({ id: conversations.id }).from(conversations).where(eq(conversations.id, id)).get()
+    )
+      return c.json({ error: 'id_in_use' }, 409);
     const started = db.transaction(() => {
       ensureConversation(db, id, text);
       if (db.select({ id: messages.id }).from(messages).where(eq(messages.id, first)).get())

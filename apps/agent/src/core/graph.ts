@@ -116,8 +116,17 @@ export const CONDITIONS = {
 export function appCondition(
   name: string,
   slug: string,
-  access: { state: 'missing' } | { state: 'expired' },
+  access: { state: 'missing' } | { state: 'expired' } | { state: 'off' },
 ): Condition {
+  if (access.state === 'off')
+    return {
+      id: 'app-off',
+      copy: `${name} is switched off here`,
+      fix: 'place:/you/connections',
+      fixCopy: 'Turn it on',
+      where: [],
+      level: 'warning',
+    };
   return access.state === 'missing'
     ? {
         id: 'app-not-connected',

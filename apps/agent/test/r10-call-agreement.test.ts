@@ -73,3 +73,10 @@ test('other results: refund, no answer, refused, a contact to write to', () => {
   assert.equal(r({ result_kind: 'info_only', contact_email: 'not an email' }), 'other');
   assert.equal(r({}), 'other');
 });
+
+test('the month in the words must be the month written down', () => {
+  const dec3 = new Date('2026-12-03T15:00:00+01:00');
+  assert.ok(!wordsMatch('January 3 at 3 pm', dec3, tz), 'January is not December');
+  assert.ok(wordsMatch('December 3 at 3 pm', dec3, tz));
+  assert.ok(wordsMatch('the 3rd of Dec at 3pm', dec3, tz));
+});

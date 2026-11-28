@@ -298,8 +298,24 @@ const SPEEDS = [1, 1.5, 2] as const;
 
 /** The recording and the transcript together: a tap on a line plays from it. */
 function Listen({ c }: { c: Call }) {
-  const source = useRecordingSource(c.id, c.recording === 'saved');
+  const { source, failed, retry } = useRecordingSource(c.id, c.recording === 'saved');
   const lines = c.transcript ?? [];
+  if (failed)
+    return (
+      <View className="gap-3">
+        <View className="flex-row items-center gap-3 rounded-tile border border-line bg-surface p-4">
+          <Text className="flex-1 text-[14px] text-ink">Couldn't load the recording.</Text>
+          <Pressable
+            onPress={retry}
+            accessibilityRole="button"
+            className="rounded-lg bg-tab-card px-3 py-1.5 active:opacity-70"
+          >
+            <Text className="font-sans-medium text-[13px] text-ink">Try again</Text>
+          </Pressable>
+        </View>
+        <Transcript c={c} onSeek={null} at={null} />
+      </View>
+    );
   if (!source && !lines.length) {
     return c.status === 'done' && c.recording === 'pending' ? (
       <Text className="text-[13px] text-muted">The recording is on its way.</Text>
@@ -349,7 +365,9 @@ function WithPlayer({
           <View className="flex-1 gap-1.5">
             <Text className="font-sans-medium text-[14px] text-ink">The call's recording</Text>
             <Text className="text-[12px] text-muted">
-              {mmss(at)} / {duration ? mmss(duration) : '–:––'}
+              {status.isLoaded
+                ? `${mmss(at)} / ${duration ? mmss(duration) : '–:––'}`
+                : 'Loading the recording…'}
             </Text>
           </View>
           <Pressable

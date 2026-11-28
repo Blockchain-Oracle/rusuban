@@ -284,11 +284,18 @@ const OUTCOME_WORDS: Record<string, string> = {
   interrupted: 'was interrupted by a restart before it finished',
 };
 
+/** An event saying an app is back with something waiting on it (brain/resume.ts). */
+function isResume(m: MessageRow): boolean {
+  return (m.parts as { type?: string; data?: { resume?: unknown } }[]).some(
+    (p) => p.type === 'data-outcome' && Boolean(p.data?.resume),
+  );
+}
+
 function describeOutcome(data: Record<string, unknown>): string {
   const what = String(data.title ?? data.kind ?? 'The last request');
   // An app that was missing or signed out is back: finish what stopped for it (brain/resume.ts).
   if (data.resume)
-    return `[event] ${what} is connected again. Finish what was waiting on it: ${String(data.resume)}.`;
+    return `[event] ${what} was connected again. If it isn't done yet, finish what was waiting on it: ${String(data.resume)}. If it's already done, don't do it again.`;
   return `[event] ${what} ${OUTCOME_WORDS[String(data.status)] ?? `is ${String(data.status)}`}.`;
 }
 
@@ -695,7 +702,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       ),
     )
     .all()
-    .filter((m) => !isEvent(m as MessageRow));
+    // The owner's words, and an app coming back with something to finish (brain/resume.ts).
+    .filter((m) => !isEvent(m as MessageRow) || isResume(m as MessageRow));
   const answered = rows.map((m) => m.id);
   if (newer.some((m) => !answered.includes(m.id))) queueRun(db, conversationId, 'system');
 }

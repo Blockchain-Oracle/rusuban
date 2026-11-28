@@ -177,8 +177,12 @@ export async function startLink(
   if (!isPermitted(entry)) return { refused: 'not_permitted' };
   const state = stateOf(db, gw, config, entry);
   if (state === 'connected' && !opts.reconnect) return { app: linkedApp(db, slug) as LinkedApp };
-  // Reconnecting: the old sign-in is treated as gone, and a fresh one starts below.
-  if (state === 'connected') touch(db, slug, { status: 'expired' });
+  // Reconnecting: the sign-in that works now stays until the new one is live (then it's
+  // revoked); if the new one is abandoned or fails, it comes back (refreshLink, cancelLink).
+  if (state === 'connected') {
+    const now = linkedApp(db, slug);
+    if (now?.accountId) setReplacing(db, slug, now.accountId);
+  }
   if (
     (state === 'built_in' && !opts.reconnect) ||
     state === 'via_sprites' ||
@@ -308,6 +312,43 @@ function activate(db: Db, config: Config, slug: string): LinkedApp {
  * Checks a link with Composio: ACTIVE activates it, a final state records why it stopped, and a
  * link nobody finished expires. The app polls this while the sign-in page is open.
  */
+// ── Reconnecting without losing the sign-in that works ─────────────────────
+
+const REPLACING = 'apps.replacing';
+
+function replacing(db: Db, slug: string): string | null {
+  return getSetting<Record<string, string>>(db, REPLACING)?.[slug] ?? null;
+}
+
+function setReplacing(db: Db, slug: string, accountId: string | null): void {
+  const all = { ...(getSetting<Record<string, string>>(db, REPLACING) ?? {}) };
+  if (accountId) all[slug] = accountId;
+  else delete all[slug];
+  setSetting(db, REPLACING, all);
+}
+
+/**
+ * A reconnect that didn't finish: the earlier, working sign-in is put back (the half-made new
+ * one is revoked). Null when this wasn't a reconnect.
+ */
+async function restoreReplaced(
+  db: Db,
+  gw: GatewayClient,
+  slug: string,
+  attempt: string,
+): Promise<LinkedApp | null> {
+  const prev = replacing(db, slug);
+  if (!prev) return null;
+  setReplacing(db, slug, null);
+  if (attempt !== prev) await revoke(db, gw, attempt).catch(() => undefined);
+  return touch(db, slug, {
+    status: 'active',
+    accountId: prev,
+    redirectUrl: null,
+    statusReason: "Signing in again didn't finish, so the earlier sign-in is still used.",
+  });
+}
+
 export async function refreshLink(
   db: Db,
   gw: GatewayClient,
@@ -324,10 +365,13 @@ export async function refreshLink(
   if (still?.status !== 'linking' || still.accountId !== accountId) return still ?? null;
   // The account must be this agent's and this app's: anything else is not ours to use.
   if ((s.userId && s.userId !== config.COMPOSIO_USER_ID) || (s.toolkit && s.toolkit !== slug))
-    return touch(db, slug, {
-      status: 'failed',
-      statusReason: 'That sign-in belongs to someone else.',
-    });
+    return (
+      (await restoreReplaced(db, gw, slug, accountId)) ??
+      touch(db, slug, {
+        status: 'failed',
+        statusReason: 'That sign-in belongs to someone else.',
+      })
+    );
   if (s.status === 'ACTIVE') {
     // Over the limit by now (other apps finished first): this one gives its place back.
     if (inUse(db, slug) >= maxConnected(config)) {
@@ -339,18 +383,29 @@ export async function refreshLink(
           'You reached the number of apps this agent can connect. Disconnect one first.',
       });
     }
-    return activate(db, config, slug);
+    const prev = replacing(db, slug);
+    const live = activate(db, config, slug);
+    // A reconnect is done: the sign-in it replaced goes.
+    if (prev && prev !== accountId) await revoke(db, gw, prev).catch(() => undefined);
+    setReplacing(db, slug, null);
+    return live;
   }
   if (STOPPED.has(s.status))
-    return touch(db, slug, {
-      status: s.status === 'EXPIRED' ? 'expired' : 'failed',
-      statusReason: s.reason ?? `The sign-in ended (${s.status.toLowerCase()}).`,
-    });
+    return (
+      (await restoreReplaced(db, gw, slug, accountId)) ??
+      touch(db, slug, {
+        status: s.status === 'EXPIRED' ? 'expired' : 'failed',
+        statusReason: s.reason ?? `The sign-in ended (${s.status.toLowerCase()}).`,
+      })
+    );
   if (clock.now() - row.startedAt > APPS.linkTtlMs)
-    return touch(db, slug, {
-      status: 'expired',
-      statusReason: 'The sign-in was not finished in time.',
-    });
+    return (
+      (await restoreReplaced(db, gw, slug, accountId)) ??
+      touch(db, slug, {
+        status: 'expired',
+        statusReason: 'The sign-in was not finished in time.',
+      })
+    );
   return row;
 }
 
@@ -393,6 +448,8 @@ onTimer('apps.revoke', async (_t, ctx) => {
 export async function cancelLink(db: Db, gw: GatewayClient, slug: string): Promise<boolean> {
   const row = linkedApp(db, slug);
   if (!row || row.status === 'active' || row.status === 'removed') return false;
+  // A cancelled reconnect: the earlier sign-in is back, as it was.
+  if (row.accountId && (await restoreReplaced(db, gw, slug, row.accountId))) return true;
   if (row.accountId) await revoke(db, gw, row.accountId);
   db.delete(linkedApps).where(eq(linkedApps.slug, slug)).run();
   appendEvent(db, GLOBAL_STREAM, 'apps', { slug, status: 'removed' });

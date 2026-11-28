@@ -45,6 +45,24 @@ function publish(errandId: string, f: Frame | null) {
 
 export const latestFrame = (errandId: string) => latest.get(errandId);
 
+/**
+ * The owner's hand on the page, for the receipt's pictures: every owner action bumps a counter
+ * (a picture taken while it moved is thrown away), and the page they last typed on is never
+ * pictured (it may show what they typed) until the agent has moved on to another page.
+ */
+const ownerGen = new Map<string, number>();
+const ownerPage = new Map<string, string>();
+export const ownerGeneration = (errandId: string) => ownerGen.get(errandId) ?? 0;
+export function ownerActed(errandId: string, url?: string): void {
+  ownerGen.set(errandId, ownerGeneration(errandId) + 1);
+  if (url) ownerPage.set(errandId, url);
+}
+export const ownerTouchedPage = (errandId: string, url: string) => ownerPage.get(errandId) === url;
+export function forgetOwner(errandId: string): void {
+  ownerGen.delete(errandId);
+  ownerPage.delete(errandId);
+}
+
 /** Open browsers by errand, for the owner's take-over input (the runner registers them). */
 export const browsers = new Map<string, LiveBrowser>();
 
