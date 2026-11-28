@@ -14,8 +14,11 @@ import { timeAgo } from '@/lib/format';
 import { RequirePaired } from '@/lib/session';
 import {
   cellText,
+  centColumns,
   contentKeys,
   type DataTable,
+  shownColumns,
+  sumRows,
   type TableColumn,
   useDownloadTable,
   useRefreshTable,
@@ -95,6 +98,10 @@ function Body({
     });
   }, [t, query, sort]);
   const keys = contentKeys(rows.slice(0, shown), (r) => JSON.stringify(r));
+  const columns = shownColumns(t.columns);
+  const cents = centColumns(t.columns, t.rows);
+  // The total under a search is the total of what it found.
+  const shownTotals = query.trim() ? sumRows(t.columns, rows) : totals;
   const refused =
     save.error instanceof ApiError && save.error.code === 'app'
       ? `${save.variables === 'box' ? 'Box' : 'Google Drive'} isn’t connected. Connect it under You → Apps.`
@@ -170,10 +177,14 @@ function Body({
         />
       </View>
 
-      <ScrollView horizontal className="rounded-card border border-line bg-surface">
-        <View>
+      <ScrollView
+        horizontal
+        className="rounded-card border border-line bg-surface"
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        <View style={{ flexGrow: 1 }}>
           <View className="flex-row bg-tab-card">
-            {t.columns.map((c) => {
+            {columns.map((c) => {
               const on = sort?.key === c.key;
               return (
                 <Pressable
@@ -185,7 +196,7 @@ function Body({
                   }
                   accessibilityRole="button"
                   accessibilityLabel={`Sort by ${c.label}`}
-                  style={{ width: WIDTH[c.type] }}
+                  style={grow(c)}
                   className={cn(
                     'flex-row items-center gap-1 px-3 py-2.5 web:hover:opacity-80',
                     (c.type === 'money' || c.type === 'number') && 'justify-end',
@@ -212,35 +223,24 @@ function Body({
               onPress={() => r._href && router.push(r._href as Href)}
               className="flex-row border-t border-line active:bg-tab-card web:hover:bg-tab-card"
             >
-              {t.columns.map((c) => (
-                <Text
-                  key={c.key}
-                  style={{ width: WIDTH[c.type] }}
-                  className={cn(
-                    'px-3 py-2.5 text-[13.5px] text-ink',
-                    (c.type === 'money' || c.type === 'number') && 'text-right',
-                  )}
-                  numberOfLines={2}
-                >
-                  {cellText(r[c.key], c.type)}
-                </Text>
+              {columns.map((c) => (
+                <Cell key={c.key} column={c}>
+                  {cellText(r[c.key], c.type, r.currency, cents.has(c.key))}
+                </Cell>
               ))}
             </Pressable>
           ))}
-          {Object.keys(totals).length ? (
+          {rows.length ? null : (
+            <Text className="border-t border-line px-3 py-3 text-[13.5px] text-muted">
+              Nothing matches “{query.trim()}”.
+            </Text>
+          )}
+          {Object.keys(shownTotals).length && rows.length ? (
             <View className="flex-row border-t border-line bg-tab-card">
-              {t.columns.map((c, i) => (
-                <Text
-                  key={c.key}
-                  style={{ width: WIDTH[c.type] }}
-                  className={cn(
-                    'px-3 py-2.5 font-sans-medium text-[13px] text-ink',
-                    (c.type === 'money' || c.type === 'number') && 'text-right',
-                  )}
-                  numberOfLines={2}
-                >
-                  {totals[c.key] ?? (i === 0 ? 'Total' : '')}
-                </Text>
+              {columns.map((c, i) => (
+                <Cell key={c.key} column={c} strong>
+                  {shownTotals[c.key] ?? (i === 0 ? 'Total' : '')}
+                </Cell>
               ))}
             </View>
           ) : null}
@@ -257,6 +257,42 @@ function Body({
           Showing the newest {t.rows.length.toLocaleString('en')} rows.
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * A column's share of the row: its base width, growing to fill a wide card. Header, rows and
+ * totals use the same base and grow, so they stay lined up.
+ */
+const grow = (c: TableColumn) => ({ flexBasis: WIDTH[c.type], flexGrow: 1, flexShrink: 0 });
+
+/**
+ * One cell. The padding sits on a wrapper: on web a two-line clamp with padding on the text
+ * itself lets the third line show through the bottom padding.
+ */
+function Cell({
+  column,
+  strong = false,
+  children,
+}: {
+  column: TableColumn;
+  strong?: boolean;
+  children: string;
+}) {
+  const right = column.type === 'money' || column.type === 'number';
+  return (
+    <View style={grow(column)} className="px-3 py-2.5">
+      <Text
+        className={cn(
+          'text-ink',
+          strong ? 'font-sans-medium text-[13px]' : 'text-[13.5px]',
+          right && 'text-right',
+        )}
+        numberOfLines={2}
+      >
+        {children}
+      </Text>
     </View>
   );
 }

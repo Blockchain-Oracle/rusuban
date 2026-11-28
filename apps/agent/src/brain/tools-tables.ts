@@ -1,5 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
+import { appAccess } from '../modules/apps/access.ts';
 import { TABLE_SOURCE_NAMES, TABLE_SOURCES } from '../modules/tables/sources.ts';
 import {
   createTable,
@@ -16,6 +17,18 @@ import type { RunScope } from './tools.ts';
 const PREVIEW = 5;
 const READ_ROWS = 200;
 
+const cellValue = z.union([z.string().max(500), z.number(), z.null()]);
+
+/** Rows as objects by column key; a row given as a list follows the columns' order. */
+function byKey(
+  columns: { key: string }[],
+  rows: (Record<string, string | number | null> | (string | number | null)[])[],
+): Record<string, string | number | null>[] {
+  return rows.map((r) =>
+    Array.isArray(r) ? Object.fromEntries(columns.map((c, i) => [c.key, r[i] ?? null])) : r,
+  );
+}
+
 const column = z.object({
   key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/),
   label: z.string().min(1).max(60),
@@ -30,7 +43,7 @@ const column = z.object({
 export function tableTools(s: RunScope) {
   return {
     show_table: tool({
-      description: `Show the owner a table (with an optional chart) they can open, sort and save to Drive or Box. Use it when they ask to see, list, compare, chart or total things, or for a sheet of something. For their own records give a source and the rows are read for you (never type those numbers yourself): ${TABLE_SOURCE_NAMES.map((n) => `${n} = ${TABLE_SOURCES[n].label}`).join('; ')}. For something you put together yourself (research findings, a comparison), give columns and rows (at most ${MAX_INLINE_ROWS}). After it, say one line about what stands out; the table shows itself.`,
+      description: `Show the owner a table (with an optional chart) they can open, sort and save to Drive or Box. Use it when they ask to see, list, compare, chart or total things, or for a sheet of something. For their own records give a source and the rows are read for you (never type those numbers yourself): ${TABLE_SOURCE_NAMES.map((n) => `${n} = ${TABLE_SOURCES[n].label}`).join('; ')}. For something you put together yourself (research findings, a comparison), give columns and rows (at most ${MAX_INLINE_ROWS}). After it, say one line about what stands out; the table shows itself. Offer to save it only where canSave says it can.`,
       inputSchema: z.object({
         title: z.string().min(2).max(120),
         source: z.enum(TABLE_SOURCE_NAMES).optional(),
@@ -42,15 +55,27 @@ export function tableTools(s: RunScope) {
           .optional(),
         columns: z.array(column).max(12).optional(),
         rows: z
-          .array(z.record(z.string(), z.union([z.string().max(500), z.number(), z.null()])))
+          .array(
+            z.union([
+              z.record(z.string(), cellValue),
+              z.array(cellValue).describe('Values in the order of columns'),
+            ]),
+          )
           .max(MAX_INLINE_ROWS)
           .optional(),
         chart: z
           .object({ type: z.enum(['bar', 'line']), x: z.string(), y: z.string() })
           .optional()
           .describe('A chart: x is the label or date column, y the number or money column'),
+        currency: z
+          .string()
+          .regex(/^[A-Z]{3}$/)
+          .optional()
+          .describe(
+            'ISO code (NGN, GBP) when the money in your rows is all one currency: amounts then show with its sign, so keep it out of column names',
+          ),
       }),
-      execute: async ({ title, source, filter, columns, rows, chart }) => {
+      execute: async ({ title, source, filter, columns, rows, chart, currency }) => {
         if (!source && !columns?.length)
           return { shown: false, note: 'Give a source, or columns and rows.' };
         const t = createTable(s.db, {
@@ -59,9 +84,15 @@ export function tableTools(s: RunScope) {
           source: source ?? null,
           filter,
           columns,
-          rows,
+          rows: rows && columns ? byKey(columns, rows) : undefined,
           chart: chart ?? null,
+          currency: currency ?? null,
         });
+        // Where it can be kept, so the agent only offers what works.
+        const canSave = {
+          drive: appAccess(s.db, s.gw, s.config, 'googledrive').state === 'ok',
+          box: appAccess(s.db, s.gw, s.config, 'box').state === 'ok',
+        };
         return {
           shown: true,
           tableId: t.id,
@@ -72,6 +103,7 @@ export function tableTools(s: RunScope) {
           rowCount: t.rows.length,
           totals: totals(t),
           chart: t.chart,
+          canSave,
         };
       },
     }),

@@ -48,7 +48,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ApprovalCard } from '@/components/approval-card';
 import { type Condition, ConditionCard } from '@/components/conditions';
 import { InlineApproval } from '@/components/inline-approval';
 import { ItemChip } from '@/components/item-chip';
@@ -63,7 +62,6 @@ import { Text } from '@/components/ui/text';
 import { VoiceBar, VoiceButton } from '@/components/voice';
 import { ApiError, api } from '@/lib/api';
 import { APP_NAMES } from '@/lib/app-logos';
-import { useApproval } from '@/lib/approvals';
 import { CALL_STATUS, callIsLive, useCall } from '@/lib/calls';
 import { workspaceIdOf } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
@@ -163,6 +161,7 @@ const READ_LABEL: Record<string, string> = {
   waiting_cards: 'Checked what’s waiting for you',
   save_to_drive: 'Saved it to your Google Drive',
   ask_owner: 'Asked you',
+  show_table: 'Made a table',
   read_table: 'Read the table',
   list_tables: 'Looked at your tables',
   list_jobs: 'Checked what it’s doing',
@@ -180,6 +179,7 @@ const FAILED_LABEL: Record<string, string> = {
   schedule_routine: 'Couldn’t set up the routine',
   start_research: 'Couldn’t start the research',
   browse: 'Couldn’t open the site',
+  show_table: 'Couldn’t make the table',
 };
 
 /** A connected app's name from its slug (the Apps list knows it; otherwise the slug, capitalised). */
@@ -709,6 +709,8 @@ export function Thread({
           <VoiceButton onPress={() => setTalking(true)} />
           <Pressable
             onPress={busy ? () => void chat.stop() : send}
+            accessibilityRole="button"
+            accessibilityLabel={busy ? 'Stop' : 'Send'}
             className={cn(
               'h-10 w-10 items-center justify-center rounded-[14px]',
               text.trim() || file || busy ? 'bg-primary' : 'bg-tab-card',
@@ -950,6 +952,8 @@ function Message({ message: m, at }: { message: UIMessage; at: number }) {
       );
       return;
     }
+    // A call the model got wrong and then made again right is its own slip, not a step to show.
+    if (part.state === 'output-error' && retried(m.parts, i, name)) return;
     const out = part.output as { started?: unknown; error?: unknown } | undefined;
     steps.push({
       name,
@@ -969,6 +973,13 @@ function Message({ message: m, at }: { message: UIMessage; at: number }) {
       <View className="max-w-[92%] gap-2 self-start">{blocks}</View>
     </AnswerFrame>
   );
+}
+
+/** The same tool ran again later in this answer and worked. */
+function retried(parts: { type: string; state?: string }[], from: number, name: string): boolean {
+  return parts
+    .slice(from + 1)
+    .some((q) => q.type === `tool-${name}` && q.state === 'output-available');
 }
 
 /**

@@ -85,3 +85,50 @@ test('the CSV saved to Box reads back as the same rows, numbers as numbers', () 
     { name: 'Plain', amount: 3, note: null },
   ]);
 });
+
+test('rows the agent typed in one currency show it and total in it; without one the total is still readable', () => {
+  const env = setup();
+  const columns = [
+    { key: 'item', label: 'Expense', type: 'text' as const },
+    { key: 'amount', label: 'Monthly amount', type: 'money' as const },
+  ];
+  const rows = [
+    { item: 'Rent', amount: 450_000 },
+    { item: 'Food', amount: 120_000 },
+  ];
+  const naira = createTable(env.db, {
+    title: 'Monthly spending',
+    conversationId: null,
+    columns,
+    rows,
+    currency: 'NGN',
+  });
+  assert.ok(naira.columns.some((c) => c.key === 'currency'));
+  assert.ok(naira.rows.every((r) => r.currency === 'NGN'));
+  assert.equal(totals(naira).amount, '₦570,000');
+  const plain = createTable(env.db, { title: 'Spending', conversationId: null, columns, rows });
+  assert.equal(totals(plain).amount, '570,000');
+  assert.equal(summaryOf(plain), '2 rows · 570,000');
+});
+
+test('a currency written into a money column name is read from there and taken out of the name', () => {
+  const env = setup();
+  const t = createTable(env.db, {
+    title: 'Monthly spending',
+    conversationId: null,
+    columns: [
+      { key: 'item', label: 'Expense', type: 'text' },
+      { key: 'amount', label: 'Monthly amount (NGN)', type: 'money' },
+    ],
+    rows: [{ item: 'Rent', amount: 450_000 }],
+  });
+  assert.equal(t.columns.find((c) => c.key === 'amount')?.label, 'Monthly amount');
+  assert.equal(totals(t).amount, '₦450,000');
+  const odd = createTable(env.db, {
+    title: 'Codes',
+    conversationId: null,
+    columns: [{ key: 'v', label: 'Value (ABC)', type: 'money' }],
+    rows: [{ v: 5 }],
+  });
+  assert.equal(odd.columns[0]?.label, 'Value (ABC)');
+});

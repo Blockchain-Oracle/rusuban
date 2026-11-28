@@ -5,6 +5,7 @@ import {
   type TableChart as Chart,
   cellText,
   contentKeys,
+  sharedCurrency,
   type TableColumn,
   type TableRow,
 } from '@/lib/tables';
@@ -64,6 +65,9 @@ export function TableChart({
   const points = pointsOf(chart, columns, rows);
   const pointKeys = contentKeys(points, (p) => `${p.label}:${p.value}`);
   const yType = columns.find((c) => c.key === chart.y)?.type ?? 'number';
+  const currency = sharedCurrency(rows);
+  // Pence on every label once any bar has them, as in the table.
+  const cents = yType === 'money' && points.some((p) => !Number.isInteger(p.value));
   const max = Math.max(1, ...points.map((p) => p.value));
   const pad = compact ? 2 : 4;
   const bottom = compact ? 0 : 22;
@@ -97,7 +101,7 @@ export function TableChart({
                     y={top + plotH - h}
                     color={icon.primary}
                     label={compact ? null : p.label}
-                    value={compact ? null : cellText(p.value, yType)}
+                    value={compact ? null : cellText(p.value, yType, currency, cents)}
                     labelY={height - 6}
                     textColor={icon.muted}
                     valueColor={icon.ink}

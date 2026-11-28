@@ -137,12 +137,14 @@ export function toMajor(minor: number, currency: string): number {
   return ZERO_DECIMAL.has(currency) ? minor : minor / 100;
 }
 
-export function formatMoney(m: Money): string {
+/** `narrow` writes the local sign ("₦570,000") the way the app shows amounts, not "NGN 570,000". */
+export function formatMoney(m: Money, opts: { narrow?: boolean } = {}): string {
   const zero = ZERO_DECIMAL.has(m.currency);
   try {
     return new Intl.NumberFormat('en', {
       style: 'currency',
       currency: m.currency,
+      ...(opts.narrow ? { currencyDisplay: 'narrowSymbol' as const } : {}),
       minimumFractionDigits: zero ? 0 : m.minor % 100 === 0 ? 0 : 2,
     }).format(zero ? m.minor : m.minor / 100);
   } catch {

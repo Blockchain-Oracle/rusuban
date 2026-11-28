@@ -114,6 +114,8 @@ export function Action({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       className={`rounded-xl px-4 py-2.5 active:opacity-80 ${primary ? 'bg-primary' : 'bg-tab-card'} ${disabled ? 'opacity-50' : ''}`}
     >
       <Text

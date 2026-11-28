@@ -57,11 +57,16 @@ export function createTable(
     columns?: TableColumn[];
     rows?: TableRow[];
     chart?: TableChart | null;
+    /** One currency for every amount in rows the agent typed (a source carries its own). */
+    currency?: string | null;
   },
 ): DataTable {
   const base = input.source
     ? sourceRows(db, input.source, input.filter)
-    : { columns: input.columns ?? [], rows: (input.rows ?? []).slice(0, MAX_INLINE_ROWS) };
+    : withCurrency(
+        { columns: input.columns ?? [], rows: (input.rows ?? []).slice(0, MAX_INLINE_ROWS) },
+        input.currency ?? null,
+      );
   const keys = new Set(base.columns.map((c) => c.key));
   // A chart only over columns the table has, measuring a number.
   const chart =
@@ -91,6 +96,40 @@ export function createTable(
   appendEvent(db, GLOBAL_STREAM, 'table', { id: row.id });
   return row;
 }
+
+/**
+ * Rows the agent typed with one currency: each row gets it in a `currency` column (as source
+ * rows have), so amounts show with their sign and totals sum per currency like everywhere else.
+ */
+function withCurrency(
+  t: { columns: TableColumn[]; rows: TableRow[] },
+  given: string | null,
+): { columns: TableColumn[]; rows: TableRow[] } {
+  const money = t.columns.filter((c) => c.type === 'money');
+  if (!money.length || t.columns.some((c) => c.key === 'currency')) return t;
+  // Models often write the currency into a column name ("Amount (NGN)") instead: read it from
+  // there, and take it out of the name, since every amount now shows its sign.
+  const named = money
+    .map((c) => CODE_IN_LABEL.exec(c.label)?.[1])
+    .filter((c): c is string => Boolean(c && KNOWN_CURRENCIES.has(c)));
+  const currency = given ?? (new Set(named).size === 1 ? (named[0] ?? null) : null);
+  if (!currency) return t;
+  return {
+    columns: [
+      ...t.columns.map((c) =>
+        c.type === 'money'
+          ? { ...c, label: c.label.replace(CODE_IN_LABEL, '').trim() || c.label }
+          : c,
+      ),
+      { key: 'currency', label: 'Currency', type: 'text' as const },
+    ],
+    rows: t.rows.map((r) => ({ ...r, currency })),
+  };
+}
+
+/** "(NGN)", "in GBP", "- USD" at the end of a column name. */
+const CODE_IN_LABEL = /\s*(?:\(|\bin\s+|[-–—]\s*)([A-Z]{3})\)?\s*$/;
+const KNOWN_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 
 /** A table made from a source, read again (another save goes to new files). */
 export function refreshTable(db: Db, id: string): DataTable | null {
@@ -134,7 +173,9 @@ export function totals(t: Pick<DataTable, 'columns' | 'rows'>): Record<string, s
     if (sums.size)
       out[col.key] = [...sums]
         .map(([cur, v]) =>
-          cur ? formatMoney({ minor: toMinor(v, cur), currency: cur }) : String(v),
+          cur
+            ? formatMoney({ minor: toMinor(v, cur), currency: cur }, { narrow: true })
+            : v.toLocaleString('en', { maximumFractionDigits: 2 }),
         )
         .join(' + ');
   }

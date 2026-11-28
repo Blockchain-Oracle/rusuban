@@ -272,7 +272,12 @@ export function TopBar({
       {narrow ? (
         // Everything fits a 360-pt phone: the wordmark gives way first, the pills stay compact.
         <View className="h-14 flex-row items-center justify-between gap-2 border-b border-line bg-surface px-4">
-          <View className="shrink flex-row items-center gap-2.5 overflow-hidden">
+          <View
+            className={cn(
+              'flex-row items-center gap-2.5',
+              back ? 'shrink-0' : 'shrink overflow-hidden',
+            )}
+          >
             {back ? (
               <BackLink label={back.label} href={back.href} />
             ) : (
@@ -286,13 +291,16 @@ export function TopBar({
           </View>
           <View className="flex-row items-center gap-2">
             {action}
-            <Pressable
-              onPress={() => router.push('/threads')}
-              accessibilityLabel="Threads"
-              className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
-            >
-              <MessageSquare size={16} color="#A3A3A3" />
-            </Pressable>
+            {/* A page with Back is Threads or a thread: Back already leads there. */}
+            {back ? null : (
+              <Pressable
+                onPress={() => router.push('/threads')}
+                accessibilityLabel="Threads"
+                className="h-9 w-9 items-center justify-center rounded-xl border border-line bg-canvas"
+              >
+                <MessageSquare size={16} color="#A3A3A3" />
+              </Pressable>
+            )}
             <Pressable
               onPress={() => router.push('/search')}
               accessibilityLabel="Search"
@@ -342,7 +350,9 @@ function BackLink({ label, href }: { label: string; href: Href }) {
       className="-ml-2 flex-row items-center gap-1 rounded-xl py-1.5 pl-1 pr-2.5 active:opacity-60 web:hover:bg-nav-hover"
     >
       <ChevronLeft size={18} color="#A3A3A3" />
-      <Text className="text-[14px] text-muted">{label}</Text>
+      <Text className="text-[14px] text-muted" numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

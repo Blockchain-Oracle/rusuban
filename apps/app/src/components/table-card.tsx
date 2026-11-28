@@ -6,7 +6,14 @@ import { TableChart } from '@/components/table-chart';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import { cellText, contentKeys, type TableCardData, useSaveTable } from '@/lib/tables';
+import {
+  cellText,
+  centColumns,
+  contentKeys,
+  shownColumns,
+  type TableCardData,
+  useSaveTable,
+} from '@/lib/tables';
 import { useIcon } from '@/lib/theme';
 
 /**
@@ -17,7 +24,7 @@ export function TableCard({ t }: { t: TableCardData }) {
   const icon = useIcon();
   const phone = useWindowDimensions().width < 640;
   const save = useSaveTable(t.tableId);
-  const cols = t.columns.filter((c) => c.key !== 'currency').slice(0, phone ? 3 : 5);
+  const cols = shownColumns(t.columns).slice(0, phone ? 3 : 5);
   const link = save.data?.link;
   const refused =
     save.error instanceof ApiError && save.error.code === 'app'
@@ -26,6 +33,7 @@ export function TableCard({ t }: { t: TableCardData }) {
         ? 'Couldn’t save it. Try again.'
         : null;
   const keys = contentKeys(t.preview, (r) => JSON.stringify(r));
+  const cents = centColumns(t.columns, t.preview);
   const open = () => router.push({ pathname: '/table/[id]', params: { id: t.tableId } });
   return (
     <View className="max-w-[640px] gap-3 rounded-card border border-line bg-surface p-4">
@@ -69,7 +77,7 @@ export function TableCard({ t }: { t: TableCardData }) {
                 )}
                 numberOfLines={1}
               >
-                {cellText(r[c.key], c.type)}
+                {cellText(r[c.key], c.type, r.currency, cents.has(c.key))}
               </Text>
             ))}
           </View>
