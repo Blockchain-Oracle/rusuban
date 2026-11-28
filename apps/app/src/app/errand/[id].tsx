@@ -301,7 +301,8 @@ function Outcome({ e, reason }: { e: Errand; reason: ErrandReason | null }) {
           (e.status === 'stopped' ? 'You stopped it' : 'It stopped before finishing')}
         .
       </Text>
-      {e.result && e.status !== 'not_started' ? (
+      {/* The reason is the explanation; what it last said only helps when there is none. */}
+      {e.result && !reason && e.status !== 'not_started' ? (
         <Text className="text-[13px] leading-5 text-muted">Last thing it said: {e.result}</Text>
       ) : null}
     </View>

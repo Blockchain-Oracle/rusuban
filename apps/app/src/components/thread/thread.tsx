@@ -49,6 +49,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
+import { type Condition, ConditionCard } from '@/components/conditions';
 import { ItemChip } from '@/components/item-chip';
 import { LivePageCard } from '@/components/live-page-card';
 import { LogoTile } from '@/components/logo-tile';
@@ -864,6 +865,17 @@ function Message({ message: m, at }: { message: UIMessage; at: number }) {
         <View key={key} className="gap-2">
           <InlineApproval id={part.output.approvalId} />
           {part.output.callId ? <CallChip id={part.output.callId} /> : null}
+        </View>,
+      );
+      return;
+    }
+    // A tool stopped on a condition (an app not connected or signed out): its words and its fix.
+    const condition = (part.output as { condition?: Condition } | undefined)?.condition;
+    if (condition && typeof condition.copy === 'string') {
+      flush(key);
+      blocks.push(
+        <View key={key} className="max-w-[560px]">
+          <ConditionCard c={condition} />
         </View>,
       );
       return;

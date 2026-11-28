@@ -2,7 +2,9 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { recordActivity } from '../core/activity.ts';
 import { announce } from '../core/announce.ts';
+import { appCondition } from '../core/graph.ts';
 import { composioExecute } from '../integrations/composio.ts';
+import { appAccess, markSignedOut, rememberResume, SIGNED_OUT } from '../modules/apps/access.ts';
 import type { RunScope } from './tools.ts';
 
 /** Google's own file types: a CSV becomes a real Sheet, text a real Doc (Drive converts them). */
@@ -45,11 +47,19 @@ export function driveTools(s: RunScope) {
         text: z.string().max(MAX_TEXT).optional().describe('For a doc'),
       }),
       execute: async ({ title, kind, columns, rows, text }) => {
-        if (!s.config.COMPOSIO_ACCOUNTS.googledrive)
+        const what = `Save "${title}" to your Google Drive`;
+        // Not there, or signed out: say so with the fix, and finish this save when it's back.
+        const stopped = (access: { state: 'missing' } | { state: 'expired' }) => {
+          rememberResume(s.db, { slug: 'googledrive', conversationId: s.conversationId, what });
+          const c = appCondition('Google Drive', 'googledrive', access);
           return {
             saved: false,
-            note: 'Google Drive isn’t connected. Connect it under You → Apps.',
+            condition: c,
+            note: `${c.copy}. Tell the owner, with the button "${c.fixCopy}": once it's done, this save finishes on its own.`,
           };
+        };
+        const access = appAccess(s.db, s.gw, s.config, 'googledrive');
+        if (access.state !== 'ok') return stopped(access);
         if (kind === 'sheet' && !columns?.length)
           return { saved: false, note: 'A sheet needs its columns.' };
         if (kind === 'doc' && !text?.trim()) return { saved: false, note: 'A doc needs its text.' };
@@ -81,6 +91,10 @@ export function driveTools(s: RunScope) {
           if (link) announce(s.db, { kind: 'file', title, href: link });
           return { saved: true, title, kind, link, rows: rows?.length ?? 0 };
         } catch (err) {
+          if (SIGNED_OUT.test(String(err))) {
+            markSignedOut(s.db, 'googledrive', String(err));
+            return stopped({ state: 'expired' });
+          }
           return { saved: false, note: String(err).slice(0, 200) };
         }
       },

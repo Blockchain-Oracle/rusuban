@@ -5,6 +5,7 @@ import { gateway, invalidateGateway } from './gateway.ts';
 import { onTimer } from './worker.ts';
 // Modules that register their own timer handlers on import.
 import '../approvals/timers.ts';
+import '../brain/resume.ts';
 import '../modules/calls/calls.ts';
 import '../modules/items/box.ts';
 import '../modules/items/brief.ts';

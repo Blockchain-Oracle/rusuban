@@ -3,6 +3,7 @@ import type { GatewayClient } from '@rusuban/sprites';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
+import { appBack } from '../../core/app-back.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
@@ -41,7 +42,7 @@ import { isPermitted } from './policy.ts';
 export type LinkedApp = typeof linkedApps.$inferSelect;
 
 /** Apps Rusuban already reaches another way, so there are never two paths to one account. */
-const VIA_SPRITES: Record<string, string> = { slack: 'slack', github: 'github', box: 'box' };
+export const VIA_SPRITES: Record<string, string> = { slack: 'slack', github: 'github', box: 'box' };
 
 /** Where an app stands for this agent, as the catalogue shows it. */
 export type AppState =
@@ -168,14 +169,18 @@ export async function startLink(
   config: Config,
   slug: string,
   callbackUrl?: string,
+  /** Sign in again: the account is broken even if it still says active (its row offered Reconnect). */
+  opts: { reconnect?: boolean } = {},
 ): Promise<{ app: LinkedApp } | { refused: LinkRefusal }> {
   const entry = await toolkitEntry(gw, slug);
   if (!entry) return { refused: 'unknown_app' };
   if (!isPermitted(entry)) return { refused: 'not_permitted' };
   const state = stateOf(db, gw, config, entry);
-  if (state === 'connected') return { app: linkedApp(db, slug) as LinkedApp };
+  if (state === 'connected' && !opts.reconnect) return { app: linkedApp(db, slug) as LinkedApp };
+  // Reconnecting: the old sign-in is treated as gone, and a fresh one starts below.
+  if (state === 'connected') touch(db, slug, { status: 'expired' });
   if (
-    state === 'built_in' ||
+    (state === 'built_in' && !opts.reconnect) ||
     state === 'via_sprites' ||
     state === 'needs_key' ||
     state === 'needs_own_app'
@@ -294,6 +299,8 @@ function activate(db: Db, config: Config, slug: string): LinkedApp {
     }`,
     { kind: 'welcome', source: slug, title: row.name, href: '/you/apps', tone: 'good' },
   );
+  // What stopped because this app wasn't there finishes now (core/app-back.ts).
+  appBack(db, slug);
   return row;
 }
 

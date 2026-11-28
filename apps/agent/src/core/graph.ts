@@ -109,6 +109,34 @@ export const CONDITIONS = {
   },
 } satisfies Record<string, Omit<Condition, 'id'>>;
 
+/**
+ * An app an action needs: not connected, or its sign-in stopped working. The fix opens Apps on
+ * that app (connect, or reconnect), and what was asked finishes when it's back.
+ */
+export function appCondition(
+  name: string,
+  slug: string,
+  access: { state: 'missing' } | { state: 'expired' },
+): Condition {
+  return access.state === 'missing'
+    ? {
+        id: 'app-not-connected',
+        copy: `${name} isn't connected`,
+        fix: `place:/you/apps?connect=${slug}`,
+        fixCopy: `Connect ${name}`,
+        where: [],
+        level: 'warning',
+      }
+    : {
+        id: 'app-expired',
+        copy: `${name} needs signing in again`,
+        fix: `place:/you/apps?reconnect=${slug}`,
+        fixCopy: 'Reconnect',
+        where: [],
+        level: 'warning',
+      };
+}
+
 export async function activeConditions(
   db: Db,
   _config: Config,

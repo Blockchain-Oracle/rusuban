@@ -11,6 +11,7 @@ import type { Db } from '../../db/client.ts';
 import { type AppFeed, linkedApps } from '../../db/schema.ts';
 import { composioExecute, isBuiltInToolkit } from '../../integrations/composio.ts';
 import { findTools, getTool } from '../../integrations/composio-apps.ts';
+import { SIGNED_OUT } from '../apps/access.ts';
 import { clip, minutes, toMs } from '../items/sources.ts';
 import { markPoll, upsertItem } from '../items/store.ts';
 import { activeApp, activeApps, type LinkedApp } from './linked.ts';
@@ -256,10 +257,6 @@ function nextCheck(db: Db, failures: number): number {
   const base = APPS.pollMinutes * Math.max(1, Math.ceil(apps / 3));
   return minutes(Math.min(base * 2 ** Math.min(failures, 4), 12 * 60));
 }
-
-/** Errors that mean the sign-in itself is gone: checking again won't help, reconnecting will. */
-const SIGNED_OUT =
-  /connected account|not.?found.*account|unauthori[sz]ed|invalid_grant|expired|revoked|\b401\b/i;
 
 onTimer('poll.app', async (timer, ctx) => {
   const app = activeApp(ctx.db, timer.ref);

@@ -848,6 +848,14 @@ export function errandReason(e: Errand) {
   return reasonView(e.reason, at);
 }
 
+/** A goal short enough for a header: cut at a word, with an ellipsis. */
+export function shortGoal(goal: string, max = 70): string {
+  const g = goal.trim().replace(/[.\s]+$/, '');
+  if (g.length <= max) return g;
+  const cut = g.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 15))}…`;
+}
+
 /** A run that didn't finish: "Couldn't finish <goal>: <site> asked you to sign in." */
 async function notifyEnded(db: Db, config: Config, id: string) {
   const e = getErrand(db, id);
@@ -858,21 +866,17 @@ async function notifyEnded(db: Db, config: Config, id: string) {
 async function notify(db: Db, config: Config, id: string, title: string) {
   const e = getErrand(db, id);
   if (e) {
+    // The note's header already names the errand (its goal), so the text says what happened.
+    const said = title.replace(/[.\s]+$/, '');
     const result = e.result && e.status === 'done' ? ` ${e.result}` : '';
-    const goal = e.plan.goal.slice(0, 140).replace(/[.\s]+$/, '');
     const ended = e.status === 'stopped' || e.status === 'failed';
     reportJob(db, {
       kind: 'errand',
       source: 'web',
-      title: e.plan.goal.slice(0, 80),
-      // A finished look leads with what it found; the goal is the agent's own wording of the ask.
-      text: ended
-        ? `Couldn't finish "${goal}": ${title}.`
-        : e.plan.readOnly && result
-          ? `${title}.${result}`
-          : `${title}: ${goal}.${result}`,
+      title: shortGoal(e.plan.goal),
+      text: ended ? `Couldn't finish: ${said}.` : `${said}.${result}`,
       href: `/errand/${id}`,
-      tone: e.status === 'done' ? 'good' : e.status === 'failed' ? 'bad' : 'needs',
+      tone: e.status === 'done' ? 'good' : ended ? 'bad' : 'needs',
       conversationId: e.conversationId,
     });
   }
@@ -881,10 +885,13 @@ async function notify(db: Db, config: Config, id: string, title: string) {
     db,
     {
       title,
+      // Ended: the push title is why; the body names the errand. Live: open it to watch or act.
       body:
         e?.status === 'done' && e.result
           ? e.result.slice(0, 160)
-          : 'Open the errand to see it live',
+          : e && (e.status === 'stopped' || e.status === 'failed')
+            ? `Couldn't finish: ${shortGoal(e.plan.goal)}`
+            : 'Open the errand to see it live',
       url: `/errand/${id}`,
     },
     {

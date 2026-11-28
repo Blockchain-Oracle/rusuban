@@ -17,6 +17,7 @@ import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Loading, Note, Page, Pill } from '@/components/you-ui';
 import { ApiError } from '@/lib/api';
+import { APP_NAMES } from '@/lib/app-logos';
 import {
   type CatalogApp,
   type LinkedApp,
@@ -38,8 +39,13 @@ import { accountApps, useConnections } from '@/lib/you';
  */
 export default function AppsScreen() {
   const mine = useApps();
-  // Opened from a "Connect Notion" chip in chat: already searched for it.
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  // Opened from a "Connect Notion" chip in chat: already searched for it. From a condition's fix
+  // ("Google Drive needs signing in again · Reconnect"): that app's sheet opens straight away.
+  const { q, connect, reconnect } = useLocalSearchParams<{
+    q?: string;
+    connect?: string;
+    reconnect?: string;
+  }>();
   const [query, setQuery] = useState(typeof q === 'string' ? q : '');
   const search = useDebounced(query.trim(), 300);
   const [category, setCategory] = useState<string | null>(null);
@@ -62,6 +68,18 @@ export default function AppsScreen() {
   const active = allLinked.filter((a) => a.status === 'active').length;
   const limit = mine.data?.limit ?? 0;
   const rows = useMemo(() => catalog.data?.pages.flatMap((p) => p.items) ?? [], [catalog.data]);
+
+  const asked =
+    typeof reconnect === 'string' ? reconnect : typeof connect === 'string' ? connect : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open once per link
+  useEffect(() => {
+    if (!asked || !/^[a-z0-9_]{2,60}$/.test(asked)) return;
+    setTarget({
+      slug: asked,
+      name: APP_NAMES.get(asked) ?? asked.charAt(0).toUpperCase() + asked.slice(1),
+      reconnect: asked === reconnect,
+    });
+  }, [asked]);
 
   const start = (app: CatalogApp | LinkedApp) =>
     setTarget({

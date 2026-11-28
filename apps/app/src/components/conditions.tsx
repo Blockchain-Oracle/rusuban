@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { workspaceIdOf } from '@/lib/cloud';
 import { useAgent, useSession } from '@/lib/session';
 import { openSite } from '@/lib/site';
+import { useIcon } from '@/lib/theme';
 
 const MONO = Platform.select({
   ios: 'Menlo',
@@ -17,7 +18,7 @@ const MONO = Platform.select({
 
 type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work' | 'routines' | 'code' | 'pages';
 
-interface Condition {
+export interface Condition {
   id: string;
   copy: string;
   fix: string | null;
@@ -53,61 +54,62 @@ export function ConditionBanners({ where, info = false }: { where: Where; info?:
   if (!list.length) return null;
   return (
     <View className="gap-2">
-      {list.map((c) => {
-        const place = c.fix?.startsWith('place:') ? c.fix.slice('place:'.length) : null;
-        const cli = c.fix?.startsWith('cli:') ? c.fix.slice('cli:'.length) : null;
-        const site = c.fix?.startsWith('site:') ? c.fix.slice('site:'.length) : null;
-        const warn = c.level === 'warning';
-        return (
-          <View
-            key={c.id}
-            className={
-              warn
-                ? 'gap-2 rounded-card border border-orange/40 bg-orange/10 p-4'
-                : 'gap-2 rounded-card border border-line bg-surface p-4'
-            }
+      {list.map((c) => (
+        <ConditionCard key={c.id} c={c} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * One condition with its fix: a screen to open (Apps on the exact app, to connect or
+ * reconnect it), a docs page, or the setup command to run on the Mac. Used by the banners and
+ * by the thread when a tool stopped on one, so the words and the fix are the same everywhere.
+ */
+export function ConditionCard({ c }: { c: Pick<Condition, 'copy' | 'fix' | 'fixCopy' | 'level'> }) {
+  const icon = useIcon();
+  const place = c.fix?.startsWith('place:') ? c.fix.slice('place:'.length) : null;
+  const cli = c.fix?.startsWith('cli:') ? c.fix.slice('cli:'.length) : null;
+  const site = c.fix?.startsWith('site:') ? c.fix.slice('site:'.length) : null;
+  const warn = c.level === 'warning';
+  return (
+    <View
+      className={
+        warn
+          ? 'gap-2 rounded-card border border-orange/40 bg-orange/10 p-4'
+          : 'gap-2 rounded-card border border-line bg-surface p-4'
+      }
+    >
+      <View className="flex-row items-start gap-2.5">
+        {warn ? (
+          <AlertTriangle size={16} color={icon.orange} />
+        ) : (
+          <Info size={16} color={icon.muted} />
+        )}
+        <Text className="flex-1 text-[14px] leading-5 text-ink">{c.copy}.</Text>
+      </View>
+      {place || site ? (
+        <Pressable
+          onPress={() => (place ? router.push(place as Href) : site ? openSite(site) : undefined)}
+          accessibilityRole="button"
+          className="flex-row items-center gap-1.5 self-start pl-6 active:opacity-70"
+        >
+          <Text className="font-sans-medium text-[14px] text-primary">{c.fixCopy}</Text>
+          <ArrowRight size={14} color={icon.primary} />
+        </Pressable>
+      ) : null}
+      {cli ? (
+        <View className="gap-1 pl-6">
+          <Text className="text-[13px] text-muted">{c.fixCopy}: run this on your Mac</Text>
+          <Text
+            selectable
+            className="rounded-lg bg-tab-card px-2.5 py-1.5 text-[12px] text-ink"
+            style={{ fontFamily: MONO }}
           >
-            <View className="flex-row items-start gap-2.5">
-              {warn ? (
-                <AlertTriangle size={16} color="#FC9C06" />
-              ) : (
-                <Info size={16} color="#A3A3A3" />
-              )}
-              <Text className="flex-1 text-[14px] leading-5 text-ink">{c.copy}.</Text>
-            </View>
-            {place ? (
-              <Pressable
-                onPress={() => router.push(place as Href)}
-                className="flex-row items-center gap-1.5 self-start pl-6"
-              >
-                <Text className="font-sans-medium text-[14px] text-primary">{c.fixCopy}</Text>
-                <ArrowRight size={14} color="#097BFF" />
-              </Pressable>
-            ) : null}
-            {site ? (
-              <Pressable
-                onPress={() => openSite(site)}
-                className="flex-row items-center gap-1.5 self-start pl-6"
-              >
-                <Text className="font-sans-medium text-[14px] text-primary">{c.fixCopy}</Text>
-                <ArrowRight size={14} color="#097BFF" />
-              </Pressable>
-            ) : null}
-            {cli ? (
-              <View className="gap-1 pl-6">
-                <Text className="text-[13px] text-muted">{c.fixCopy}: run this on your Mac</Text>
-                <Text
-                  selectable
-                  className="rounded-lg bg-tab-card px-2.5 py-1.5 text-[12px] text-ink"
-                  style={{ fontFamily: MONO }}
-                >
-                  {cli}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        );
-      })}
+            {cli}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

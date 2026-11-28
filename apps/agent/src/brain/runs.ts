@@ -286,6 +286,9 @@ const OUTCOME_WORDS: Record<string, string> = {
 
 function describeOutcome(data: Record<string, unknown>): string {
   const what = String(data.title ?? data.kind ?? 'The last request');
+  // An app that was missing or signed out is back: finish what stopped for it (brain/resume.ts).
+  if (data.resume)
+    return `[event] ${what} is connected again. Finish what was waiting on it: ${String(data.resume)}.`;
   return `[event] ${what} ${OUTCOME_WORDS[String(data.status)] ?? `is ${String(data.status)}`}.`;
 }
 

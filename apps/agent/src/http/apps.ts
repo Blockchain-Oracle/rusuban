@@ -116,7 +116,7 @@ export function appsRoutes({ db, config, worker, log }: Deps) {
     const slug = c.req.param('slug');
     if (!SLUG.test(slug)) return c.json({ error: 'bad_request' }, 400);
     const body = z
-      .object({ callback: z.string().max(300).optional() })
+      .object({ callback: z.string().max(300).optional(), reconnect: z.boolean().optional() })
       .safeParse(await c.req.json().catch(() => ({})));
     const client = await gw();
     if (!client?.has('composio')) return c.json({ error: 'composio_not_connected' }, 503);
@@ -126,6 +126,7 @@ export function appsRoutes({ db, config, worker, log }: Deps) {
       config,
       slug,
       okCallback(body.success ? body.data.callback : undefined),
+      { reconnect: body.success ? body.data.reconnect : false },
     );
     if ('refused' in r) return c.json({ error: r.refused }, 409);
     if (r.app.status === 'active') kick('apps.connected');

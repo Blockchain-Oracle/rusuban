@@ -153,11 +153,14 @@ export function signInOpener(): { go: (url: string) => void; close: () => void }
 export function useConnectApp() {
   const agent = useAgent();
   return useMutation({
-    mutationFn: (slug: string) =>
-      api<{ app: LinkedApp }>(agent, `/api/apps/${slug}/link`, {
+    /** A slug connects it; `{ slug, reconnect: true }` signs in again even if it says connected. */
+    mutationFn: (a: string | { slug: string; reconnect?: boolean }) => {
+      const { slug, reconnect } = typeof a === 'string' ? { slug: a, reconnect: false } : a;
+      return api<{ app: LinkedApp }>(agent, `/api/apps/${slug}/link`, {
         method: 'POST',
-        body: { callback: callbackFor(slug) },
-      }),
+        body: { callback: callbackFor(slug), ...(reconnect ? { reconnect: true } : {}) },
+      });
+    },
     onSettled: () => void refresh(),
   });
 }

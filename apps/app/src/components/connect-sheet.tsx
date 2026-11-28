@@ -16,6 +16,8 @@ export interface ConnectTarget {
   logo?: string | null;
   /** How it signs in; an app that needs no sign-in connects straight away. */
   auth?: 'oauth' | 'none' | 'api_key' | 'own_app';
+  /** Sign in again: its sign-in stopped working (it may still say connected). */
+  reconnect?: boolean;
 }
 
 type Step = 'intro' | 'starting' | 'waiting' | 'connected' | 'failed';
@@ -99,7 +101,7 @@ export function ConnectSheet({
     queryClient.removeQueries({ queryKey: ['apps', 'status', target.slug] });
     // On the web the tab must open during the tap; an app with no sign-in needs none.
     const opener = open ? { go: () => {}, close: () => {} } : signInOpener();
-    connect.mutate(target.slug, {
+    connect.mutate(target.reconnect ? { slug: target.slug, reconnect: true } : target.slug, {
       onSuccess: (r) => {
         if (!current()) return opener.close();
         queryClient.setQueryData(['apps', 'status', target.slug], r.app);
@@ -166,7 +168,7 @@ export function ConnectSheet({
             <>
               <View className="gap-2">
                 <Text className="font-sans-semibold text-[22px] leading-7 text-ink">
-                  Connect {target.name}
+                  {target.reconnect ? 'Reconnect' : 'Connect'} {target.name}
                 </Text>
                 <Text className="text-[15px] leading-6 text-muted">
                   {open

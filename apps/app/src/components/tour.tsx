@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { AudioLines, Check, Inbox, MessageSquare, Plug, ShieldCheck, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
@@ -46,7 +47,7 @@ const ALL_STEPS: Step[] = [
   {
     icon: Plug,
     title: 'Connect your accounts',
-    body: 'Optional. Gmail, Calendar, Drive and 1,000+ apps, one tap each. You can do it any time under You → Connections.',
+    body: 'Optional. Gmail, Calendar, Drive and 1,000+ apps, one tap each. You can do it any time under You → Apps.',
     art: 'accounts',
   },
 ];
@@ -63,11 +64,13 @@ export function Tour() {
   const [step, setStep] = useState(0);
   const [connecting, setConnecting] = useState<ConnectTarget | null>(null);
   const phone = useWindowDimensions().width < 640;
+  // Only over Home itself: a link straight to an errand or a card opens that, not the tour.
+  const onHome = usePathname() === '/';
 
   // Opens as soon as this device's preferences are read; the sheet fades in over Home.
   useEffect(() => {
-    if (loaded && !prefs.tourDone && !tourOpen) openTour();
-  }, [loaded, prefs.tourDone, tourOpen]);
+    if (onHome && loaded && !prefs.tourDone && !tourOpen) openTour();
+  }, [onHome, loaded, prefs.tourDone, tourOpen]);
 
   if (connecting)
     return (
@@ -79,7 +82,7 @@ export function Tour() {
         }}
       />
     );
-  if (!tourOpen) return null;
+  if (!tourOpen || !onHome) return null;
   const s = STEPS[step] as Step;
   const last = step === STEPS.length - 1;
   const Icon = s.icon;
