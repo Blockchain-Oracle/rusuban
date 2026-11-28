@@ -117,7 +117,7 @@ function Confirm({
         onChangeText={onChange}
         autoCapitalize="none"
         autoCorrect={false}
-        placeholder={word}
+        placeholder="Type it here"
         placeholderTextColor="#A3A3A3"
         className="rounded-xl border border-line bg-canvas px-3.5 py-2.5 font-sans text-[15px] text-ink"
       />
