@@ -8,6 +8,15 @@ import { cx } from '@/components/landing/ui';
  * 1600 wide, with private details blurred.
  */
 
+/**
+ * One numbered callout on a capture: a highlight box in the image's own pixels (so it scales with
+ * the image) and what that part is for, listed under the shot with the same number.
+ */
+export type Mark = { x: number; y: number; w: number; h: number; label: ReactNode };
+
+/** The callout colour: the brand's orange, with an ink number (about 10:1 contrast). */
+const MARK = '#FC9C06';
+
 export function Shot({
   src,
   alt,
@@ -15,6 +24,7 @@ export function Shot({
   width = 1600,
   height = 900,
   eager = false,
+  marks,
 }: {
   src: string;
   alt: string;
@@ -22,7 +32,9 @@ export function Shot({
   width?: number;
   height?: number;
   eager?: boolean;
+  marks?: Mark[];
 }) {
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
     <figure className="not-prose my-8">
       <div className="overflow-hidden rounded-[16px] border border-fd-border bg-fd-card shadow-[0_22px_50px_-28px_rgb(0_0_0/0.35)]">
@@ -32,15 +44,58 @@ export function Shot({
           <span className="size-2.5 rounded-full bg-[#28C840]" />
           <span className="ms-3 truncate text-[11px] text-fd-muted-foreground">Rusuban</span>
         </div>
-        <ImageZoom
-          src={src}
-          alt={alt}
-          width={width}
-          height={height}
-          loading={eager ? 'eager' : 'lazy'}
-          className="block h-auto w-full"
-        />
+        <div className="relative">
+          <ImageZoom
+            src={src}
+            alt={alt}
+            width={width}
+            height={height}
+            loading={eager ? 'eager' : 'lazy'}
+            className="block h-auto w-full"
+          />
+          {marks?.map((m, i) => (
+            <span
+              key={`${m.x}-${m.y}`}
+              aria-hidden
+              className="pointer-events-none absolute rounded-[6px] border-2 sm:rounded-[10px] sm:border-[2.5px]"
+              style={{
+                left: pct(m.x, width),
+                top: pct(m.y, height),
+                width: pct(m.w, width),
+                height: pct(m.h, height),
+                borderColor: MARK,
+                backgroundColor: `${MARK}0F`,
+                boxShadow: `0 0 0 4px ${MARK}26`,
+              }}
+            >
+              <span
+                className="absolute -left-2 -top-2 flex size-4 items-center justify-center rounded-full text-[10px] font-semibold leading-none text-black shadow-[0_2px_6px_rgb(0_0_0/0.25)] sm:-left-2.5 sm:-top-2.5 sm:size-[22px] sm:text-[12px]"
+                style={{ backgroundColor: MARK }}
+              >
+                {i + 1}
+              </span>
+            </span>
+          ))}
+        </div>
       </div>
+      {marks?.length ? (
+        <ol className="mx-auto mt-4 grid max-w-[46rem] gap-x-6 gap-y-2 sm:grid-cols-2">
+          {marks.map((m, i) => (
+            <li
+              key={`${m.x}-${m.y}`}
+              className="flex items-start gap-2.5 text-[13.5px] leading-snug text-fd-foreground/85"
+            >
+              <span
+                className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-black"
+                style={{ backgroundColor: MARK }}
+              >
+                {i + 1}
+              </span>
+              <span>{m.label}</span>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       {caption ? (
         <figcaption className="mt-3 text-center text-[13px] leading-snug text-fd-muted-foreground">
           {caption}

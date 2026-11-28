@@ -8,7 +8,16 @@ The app is the same code on the web, iPhone, Android and the Mac. On the web and
 
 ## Home
 
-<Shot src="/shots/wide/home.webp" alt="Home on the web: the agent's own thread with a research brief on how Fly.io bills a Sprite, the morning brief marked Needs you, and an email asking to move Monday's 10:00 call with Reply and Add to calendar; on the right, Tasks (a watcher, a test call, a code task, a live page and money cases), Next on your calendar and Owed to you. Private names are blurred." caption="Home is your agent's own thread: its notes as things come in, cards waiting for you, and the ask box. On a wide screen the right side keeps what's coming: tasks, your calendar and money." eager />
+<Shot src="/shots/wide/home.webp" alt="Home on the web: the agent's own thread with a research brief on how Fly.io bills a Sprite, the morning brief marked Needs you, and an email asking to move Monday's 10:00 call with Reply and Add to calendar; on the right, Tasks (a watcher, a test call, a code task, a live page and money cases), Next on your calendar and Owed to you. Private names are blurred." caption="Home is your agent's own thread: its notes as things come in, cards waiting for you, and the ask box. On a wide screen the right side keeps what's coming: tasks, your calendar and money." eager
+  marks={[
+    { x: 380, y: 398, w: 648, h: 196, label: "The morning brief: what needs you today" },
+    { x: 428, y: 756, w: 232, h: 36, label: "An item that needs you, with its next step ready" },
+    { x: 381, y: 809, w: 726, h: 78, label: "Ask anything, typed or spoken" },
+    { x: 1258, y: 93, w: 326, h: 628, label: "Tasks: what your agent is on, and what waits on you" },
+    { x: 1258, y: 733, w: 326, h: 86, label: "Next on your calendar" },
+    { x: 1258, y: 828, w: 326, h: 68, label: "Money owed to you" },
+  ]}
+/>
 
 Home is where you talk to your agent. The agent posts a short note in it whenever something comes in or a job finishes (a needs-you email, a routine's report, a finished research brief), each with the next steps it offers. Ask anything in the box at the bottom: the answer streams in, each tool shows as a short line ("Searched Gmail", "Checked your calendar"), and any card it proposes appears inline. A chat keeps running if you lock your phone, and picks up where it was when you come back.
 
@@ -27,7 +36,14 @@ Three tabs: **Needs you** (a person or a deadline needs you), **Waiting** (mail 
 - Items from the same sender fold into one row (×5), and a conversation shows as one row. The chips above filter by company (everyone at vtpass.com is one chip).
 - A row opens its detail: who and when, the summary and next step, Jev's verdict and how sure it is, why it needs you, **Remind me tomorrow**, **This can wait**, **Hide for 30 days**, and the message as plain text.
 
-<Shot src="/shots/wide/item-detail.webp" alt="An item opened over the Inbox: a ₦7,600.00 payment to X was unsuccessful, the step Tell me what to do, Remind me tomorrow, From, Received, Status Needs you within 24 hours, Jev 71% sure, why it needs you, Open in Gmail, This can wait, Hide for 30 days, and the message (blurred)" caption="One item: the summary, one next step, and Jev's verdict." />
+<Shot src="/shots/wide/item-detail.webp" alt="An item opened over the Inbox: a ₦7,600.00 payment to X was unsuccessful, the step Tell me what to do, Remind me tomorrow, From, Received, Status Needs you within 24 hours, Jev 71% sure, why it needs you, Open in Gmail, This can wait, Hide for 30 days, and the message (blurred)" caption="One item: the summary, one next step, and Jev's verdict."
+  marks={[
+    { x: 1074, y: 141, w: 176, h: 45, label: "One next step, picked for this item" },
+    { x: 1251, y: 145, w: 150, h: 38, label: "Bring it back tomorrow" },
+    { x: 1057, y: 309, w: 526, h: 82, label: "Jev's verdict, how sure it is, and why it needs you" },
+    { x: 1057, y: 399, w: 449, h: 45, label: "Open in Gmail, This can wait, or Hide for 30 days" },
+  ]}
+/>
 
 If the agent couldn't reach a source, a line says so (**Couldn't check …**), so silence never looks like "nothing new".
 
@@ -47,7 +63,15 @@ If the agent couldn't reach a source, a line says so (**Couldn't check …**), s
 
 ## Work
 
-<Shot src="/shots/wide/jobs-full.webp" width={1600} height={2030} alt="Work, everything running for you: New buttons (Research, Web errand, Watch a page, Call, Code task, Live page, Routine, Find money owed); Owed to you ₦253.33, Charges coming 2, Recovered —; money cases for Google Play, Google Commerce Limited and Fly.io; Research with a question box and a brief with 8 checked quotes from 6 sources; two code tasks; Papers and Tables, still empty; the Money recovered live page; a web errand on a demo shop; a watcher for A Light in the Attic at £51.77; and a pharmacy test call waiting for your OK" caption="Work: money back, research, code, papers, tables, live pages, web errands, watchers and calls, on one page." />
+<Shot src="/shots/wide/jobs-full.webp" width={1600} height={2030} alt="Work, everything running for you: New buttons (Research, Web errand, Watch a page, Call, Code task, Live page, Routine, Find money owed); Owed to you ₦253.33, Charges coming 2, Recovered —; money cases for Google Play, Google Commerce Limited and Fly.io; Research with a question box and a brief with 8 checked quotes from 6 sources; two code tasks; Papers and Tables, still empty; the Money recovered live page; a web errand on a demo shop; a watcher for A Light in the Attic at £51.77; and a pharmacy test call waiting for your OK" caption="Work: money back, research, code, papers, tables, live pages, web errands, watchers and calls, on one page."
+  marks={[
+    { x: 492, y: 140, w: 770, h: 88, label: "Start any job: research, an errand, a watcher, a call, code, a live page, a routine" },
+    { x: 492, y: 240, w: 866, h: 464, label: "Money: what you're owed, charges coming, and each case" },
+    { x: 492, y: 910, w: 866, h: 198, label: "Code tasks, each with its diff to review" },
+    { x: 492, y: 1126, w: 866, h: 206, label: "Papers folders and Tables" },
+    { x: 492, y: 1564, w: 866, h: 430, label: "Web errands, watchers and calls" },
+  ]}
+/>
 
 Each row opens its own page: a [money case](/docs/money-back), a [research brief](/docs/research), a [call](/docs/calls), an [errand or watcher](/docs/errands), a [code task](/docs/code-tasks), a [live page](/docs/mini-apps), a [Papers folder](/docs/papers) or a [table](/docs/tables). **Money** (Work → Money) lists what you're owed, charges coming, subscriptions and every payment by month. On a phone, Work also shows **Tasks**.
 

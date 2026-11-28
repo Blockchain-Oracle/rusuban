@@ -4,7 +4,16 @@ description: 'A folder of papers you come back to. Add them by DOI, arXiv id, li
 icon: BookOpen
 ---
 
-<Shot src="/shots/wide/papers.webp" width={760} height={712} alt="A Papers folder named Transformers reading: 5 papers, 1 needs its PDF. Buttons Ask about these papers, Methods & results, Summarise, Find more, Export PDF and Keep in Box; a box for a DOI, arXiv id, link or title with Add; Upload a PDF; then the papers: Attention Is All You Need (2017, 15 pages), Array programming with NumPy (2020, 19 pages), Deep learning (2015) with Upload the PDF, Deep Residual Learning for Image Recognition (2015, 12 pages) and Weighted Transformer Network for Machine Translation (2017, 10 pages)" caption="A folder on a trial agent. Deep learning has no free copy, so its row asks for the PDF." eager />
+<Shot src="/shots/wide/papers.webp" width={760} height={712} alt="A Papers folder named Transformers reading: 5 papers, 1 needs its PDF. Buttons Ask about these papers, Methods & results, Summarise, Find more, Export PDF and Keep in Box; a box for a DOI, arXiv id, link or title with Add; Upload a PDF; then the papers: Attention Is All You Need (2017, 15 pages), Array programming with NumPy (2020, 19 pages), Deep learning (2015) with Upload the PDF, Deep Residual Learning for Image Recognition (2015, 12 pages) and Weighted Transformer Network for Machine Translation (2017, 10 pages)" caption="A folder on a trial agent. Deep learning has no free copy, so its row asks for the PDF." eager
+  marks={[
+    { x: 17, y: 139, w: 188, h: 45, label: "Ask, answered only from these papers" },
+    { x: 206, y: 139, w: 153, h: 45, label: "A table of methods and results, one row per paper" },
+    { x: 469, y: 139, w: 102, h: 45, label: "Related papers with a free PDF, for you to pick" },
+    { x: 17, y: 185, w: 114, h: 44, label: "Copy the PDFs to your Box, and every later one" },
+    { x: 17, y: 241, w: 727, h: 48, label: "Add a paper by DOI, arXiv id, link or title, or upload its PDF" },
+    { x: 599, y: 496, w: 124, h: 38, label: "No free copy found: upload its PDF here" },
+  ]}
+/>
 
 [Research](/docs/research) answers one question from the web. A Papers folder is the opposite: a set of papers you chose, kept on your agent, that you read and ask about again and again.
 
@@ -23,7 +32,13 @@ icon: BookOpen
 
 Tap a paper to open it in the reader: its PDF inside the app, on the web, the Mac and phones, with **Open PDF** and the **Publisher's page** above it.
 
-<Shot src="/shots/wide/paper-reader.webp" width={980} height={900} alt="The reader: Attention Is All You Need, 2017, 15 pages, Ashish Vaswani, Noam Shazeer, Niki Parmar et al., with Open PDF and Publisher's page, and the PDF open at page 3 of 15 on Figure 1, the Transformer model architecture" caption="A citation opens the reader at its page: here, page 3." />
+<Shot src="/shots/wide/paper-reader.webp" width={980} height={900} alt="The reader: Attention Is All You Need, 2017, 15 pages, Ashish Vaswani, Noam Shazeer, Niki Parmar et al., with Open PDF and Publisher's page, and the PDF open at page 3 of 15 on Figure 1, the Transformer model architecture" caption="A citation opens the reader at its page: here, page 3."
+  marks={[
+    { x: 17, y: 127, w: 112, h: 40, label: "Open the PDF file itself" },
+    { x: 131, y: 127, w: 148, h: 40, label: "The paper's page at its publisher" },
+    { x: 446, y: 834, w: 88, h: 36, label: "The page you're on: a citation opens at its page" },
+  ]}
+/>
 
 ## Ask about these papers
 
