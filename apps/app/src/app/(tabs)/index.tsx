@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AgentPill } from '@/components/agent-pill';
 import { DottedCanvas } from '@/components/canvas';
 import { ConditionBanners } from '@/components/conditions';
-import { ItemRow } from '@/components/item-row';
 import { MeetingPrep } from '@/components/meeting-prep';
 import { MoneyCard } from '@/components/money-card';
 import { TasksPanel } from '@/components/tasks-panel';
@@ -19,14 +18,14 @@ import { starterText, Thread, toUi, useHistory, useStarters } from '@/components
 import { Tour } from '@/components/tour';
 import { TrialPill, TryInboxCard } from '@/components/trial';
 import { Text } from '@/components/ui/text';
-import { usePendingApprovals, verbOf } from '@/lib/approvals';
+import { usePendingApprovals } from '@/lib/approvals';
 import { greeting } from '@/lib/format';
 import { groupItems, useNeedsYou, useNextEvents } from '@/lib/items';
 import { useConnections } from '@/lib/you';
 
 /** The agent's own thread (constant shared with the agent: AGENT_THREAD.id). */
 const AGENT_THREAD = 'agent';
-/** At this width the thread gets a right rail (needs you, waiting, calendar, money). */
+/** At this width the thread gets a right rail (scheduled work, calendar, money). */
 const RAIL_MIN = 1100;
 
 const timeOf = (iso: string) =>
@@ -146,9 +145,8 @@ function HomeHeader() {
               className="flex-row items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 active:bg-tab-card"
             >
               <View className="h-2 w-2 rounded-full bg-orange" />
-              <Text className="font-sans-medium text-[14px] text-ink">
-                {groups.length} need{groups.length === 1 ? 's' : ''} you
-              </Text>
+              {/* The number is in the line above; this opens them. */}
+              <Text className="font-sans-medium text-[14px] text-ink">Open the Inbox</Text>
               <ChevronRight size={15} color="#A3A3A3" />
             </Pressable>
           ) : null}
@@ -189,48 +187,16 @@ function ThreadSkeleton() {
 
 /** The day at a glance beside the thread (wide screens only). */
 function Rail() {
-  const needs = useNeedsYou();
-  const pending = usePendingApprovals();
   const events = useNextEvents();
-  const groups = groupItems(needs.data?.items ?? []).slice(0, 4);
-  const waiting = pending.data?.items ?? [];
   const upcoming = (events.data?.items ?? []).slice(0, 2);
   const gmail = useConnections().data?.items.find((c) => c.id === 'gmail')?.state === 'connected';
+  // What needs you and what waits for your OK are counted once, above the thread (and in the
+  // sidebar): the rail holds what's coming: your agent's scheduled work, your calendar, money.
   return (
     <ScrollView
       className="w-[360px] flex-none border-l border-line"
       contentContainerClassName="gap-4 p-5 pt-8"
     >
-      {waiting.length ? (
-        <Pressable
-          onPress={() => router.push('/approvals')}
-          className="gap-1 rounded-card bg-primary p-4 active:opacity-90"
-        >
-          <Text className="font-sans-medium text-[13px] text-primary-ink/80">
-            Waiting for your OK
-          </Text>
-          <Text className="font-sans-semibold text-[26px] text-primary-ink">{waiting.length}</Text>
-          {waiting[0] ? (
-            <Text className="text-[13px] text-primary-ink/90" numberOfLines={1}>
-              {verbOf(waiting[0])} · {waiting[0].preview.fields[0]?.value}
-            </Text>
-          ) : null}
-        </Pressable>
-      ) : null}
-      <View className="gap-1 rounded-card border border-line bg-surface p-2">
-        <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
-          <Text className="font-sans-medium text-[15px] text-ink">Needs you</Text>
-          <Pressable onPress={() => router.push('/inbox' as Href)} hitSlop={8}>
-            <Text className="text-[13px] text-primary">Inbox</Text>
-          </Pressable>
-        </View>
-        {groups.map((g) => (
-          <ItemRow key={g[0]?.id} group={g} compact />
-        ))}
-        {needs.data && !groups.length ? (
-          <Text className="px-3 py-3 text-[14px] text-muted">Nothing needs you right now.</Text>
-        ) : null}
-      </View>
       <TasksPanel />
       <View className="gap-3 rounded-card border border-line bg-surface p-4">
         <View className="flex-row items-center gap-2">

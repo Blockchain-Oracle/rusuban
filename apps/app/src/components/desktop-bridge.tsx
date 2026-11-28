@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { api } from '@/lib/api';
 import { usePendingApprovals } from '@/lib/approvals';
 import { isDesktop, notify, onDesktopEvent, setNeedsYou, takePendingHref } from '@/lib/desktop';
-import { useNeedsYou } from '@/lib/items';
+import { useNeedsCount } from '@/lib/items';
 import { useAgent } from '@/lib/session';
 
 const AGENT_THREAD = 'agent';
@@ -25,7 +25,7 @@ interface NoteMessage {
  */
 export function DesktopBridge() {
   const agent = useAgent();
-  const needs = useNeedsYou().data?.items.length ?? 0;
+  const needs = useNeedsCount();
   const cards = usePendingApprovals().data?.items.length ?? 0;
   const startedAt = useRef(Date.now());
   const shown = useRef(new Set<string>());

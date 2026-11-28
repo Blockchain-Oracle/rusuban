@@ -247,6 +247,13 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     });
   });
 
+  /** The first-run tour, seen or skipped: per account, so a second device doesn't show it again. */
+  app.get('/tour', (c) => c.json({ done: getSetting<boolean>(db, 'tour.done') === true }));
+  app.post('/tour', (c) => {
+    setSetting(db, 'tour.done', true);
+    return c.json({ ok: true });
+  });
+
   app.get('/settings', (c) => {
     const overrides =
       getSetting<Record<string, { brain?: string; fast?: string }>>(db, 'models') ?? {};

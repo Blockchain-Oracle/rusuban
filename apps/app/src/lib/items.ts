@@ -229,6 +229,15 @@ export function groupItems(list: Item[]): Item[][] {
   return [...groups.values()];
 }
 
+/**
+ * How many things need you: the Inbox's groups (one sender's few emails on one subject are one
+ * thing), the same number wherever it's shown.
+ */
+export function useNeedsCount(): number {
+  const items = useNeedsYou().data?.items;
+  return items ? groupItems(items).length : 0;
+}
+
 /** Corrects triage: the item leaves the Home list at once and Activity records the move. */
 export function useMoveItem() {
   const agent = useAgent();

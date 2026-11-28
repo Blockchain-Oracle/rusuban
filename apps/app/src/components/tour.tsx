@@ -1,5 +1,18 @@
+import { useQuery } from '@tanstack/react-query';
 import { usePathname } from 'expo-router';
-import { AudioLines, Check, Inbox, MessageSquare, Plug, ShieldCheck, X } from 'lucide-react-native';
+import {
+  AudioLines,
+  Briefcase,
+  Check,
+  Inbox,
+  Library,
+  MessageSquare,
+  Plug,
+  ShieldCheck,
+  UserRound,
+  Wallet,
+  X,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -7,8 +20,10 @@ import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
 import { LogoTile } from '@/components/logo-tile';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { closeTour, openTour, useFirstRun } from '@/lib/first-run';
+import { useAgent } from '@/lib/session';
 import { voiceSupported } from '@/lib/voice-sdk';
 
 interface Step {
@@ -24,30 +39,50 @@ interface Step {
 const ALL_STEPS: Step[] = [
   {
     icon: MessageSquare,
-    title: 'Home is where you talk to your agent',
-    body: 'Ask for anything in the box at the bottom. As things come in, it posts a short note here and gets the next step ready.',
+    title: 'Home: talk to your agent',
+    body: 'Ask for anything in the box below. It posts short notes here as things come in.',
   },
   {
     icon: AudioLines,
-    title: 'Or just talk to it',
-    body: 'Tap the voice button beside the box and say what you need: "check my email, research green tea, and remind me at 8." It answers out loud and starts a thread for each job; you see each one pop up as it opens.',
+    title: 'Or just say it',
+    body: 'Tap the voice button and say what you need. It answers out loud.',
     voice: true,
   },
   {
     icon: Inbox,
-    title: 'Inbox is everything it read',
-    body: 'Only what needs you, who owes you an answer, and news worth reading later. Codes, your own sign-ins and promotions are filed and stay in Gmail.',
+    title: 'Inbox: what needs you',
+    body: 'It reads your mail and keeps only what needs an answer.',
   },
   {
     icon: ShieldCheck,
     title: 'Nothing leaves without your OK',
-    body: 'Before it sends, books, buys or changes anything, you get a card with the exact details: edit it, approve it or say no. Only what you tell it to always allow skips the card.',
+    body: 'Anything it sends, books or buys waits on a card you can edit, approve or deny.',
     art: 'approval',
+  },
+  {
+    icon: Briefcase,
+    title: 'Work: jobs it runs for you',
+    body: 'Research, calls, web errands and watchers, each with what it did and why it stopped.',
+  },
+  {
+    icon: Wallet,
+    title: 'Money it finds',
+    body: 'Refunds owed, price rises and trials about to charge, from your receipts.',
+  },
+  {
+    icon: Library,
+    title: 'Tables and Papers',
+    body: 'Ask for a table of anything, or keep papers in a folder and ask about them.',
+  },
+  {
+    icon: UserRound,
+    title: 'You: apps, memory, rules',
+    body: 'Connect apps, see what it remembers, and set what it may do without asking.',
   },
   {
     icon: Plug,
     title: 'Connect your accounts',
-    body: 'Optional. Gmail, Calendar, Drive and 1,000+ apps, one tap each. You can do it any time under You → Apps.',
+    body: 'Optional, and one tap each. Any time under You → Apps.',
     art: 'accounts',
   },
 ];
@@ -55,9 +90,10 @@ const ALL_STEPS: Step[] = [
 const STEPS = ALL_STEPS.filter((st) => !st.voice || voiceSupported());
 
 /**
- * The first-run tour: short steps (Home, talking to it where voice works, Inbox, Approvals,
- * accounts) with Back, Next and
- * Skip, shown once on this device. The welcome note waits to type itself in until it closes.
+ * The first-run tour: one short step per place (Home, voice where it works, Inbox, cards, Work,
+ * money, Tables and Papers, You, accounts) with Back, Next and Skip. Seen once per account (the
+ * agent remembers it, so a second device doesn't show it again). The welcome note waits to type
+ * itself in until it closes.
  */
 export function Tour() {
   const { loaded, prefs, tourOpen } = useFirstRun();
@@ -67,10 +103,23 @@ export function Tour() {
   // Only over Home itself: a link straight to an errand or a card opens that, not the tour.
   const onHome = usePathname() === '/';
 
-  // Opens as soon as this device's preferences are read; the sheet fades in over Home.
+  // Seen on another device already: the agent says so (per account, not per device).
+  const agent = useAgent();
+  const seen = useQuery({
+    queryKey: ['tour'],
+    queryFn: () => api<{ done: boolean }>(agent, '/api/tour'),
+    enabled: loaded && !prefs.tourDone,
+  });
+  const close = () => {
+    closeTour();
+    void api(agent, '/api/tour', { method: 'POST' }).catch(() => {});
+  };
+  // Opens once this device's preferences and the account's are read; it fades in over Home.
   useEffect(() => {
-    if (onHome && loaded && !prefs.tourDone && !tourOpen) openTour();
-  }, [onHome, loaded, prefs.tourDone, tourOpen]);
+    if (seen.data?.done && !prefs.tourDone) closeTour();
+    else if (onHome && loaded && !prefs.tourDone && seen.data?.done === false && !tourOpen)
+      openTour();
+  }, [onHome, loaded, prefs.tourDone, tourOpen, seen.data?.done]);
 
   if (connecting)
     return (
@@ -78,7 +127,7 @@ export function Tour() {
         target={connecting}
         onClose={() => {
           setConnecting(null);
-          closeTour();
+          close();
         }}
       />
     );
@@ -88,7 +137,7 @@ export function Tour() {
   const Icon = s.icon;
 
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={closeTour}>
+    <Modal transparent animationType="fade" visible onRequestClose={close}>
       <View
         className={cn(
           'flex-1 bg-black/50',
@@ -117,7 +166,7 @@ export function Tour() {
               ))}
             </View>
             <Pressable
-              onPress={closeTour}
+              onPress={close}
               accessibilityRole="button"
               accessibilityLabel="Skip the tour"
               hitSlop={10}
@@ -159,7 +208,7 @@ export function Tour() {
                 <Plug size={16} color="#FFFFFF" />
                 <Text>Connect Gmail</Text>
               </Button>
-              <Button size="lg" variant="ghost" onPress={closeTour}>
+              <Button size="lg" variant="ghost" onPress={close}>
                 <Text>I’ll do it later</Text>
               </Button>
             </View>

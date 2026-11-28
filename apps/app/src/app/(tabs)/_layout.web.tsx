@@ -31,7 +31,7 @@ import { usePendingApprovals } from '@/lib/approvals';
 import { useApps } from '@/lib/apps';
 import { cn } from '@/lib/cn';
 import { today } from '@/lib/format';
-import { useNeedsYou } from '@/lib/items';
+import { useNeedsCount } from '@/lib/items';
 import { useMoney } from '@/lib/money';
 import { useSession } from '@/lib/session';
 import { openSite } from '@/lib/site';
@@ -69,7 +69,7 @@ function Shell() {
   const { width } = useWindowDimensions();
   const pending = usePendingApprovals().data?.items.length ?? 0;
   const openCases = useMoney().data?.openCount ?? 0;
-  const needs = useNeedsYou().data?.items.length ?? 0;
+  const needs = useNeedsCount();
   const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
   // Apps connected from the catalogue sit beside the built-in accounts.
   const linked = (useApps().data?.items ?? []).filter((a) => a.status !== 'removed');
