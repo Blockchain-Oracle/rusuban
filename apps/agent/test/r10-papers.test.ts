@@ -71,7 +71,9 @@ test('a folder answers from its own papers, page by page, and exports as one rea
     rows: [{ study: 'Lowe 2020', result: '−0.94 kg', paperId: 'paper-a', page: 2 }],
   });
   const pdf = await exportFolderPdf(env.db, f);
-  const text = (await pdfFromBytes(new Uint8Array(pdf))).pages.join('\n');
+  const bytes = new Uint8Array(pdf);
+  const text = (await pdfFromBytes(bytes)).pages.join('\n');
+  assert.equal(bytes.byteLength, pdf.byteLength, 'reading a PDF leaves its bytes to be kept');
   for (const s of [
     'Fasting — αβγ',
     '₦12,000',

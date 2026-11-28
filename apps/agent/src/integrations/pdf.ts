@@ -21,7 +21,9 @@ export const PDF_MAX_PAGES = 40;
 const PDF_MAX_CHARS = 400_000;
 
 export async function pdfFromBytes(bytes: Uint8Array): Promise<PdfText> {
-  const doc = await getDocumentProxy(bytes);
+  // pdf.js takes the buffer it is given (it is detached afterwards): a copy is read, so the
+  // caller's bytes are still there to keep (a paper's PDF is saved after it is read).
+  const doc = await getDocumentProxy(bytes.slice());
   const totalPages = doc.numPages;
   const pages: string[] = [];
   let chars = 0;
