@@ -34,7 +34,7 @@ const textOf = (content: unknown): string =>
 export function voiceBrainRoutes({ db, worker }: Deps) {
   const app = new Hono();
   app.post('/v1/chat/completions', async (c) => {
-    if (!voiceCaller(db, c.req.header('authorization')))
+    if (!voiceCaller(db, c.req.header('x-rusuban-voice')))
       return c.json({ error: 'unauthorized' }, 401);
     const thread = c.req.header('x-rusuban-thread') ?? '';
     const known =

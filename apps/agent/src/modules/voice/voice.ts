@@ -14,13 +14,12 @@ import type { Db } from '../../db/client.ts';
  */
 
 const SECRET = 'voice.secret';
-const SECRET_ID = 'voice.secretId';
 const AGENT = 'voice.agent';
 
 /** Spoken turns are short; a session ends on its own after this. */
 const MAX_SESSION_SECONDS = 15 * 60;
 
-function voiceConfig(config: Config, secretId: string) {
+function voiceConfig(config: Config, secret: string) {
   return {
     conversation_config: {
       agent: {
@@ -33,9 +32,11 @@ function voiceConfig(config: Config, secretId: string) {
           custom_llm: {
             url: `${config.PUBLIC_URL}/voice/v1/chat/completions`,
             model_id: 'rusuban',
-            api_key: { secret_id: secretId },
-            // Each session names the thread its words go to.
-            request_headers: { 'x-rusuban-thread': { variable_name: 'thread_id' } },
+            // ElevenLabs proves itself with this header; each session names its thread.
+            request_headers: {
+              'x-rusuban-voice': secret,
+              'x-rusuban-thread': { variable_name: 'thread_id' },
+            },
           },
         },
       },
@@ -51,19 +52,17 @@ const nameFor = (config: Config) =>
     .digest('hex')
     .slice(0, 8)}`;
 
-/** The secret ElevenLabs sends as its key (made once, kept on the agent and in ElevenLabs). */
-async function ensureSecret(db: Db, gw: GatewayClient, config: Config): Promise<string> {
-  const known = getSetting<string>(db, SECRET_ID);
-  if (known && getSetting<string>(db, SECRET)) return known;
+/**
+ * The secret ElevenLabs sends with every turn, made once and kept on the agent. It travels as a
+ * header in the voice agent's settings (the connector doesn't offer ElevenLabs' secret store), so
+ * only someone holding the ElevenLabs account itself can read it.
+ */
+function ensureSecret(db: Db): string {
+  const known = getSetting<string>(db, SECRET);
+  if (known) return known;
   const value = randomBytes(32).toString('base64url');
-  const r = await gw.json<{ secret_id: string }>('elevenlabs', '/v1/convai/secrets', {
-    method: 'POST',
-    body: JSON.stringify({ type: 'new', name: `${nameFor(config)} key`, value }),
-    retries: 0,
-  });
   setSetting(db, SECRET, value);
-  setSetting(db, SECRET_ID, r.secret_id);
-  return r.secret_id;
+  return value;
 }
 
 /** The ElevenLabs voice agent for this install, made on first use and kept pointing here. */
@@ -72,10 +71,10 @@ export async function ensureVoiceAgent(db: Db, gw: GatewayClient, config: Config
   const name = nameFor(config);
   const saved = getSetting<{ name: string; id: string }>(db, AGENT);
   if (saved?.name === name) return saved.id;
-  const secretId = await ensureSecret(db, gw, config);
+  const secret = ensureSecret(db);
   const created = await gw.json<{ agent_id: string }>('elevenlabs', '/v1/convai/agents/create', {
     method: 'POST',
-    body: JSON.stringify({ name, ...voiceConfig(config, secretId) }),
+    body: JSON.stringify({ name, ...voiceConfig(config, secret) }),
     retries: 0,
   });
   setSetting(db, AGENT, { name, id: created.agent_id });
@@ -105,9 +104,9 @@ export async function voiceSession(
 }
 
 /** Is this request ElevenLabs, holding the secret it was given? */
-export function voiceCaller(db: Db, authorization: string | undefined): boolean {
+export function voiceCaller(db: Db, header: string | undefined): boolean {
   const secret = getSetting<string>(db, SECRET);
-  const given = authorization?.replace(/^Bearer\s+/i, '') ?? '';
+  const given = header ?? '';
   if (!secret || !given) return false;
   const a = Buffer.from(secret);
   const b = Buffer.from(given);
