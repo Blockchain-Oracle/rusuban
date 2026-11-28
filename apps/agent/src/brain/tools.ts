@@ -41,6 +41,7 @@ import { jobTools } from './tools-jobs.ts';
 import { linkedTools } from './tools-linked.ts';
 import { paperTools } from './tools-papers.ts';
 import { researchTools } from './tools-research.ts';
+import { ruleTools } from './tools-rules.ts';
 import { tableTools } from './tools-tables.ts';
 import { threadTools } from './tools-threads.ts';
 import { wrapUntrusted } from './untrusted.ts';
@@ -886,6 +887,7 @@ export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
     ...jobTools(scope),
     ...tableTools(scope),
     ...paperTools(scope),
+    ...ruleTools(scope),
     ...proposeTools(scope),
   };
 }
