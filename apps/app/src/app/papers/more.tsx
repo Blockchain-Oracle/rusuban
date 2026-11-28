@@ -60,7 +60,8 @@ function FindMore({ folderId }: { folderId: string }) {
       await add.mutateAsync(doi).catch(() => undefined);
       setAdding({ done: i + 1, of: dois.length });
     }
-    router.back();
+    // Back to the folder, whether it is open beneath this list or not.
+    router.dismissTo({ pathname: '/papers/[id]', params: { id: folderId } });
   };
   return (
     <View className="gap-4">
