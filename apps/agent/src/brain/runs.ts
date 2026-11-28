@@ -82,13 +82,15 @@ function touch(db: Db, conversationId: string): void {
 export function addUserMessage(
   db: Db,
   conversationId: string,
-  msg: { id: string; text: string; itemId?: string; fileId?: string },
+  msg: { id: string; text: string; itemId?: string; fileId?: string; voice?: boolean },
 ) {
   db.insert(messages)
     .values({
       id: msg.id,
       conversationId,
       role: 'user',
+      // Said out loud (still the owner's own words): the answer is spoken, so it stays short.
+      ...(msg.voice ? { metadata: { kind: 'voice' } } : {}),
       // The owner's words stay apart from the item they point at: only the text part is ever
       // the owner's instruction; the item arrives as data.
       parts: [
@@ -182,6 +184,9 @@ const prepMeta = (m: MessageRow | undefined): { itemId?: string } | null => {
 };
 const PREP_INSTRUCTIONS =
   '\nThis is background preparation: a new item needs the owner and they are not watching. Read what you need (the item, its thread, the calendar, the web, memory) and prepare the single most useful next step: a reply or draft, a calendar change, a money claim, a watcher, or the facts they will need. When it is an email that expects an answer, draft that answer as a reply card (propose_reply, or propose_mail_reply for mail that came through the try inbox) with the most sensible choice; if you had to pick between options, say which and why in the first line of your note to the owner, never wait for information the owner can fix on the card. Propose at most one action; it waits for their OK. Then write ONE short sentence for the owner saying what you prepared, or that nothing is needed and why. Never say anything was sent or done.';
+
+const VOICE_INSTRUCTIONS =
+  "\nThe owner is talking to you out loud and your answer is spoken. Answer in one to three short spoken sentences: no lists, markdown, links or emojis. When they give you jobs, start a thread for each with start_thread and say in a sentence what you started; don't read long results aloud, say where they are. If you need one answer from them, just ask it in words. Anything outward still becomes a card they approve in the app; say so when you make one.";
 
 const TASK_INSTRUCTIONS =
   "\nYou started this thread yourself for one job the owner gave you in another thread; the message above is that job. Do it now, fully, with your tools. Anything outward you propose waits for the owner's OK. If you can't go on without one answer from the owner, use ask_owner. End with two or three short sentences on what you did or found.";
@@ -455,6 +460,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     const routine = routineMeta(owner);
     const prep = prepMeta(owner);
     const task = taskMeta(owner);
+    const spoken = (owner?.metadata as { kind?: string } | null)?.kind === 'voice';
     const tools = buildTools(
       {
         db,
@@ -503,7 +509,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
             ? `\nThis is one of the owner's scheduled routines; they are not watching. Do what it says, then answer in two or three short sentences they can read in a notification.${routine.does === 'tell' ? ' Only read and report: this routine may not propose any action.' : ' Anything outward you propose waits for their OK.'}`
             : '') +
           (prep ? PREP_INSTRUCTIONS : '') +
-          (task ? TASK_INSTRUCTIONS : ''),
+          (task ? TASK_INSTRUCTIONS : '') +
+          (spoken ? VOICE_INSTRUCTIONS : ''),
         tools,
         stopWhen: [proposalWaiting, isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,

@@ -11,6 +11,7 @@ import { hookRoutes } from './http/hooks.ts';
 import { internalRoutes } from './http/internal.ts';
 import { pairRoutes } from './http/pair.ts';
 import { publicRoutes } from './http/public.ts';
+import { voiceBrainRoutes } from './http/voice.ts';
 import { activeShare } from './modules/apps/apps.ts';
 import { framed, SHARE_CSP } from './modules/apps/render.ts';
 import { UPLOAD_MAX_BYTES } from './modules/uploads/uploads.ts';
@@ -96,6 +97,8 @@ export function createApp(deps: Deps) {
   app.route('/api', apiRoutes(deps));
   app.route('/public', publicRoutes(deps));
   app.route('/hooks', hookRoutes(deps));
+  // ElevenLabs reaches the brain behind voice here (it proves itself with its secret).
+  app.route('/voice', voiceBrainRoutes(deps));
   app.route('/internal', internalRoutes(deps));
 
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
