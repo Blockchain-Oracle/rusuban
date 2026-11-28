@@ -176,7 +176,7 @@ The developer's own agent has been running since 25 November 2026. On 27 Novembe
 | **Live pages** | Small dashboards built from your data, shown right in the thread, run in a sandbox with no network. [Live pages](https://rusuban.xyz/docs/mini-apps) |
 | **You** | Activity, usage and a monthly limit, routines, memory, connections, rules, devices, the agent and Rewind, settings. [Rules](https://rusuban.xyz/docs/rules) · [Rewind](https://rusuban.xyz/docs/rewind) |
 
-**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/34R8htp1mpdrm2AFbuj9tQfxqINiLCvRY3Zk3UJwOBo.apk) · [Mac (Apple silicon)](https://rusuban.xyz/download) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
+**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/ribk9mlC-qemnI84kV4k8axrOL3wqwTlkNbFtwUsU9A.apk) · [Mac (Apple silicon)](https://rusuban.xyz/download) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
 
 **Try it free.** [Rusuban Cloud](https://app.rusuban.xyz/try) starts an agent of your own in a few seconds, with no sign-up, for 24 hours: connect Gmail and the rest, and keep it with your email if you like it. Each trial is its own agent process with its own folder on the Cloud Sprite; the hub only starts it and passes it its requests, mail and ticks. Calls, code tasks and live pages need your own agent.
 
@@ -218,7 +218,7 @@ pnpm --filter @rusuban/site dev     # the site and docs on :3100
 ## Honest limits
 
 - The developer's live agent thinks with OpenAI, with Ollama Cloud writing drafts; if OpenAI runs out of credit, the agent switches to Ollama by itself. Anthropic and Gemini work through the same code but are not connected on that install.
-- Talking and attaching files work on the web and the Mac; on phones they come with the newest app build (iOS build 9, the APK on the site).
+- Talking and attaching files work on the web and the Mac; on phones they come with the newest app build (iOS build 10 in TestFlight, the APK on the site).
 - The iPhone app waits on Apple's beta review for its public TestFlight link; the web app and the Android APK work today.
 - Shopping stops at checkout. You pay in the live browser yourself.
 - If you sign Codex in with a ChatGPT plan, that sign-in is kept on the workshop Sprite; API keys always stay in connectors.
