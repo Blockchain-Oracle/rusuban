@@ -38,10 +38,10 @@ const TASKS: Task[] = [
   {
     key: 'watch',
     icon: Eye,
-    title: 'Watch a price for you',
-    line: 'Paste a product link; I check it and tell you when it drops',
+    title: 'Watch something for you',
+    line: 'Say what: a price drop, a restock, tickets going on sale. I find the page',
     mode: 'fill',
-    prompt: 'Watch this page and tell me when the price drops: ',
+    prompt: 'Tell me when ',
   },
   {
     key: 'gmail',

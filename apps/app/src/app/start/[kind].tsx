@@ -5,8 +5,8 @@ import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Action, Sheet } from '@/components/sheet';
 import { Text } from '@/components/ui/text';
-import { setPending } from '@/lib/pending';
 import { RequirePaired } from '@/lib/session';
+import { useStartThread } from '@/lib/threads';
 
 /**
  * Starting a job is saying it, the way you'd ask a person: what to watch, who to call, what to
@@ -86,12 +86,19 @@ export default function StartScreen() {
 
 function Start({ k }: { k: (typeof KINDS)[string] & {} }) {
   const [text, setText] = useState('');
+  // One id for this start, kept across retries: sent twice, it's still one thread.
+  const [id] = useState(() => randomUUID());
+  const start = useStartThread();
   const go = () => {
     const words = text.trim();
-    if (words.length < 3) return;
-    const id = randomUUID();
-    setPending(id, `${k.lead}${words}`);
-    router.replace({ pathname: '/chat/[id]', params: { id } });
+    if (words.length < 3 || start.isPending) return;
+    start.mutate(
+      { id, text: `${k.lead}${words}` },
+      {
+        onSuccess: (r) =>
+          router.replace({ pathname: '/chat/[id]', params: { id: r.conversationId } }),
+      },
+    );
   };
   const Icon = k.icon;
   return (
@@ -128,8 +135,20 @@ function Start({ k }: { k: (typeof KINDS)[string] & {} }) {
           </Pressable>
         ))}
       </View>
-      <View className="flex-row">
-        <Action label="Start" primary disabled={text.trim().length < 3} onPress={go} />
+      <View className="gap-2">
+        <View className="flex-row">
+          <Action
+            label={start.isPending ? 'Starting…' : 'Start'}
+            primary
+            disabled={text.trim().length < 3 || start.isPending}
+            onPress={go}
+          />
+        </View>
+        {start.isError ? (
+          <Text className="text-[13px] text-danger">
+            Couldn't reach your agent. Tap Start again: it won't start twice.
+          </Text>
+        ) : null}
       </View>
     </View>
   );

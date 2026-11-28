@@ -10,7 +10,6 @@ import { Text } from '@/components/ui/text';
 import { WebFrame } from '@/components/web-shell';
 import { api } from '@/lib/api';
 import { CHAT_STEP, type ChatKey, startPrompt, useItem } from '@/lib/items';
-import { takePending } from '@/lib/pending';
 import { RequirePaired, useAgent } from '@/lib/session';
 
 /** Fixed openers a screen can ask for by key (the URL never carries free text). */
@@ -59,8 +58,6 @@ function ChatThread() {
       ? STARTERS[starter]?.text
       : undefined;
   const startSends = Boolean(starter && STARTERS[starter]?.send && !item);
-  // A request typed on a start sheet (Watch, Call, Research, Web errand): taken once and sent.
-  const [typed] = useState(() => takePending(id));
   const history = useHistory(id);
   const rows = history.data?.items ?? [];
   const agent = useAgent();
@@ -89,9 +86,9 @@ function ChatThread() {
           id={id}
           initial={toUi(rows)}
           times={Object.fromEntries(rows.map((r) => [r.id, r.createdAt ?? Date.now()]))}
-          prompt={typed ?? prompt}
+          prompt={prompt}
           itemId={item}
-          autoSend={Boolean(chosen?.send && source.data) || startSends || Boolean(typed)}
+          autoSend={Boolean(chosen?.send && source.data) || startSends}
           underHeader={Platform.OS !== 'web'}
           empty={
             <Text className="py-10 text-center text-[15px] text-muted">

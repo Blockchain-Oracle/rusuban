@@ -25,6 +25,11 @@ const itemRef = z.object({ itemId: z.string().regex(/^[a-z]+:[\w.:@-]{1,200}$/) 
 /** A file attached in chat (uploaded first; only its id travels with the message). */
 const fileRef = z.object({ fileId: z.string().regex(/^file-[a-f0-9-]{6,40}$/) });
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(20_000) });
+const startBody = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
+  text: z.string().trim().min(1).max(4_000),
+});
+
 const chatBody = z.union([
   // useChat: { id, messages: UIMessage[], trigger }
   z.object({
@@ -90,6 +95,28 @@ export function chatRoutes({ db, worker }: Deps) {
     res.headers.set('x-conversation-id', conversationId);
     res.headers.set('x-run-id', run.id);
     return res;
+  });
+
+  /**
+   * Start a job in words (the start sheets): the thread, its first message and the queued run
+   * are written together, keyed by the id the app made. Sent twice (a dropped answer, a retry),
+   * it reopens the same thread and starts nothing new, so a start is never lost or doubled.
+   */
+  app.post('/threads', async (c) => {
+    const p = startBody.safeParse(await c.req.json().catch(() => null));
+    if (!p.success) return c.json({ error: 'bad_request' }, 400);
+    const { id, text } = p.data;
+    const first = `${id}-start`;
+    const started = db.transaction(() => {
+      ensureConversation(db, id, text);
+      if (db.select({ id: messages.id }).from(messages).where(eq(messages.id, first)).get())
+        return false;
+      addUserMessage(db, id, { id: first, text });
+      queueRun(db, id, 'you');
+      return true;
+    });
+    if (started) void worker.kick('start');
+    return c.json({ conversationId: id, started });
   });
 
   /** Resume: the active run from its first chunk, or 204 when nothing is running. */
