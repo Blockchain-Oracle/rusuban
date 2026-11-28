@@ -87,3 +87,13 @@ export function nextLocalTime(hhmm: string, tz: string, now = clock.now()): numb
 export function localDayEnd(now: number, tz: string): number {
   return wallToInstant(localMidnightWall(now, tz) + MS.day, tz);
 }
+
+/** "28 Nov 2026" in the owner's time zone: how a day reads in anything the owner sees. */
+export function dayWords(db: Db, ms: number): string {
+  return new Date(ms).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: ownerZone(db),
+  });
+}

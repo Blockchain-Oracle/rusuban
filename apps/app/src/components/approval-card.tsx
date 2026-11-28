@@ -327,6 +327,16 @@ export function ApprovalCard({
           {(a.kind === 'rule.add' || a.kind === 'device.add') && !compact ? (
             <EmailConfirm id={a.id} />
           ) : null}
+          {!compact && a.kind !== 'rule.add' && a.kind !== 'device.add' ? (
+            <Pressable
+              disabled={decide.isPending}
+              onPress={() => decide.mutate({ id: a.id, decision: 'handled' })}
+              accessibilityRole="button"
+              className="self-start py-1 active:opacity-70"
+            >
+              <Text className="text-[13px] text-muted">I did it myself (nothing is sent)</Text>
+            </Pressable>
+          ) : null}
         </>
       ) : (
         <View className="flex-row items-center justify-between gap-3">

@@ -19,7 +19,7 @@ import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
-import { ownerZone } from '../../core/localtime.ts';
+import { dayWords, ownerZone } from '../../core/localtime.ts';
 import { isCloud } from '../../core/mode.ts';
 import { sendPush } from '../../core/push.ts';
 import { getSetting, setSetting } from '../../core/settings.ts';
@@ -782,7 +782,7 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
   // Memory v1: who writes about what, so later chats can recall people.
   // Mail to Rusuban's own inbox may be a stranger's: it never becomes memory.
   if (bucket === 'needs_you' && item.source !== 'agentmail' && item.sender && item.senderAddress) {
-    const day = new Date(item.occurredAt).toISOString().slice(0, 10);
+    const day = dayWords(ctx.db, item.occurredAt);
     await remember(ctx.db, gw, {
       source: item.source,
       fact: `${item.sender} <${item.senderAddress}> wrote about "${item.title}" on ${day}`,

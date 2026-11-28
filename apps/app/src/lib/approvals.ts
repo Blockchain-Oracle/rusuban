@@ -43,7 +43,8 @@ export interface Approval {
   createdAt: number;
 }
 
-export type Decision = 'once' | 'conversation' | 'always' | 'deny';
+/** 'handled': the owner did it themselves; nothing is sent. */
+export type Decision = 'once' | 'conversation' | 'always' | 'deny' | 'handled';
 
 const haptic = (kind: 'success' | 'warning') => {
   if (Platform.OS === 'web') return;
@@ -104,7 +105,12 @@ export function useDecide() {
     onMutate: ({ id, decision }) => {
       haptic(decision === 'deny' ? 'warning' : 'success');
       const prev = queryClient.getQueryData<Approval>(['approval', id]);
-      if (prev) store({ ...prev, status: decision === 'deny' ? 'denied' : 'approved', decision });
+      if (prev)
+        store({
+          ...prev,
+          status: decision === 'deny' ? 'denied' : decision === 'handled' ? 'handled' : 'approved',
+          decision,
+        });
       return { prev };
     },
     onError: (_err, _vars, ctx) => {

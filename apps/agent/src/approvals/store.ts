@@ -6,6 +6,7 @@ import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
+import { dayWords } from '../core/localtime.ts';
 import { sendPush } from '../core/push.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import type { Db } from '../db/client.ts';
@@ -313,7 +314,7 @@ export function ruleBasis(db: Db, ruleId: number): string | null {
   const rule = db.select().from(rules).where(eq(rules.id, ruleId)).get();
   if (!rule) return null;
   const origin = rule.originApprovalId ? getApproval(db, rule.originApprovalId) : undefined;
-  const when = new Date(rule.createdAt).toISOString().slice(0, 10);
+  const when = dayWords(db, rule.createdAt);
   const said = origin?.basis ? `: "${origin.basis.slice(0, 200)}"` : '';
   return `Your rule from ${when} (${rule.scope === 'global' ? 'Always allow' : 'this conversation'})${said}`;
 }

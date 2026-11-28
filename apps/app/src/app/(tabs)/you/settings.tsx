@@ -5,6 +5,7 @@ import { LeaveSection } from '@/components/leave';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill, Segmented, SwitchRow } from '@/components/you-ui';
+import { api } from '@/lib/api';
 import { type Appearance, setAppearance, useAppearance } from '@/lib/appearance';
 import { setSounds, useFirstRun } from '@/lib/first-run';
 import { enablePush } from '@/lib/push';
@@ -157,6 +158,20 @@ export default function SettingsScreen() {
                     onSuccess: () => setPushNote('Off for this device.'),
                     onError: () => setPushNote("Couldn't turn it off. Try again."),
                   })
+                }
+              />
+              <Pill
+                label="Send a test"
+                onPress={() =>
+                  void api<{ sent: number }>(agent, '/api/push/test', { method: 'POST' })
+                    .then((r) =>
+                      setPushNote(
+                        r.sent
+                          ? 'Sent. It should arrive in a moment.'
+                          : 'Not on for this device yet.',
+                      ),
+                    )
+                    .catch(() => setPushNote("Couldn't send one. Try again."))
                 }
               />
               {pushNote ? <Text className="text-[13px] text-muted">{pushNote}</Text> : null}

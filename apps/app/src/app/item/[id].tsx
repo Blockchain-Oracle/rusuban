@@ -1,6 +1,6 @@
 import { openURL } from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowDownToLine, Check, ExternalLink, X } from 'lucide-react-native';
+import { ArrowDownToLine, Check, ExternalLink, EyeOff, X } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { StepIcon, useItemStep } from '@/components/item-row';
@@ -267,6 +267,13 @@ function Detail({ item }: { item: Item }) {
             icon={ArrowDownToLine}
             label="This can wait"
             onPress={() => move.mutate({ id: item.id, bucket: 'can_wait' }, { onSuccess: close })}
+          />
+        ) : null}
+        {item.status !== 'hidden' ? (
+          <Action
+            icon={EyeOff}
+            label="Hide for 30 days"
+            onPress={() => act.mutate({ ids: [item.id], action: 'hide' }, { onSuccess: close })}
           />
         ) : null}
       </View>
