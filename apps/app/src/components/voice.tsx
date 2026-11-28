@@ -1,4 +1,5 @@
 import { AudioLines, Mic, MicOff, PhoneOff } from 'lucide-react-native';
+import { useColorScheme } from 'nativewind';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, {
@@ -26,6 +27,8 @@ interface Session {
 
 /** The button beside the ask box that starts talking. Hidden where voice can't run. */
 export function VoiceButton({ onPress }: { onPress: () => void }) {
+  // bg-ink is black in light mode and white in dark: the icon takes the opposite colour.
+  const dark = useColorScheme().colorScheme === 'dark';
   if (!voiceSupported()) return null;
   return (
     <Pressable
@@ -34,7 +37,7 @@ export function VoiceButton({ onPress }: { onPress: () => void }) {
       accessibilityLabel="Talk to your agent"
       className="h-10 w-10 items-center justify-center rounded-[14px] bg-ink active:opacity-80 web:hover:opacity-90"
     >
-      <AudioLines size={18} color="#FFFFFF" />
+      <AudioLines size={18} color={dark ? '#000000' : '#FFFFFF'} />
     </Pressable>
   );
 }
