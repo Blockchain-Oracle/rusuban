@@ -12,7 +12,6 @@ import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
-import { sendPush } from '../../core/push.ts';
 import { getSetting } from '../../core/settings.ts';
 import { onDrain } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
@@ -25,8 +24,8 @@ import {
   outsideCallingHours,
 } from '../../integrations/elevenlabs.ts';
 import { addCaseEvent } from '../money/cases.ts';
-import { reportJob } from '../notes/notes.ts';
 import { recordUnits } from '../usage/usage.ts';
+import { followUpCalls } from './follow-up.ts';
 import { type Call, getCall, insertCall, LIVE, liveCalls, updateCall } from './store.ts';
 
 /**
@@ -184,6 +183,10 @@ export function applyConversation(db: Db, c: Call, conv: Conversation): Call | u
             status === 'failed'
               ? callError(conv.metadata?.termination_reason ?? 'The call failed')
               : null,
+          // What follows (the note, the cards, the recording) is owed from this moment, in the
+          // same write, so a restart before it happens still delivers it (follow-up.ts).
+          followUp: 'pending',
+          recording: conv.has_audio === false ? 'none' : 'pending',
           updatedAt: clock.now(),
         })
         .where(and(eq(calls.id, c.id), inArray(calls.status, LIVE)))
@@ -262,28 +265,8 @@ export function watchCall(db: Db, config: Config, callId: string, log: (m: strin
             const conv = await getConversation(gw, c.elevenConversationId);
             const after = applyConversation(db, c, conv);
             if (after && !LIVE.includes(after.status)) {
-              reportJob(db, {
-                kind: 'call',
-                source: 'phone',
-                title: c.business,
-                text:
-                  after.status === 'done'
-                    ? `Call with ${c.business} done. ${after.summary ?? ''}`.trim()
-                    : `Call with ${c.business} didn't go through. ${after.error ?? ''}`.trim(),
-                href: `/call/${c.id}`,
-                tone: after.status === 'done' ? 'good' : 'bad',
-                conversationId: c.conversationId,
-              });
-              if (config.PUBLIC_URL)
-                await sendPush(
-                  db,
-                  {
-                    title: after.status === 'done' ? `Call with ${c.business} done` : 'Call failed',
-                    body: after.summary ?? after.error ?? '',
-                    url: `/call/${c.id}`,
-                  },
-                  { publicUrl: config.PUBLIC_URL },
-                ).catch(() => undefined);
+              // The note, its cards and the recording, at once (the drain retries anything left).
+              await followUpCalls(db, config, log, c.id);
               return;
             }
           } catch (err) {

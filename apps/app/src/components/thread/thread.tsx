@@ -50,6 +50,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApprovalCard } from '@/components/approval-card';
 import { type Condition, ConditionCard } from '@/components/conditions';
+import { InlineApproval } from '@/components/inline-approval';
 import { ItemChip } from '@/components/item-chip';
 import { LivePageCard } from '@/components/live-page-card';
 import { LogoTile } from '@/components/logo-tile';
@@ -1155,10 +1156,4 @@ function CallChip({ id }: { id: string }) {
       </Text>
     </Pressable>
   );
-}
-
-function InlineApproval({ id }: { id: string }) {
-  const q = useApproval(id);
-  if (!q.data) return <View className="h-24 rounded-card border border-line bg-surface" />;
-  return <ApprovalCard approval={q.data} compact />;
 }

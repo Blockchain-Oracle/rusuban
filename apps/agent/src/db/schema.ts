@@ -592,11 +592,24 @@ export const calls = sqliteTable(
     summary: text('summary'),
     outcome: text('outcome', { mode: 'json' }).$type<Record<string, unknown>>(),
     error: text('error'),
+    /**
+     * What follows an ended call (its note, its cards): set to pending in the same transaction
+     * that ends the call, so a restart in between still delivers them, once (modules/calls/follow-up.ts).
+     */
+    followUp: text('follow_up').$type<'pending' | 'done'>(),
+    /** The recording on this agent: being fetched, saved, or there is none. */
+    recording: text('recording').$type<'pending' | 'saved' | 'none'>(),
+    recordingBytes: integer('recording_bytes'),
+    /** What code read from the call: a time it could confirm, a refund, a contact (agreement.ts). */
+    agreed: text('agreed', { mode: 'json' }).$type<Record<string, unknown>>(),
+    /** The cards proposed after the call (calendar, written confirmation, a draft). */
+    followUps: text('follow_ups', { mode: 'json' }).$type<string[]>(),
     createdAt: createdAt(),
     updatedAt: integer('updated_at').notNull().default(nowMs),
   },
   (t) => [
     index('calls_status_idx').on(t.status, t.updatedAt),
+    index('calls_follow_up_idx').on(t.followUp),
     index('calls_case_idx').on(t.caseId),
   ],
 );

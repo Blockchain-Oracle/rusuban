@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Mark } from '@/components/brand/mark';
 import { BrandLogo } from '@/components/brand-logo';
+import { InlineApproval } from '@/components/inline-approval';
 import { LogoTile } from '@/components/logo-tile';
 import { StepsSection } from '@/components/thread/steps-section';
 import { TypedText } from '@/components/typewriter';
@@ -61,6 +62,8 @@ export interface NoteData {
   at?: number;
   /** Who it's from, as a domain (for the service's own logo). */
   domain?: string;
+  /** Cards made with this note (a call's calendar card): decided right here. */
+  approvals?: string[];
 }
 
 export const noteOf = (m: UIMessage): NoteData | null =>
@@ -234,6 +237,13 @@ export function NoteCard({
           />
         </Pressable>
         {note.related?.length ? <Related ids={note.related} /> : null}
+        {note.approvals?.length ? (
+          <View className="gap-2">
+            {note.approvals.slice(0, 3).map((a) => (
+              <InlineApproval key={a} id={a} />
+            ))}
+          </View>
+        ) : null}
         {note.itemId && preparing.data?.has(note.itemId) ? (
           <View className="flex-row items-center gap-2 pl-1">
             <ActivityIndicator size="small" color="#097BFF" />

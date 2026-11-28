@@ -285,6 +285,21 @@ const createEvent: ActionKind<{
   volatile: [],
   freeText: true,
   undoWindowMs: APPROVAL.undoWindowMs.default,
+  // The calendar account is fixed when the card is made and checked again right before it's
+  // added: a Google account switched in between never gets the event.
+  async resolve(a, ctx) {
+    return {
+      binding: { calendarAccount: ctx.config.COMPOSIO_ACCOUNTS.googlecalendar ?? null },
+      fields: createEvent.fields(a),
+    };
+  },
+  async revalidate(p, ctx) {
+    const bound = (p.binding as { calendarAccount?: string | null } | undefined)?.calendarAccount;
+    const now = ctx.config.COMPOSIO_ACCOUNTS.googlecalendar ?? null;
+    return bound && now && bound !== now
+      ? 'the Google Calendar account changed since the card'
+      : null;
+  },
   async execute(p, ctx) {
     const data = await composioExecute<{ id?: string; htmlLink?: string }>(ctx.gw, ctx.config, {
       slug: 'GOOGLECALENDAR_CREATE_EVENT',
@@ -563,6 +578,7 @@ const placeCallKind: ActionKind<CallArgs> = {
         goal: cleanVariable(String(p.goal), 400),
         may_agree: cleanVariable(String(p.mayAgree), 300),
         call_id: String(p.callId),
+        call_date: callDate(ctx.config.OWNER_TIMEZONE),
       },
     });
     // ElevenLabs answered and said no: nothing rang.
@@ -577,6 +593,18 @@ const placeCallKind: ActionKind<CallArgs> = {
     };
   },
 };
+
+/** "Saturday 28 November 2026, Africa/Lagos time": today, so the caller can date "Thursday". */
+function callDate(tz: string, now = new Date()): string {
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(now);
+  return `${day.replace(',', '')}, ${tz} time`;
+}
 
 // ── Web errands (Browserbase) ────────────────────────────────────────────
 

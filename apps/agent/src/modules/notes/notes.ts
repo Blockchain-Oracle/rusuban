@@ -37,6 +37,8 @@ export interface NoteData {
   at?: number;
   /** The domain of who it's from (or of a watched page), so the app shows that service's logo. */
   domain?: string;
+  /** Cards proposed with this note (a call's calendar card): shown under it, ready to decide. */
+  approvals?: string[];
 }
 
 /** App routes only; an id segment is URL-encoded (item ids carry `source:`). */
@@ -145,7 +147,8 @@ export function postNote(
   db: Db,
   text: string,
   data: NoteData,
-  opts: { conversationId?: string | null } = {},
+  /** `key`: the same note posted again (a retry after a restart) is written once. */
+  opts: { conversationId?: string | null; key?: string } = {},
 ): string {
   ensureAgentThread(db);
   const clean: NoteData = {
@@ -155,13 +158,23 @@ export function postNote(
   };
   const body = text.trim().slice(0, AGENT_THREAD.maxNoteChars * 2);
   const targets: string[] = [AGENT_THREAD.id];
-  if (opts.conversationId && opts.conversationId !== AGENT_THREAD.id)
+  // The thread a job came from may have been deleted since: the note still reaches Home.
+  if (
+    opts.conversationId &&
+    opts.conversationId !== AGENT_THREAD.id &&
+    db
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(eq(conversations.id, opts.conversationId))
+      .get()
+  )
     targets.push(opts.conversationId);
   let first = '';
   for (const conversationId of targets) {
-    const id = randomUUID();
+    const id = opts.key ? `${opts.key}:${conversationId}` : randomUUID();
     if (!first) first = id;
-    db.insert(messages)
+    const wrote = db
+      .insert(messages)
       .values({
         id,
         conversationId,
@@ -173,7 +186,9 @@ export function postNote(
         metadata: { kind: 'note', note: clean.kind },
         createdAt: clock.now(),
       })
+      .onConflictDoNothing()
       .run();
+    if (!wrote.changes) continue;
     db.update(conversations)
       .set({ updatedAt: clock.now() })
       .where(eq(conversations.id, conversationId))
@@ -428,6 +443,8 @@ export function reportJob(
     tone?: NoteData['tone'];
     actions?: NoteAction[];
     conversationId?: string | null;
+    approvals?: string[];
+    key?: string;
   },
 ): void {
   postNote(
@@ -440,7 +457,8 @@ export function reportJob(
       href: input.href,
       tone: input.tone ?? 'info',
       actions: input.actions ?? ['open'],
+      ...(input.approvals?.length ? { approvals: input.approvals } : {}),
     },
-    { conversationId: input.conversationId },
+    { conversationId: input.conversationId, key: input.key },
   );
 }

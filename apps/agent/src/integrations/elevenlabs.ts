@@ -31,6 +31,8 @@ May agree to: {{may_agree}}
 </brief>
 
 ${RULES}
+Today is {{call_date}}. When you agree a date or time with them, say it back with the weekday, the
+date and the time (for example "Thursday the 3rd of December at 3 pm") and ask them to confirm it.
 If you reach voicemail, leave a short message with the goal and hang up. Be brief and polite, note any
 reference or ticket number they give, and end the call when the goal is met or clearly can't be met.`;
 
@@ -38,8 +40,46 @@ reference or ticket number they give, and end the call when the goal is met or c
 export const DATA_COLLECTION = {
   outcome: { type: 'string', description: 'One sentence: what the business said or agreed.' },
   goal_met: { type: 'boolean', description: 'Did the business agree to the goal of the call?' },
+  result_kind: {
+    type: 'string',
+    description: 'What the call ended with.',
+    enum: [
+      'appointment_booked',
+      'delivery_scheduled',
+      'callback_promised',
+      'refund_agreed',
+      'credit_agreed',
+      'cancelled',
+      'info_only',
+      'refused',
+      'voicemail_or_no_answer',
+    ],
+  },
+  agreed_when_said: {
+    type: 'string',
+    description:
+      'The date and time agreed, in the exact words said on the call (e.g. "Thursday the 3rd of December at 3 pm"). Empty if none.',
+  },
+  agreed_start_iso: {
+    type: 'string',
+    description:
+      "That same time as ISO 8601 with its timezone offset (e.g. 2026-12-03T15:00:00+01:00), worked out from today's date. Empty unless a definite date and time were agreed.",
+  },
+  duration_minutes: {
+    type: 'integer',
+    description: 'How long the appointment or delivery window is, in minutes, if they said.',
+  },
+  location: { type: 'string', description: 'Where, if a place was agreed.' },
   amount: { type: 'string', description: 'Any amount agreed or mentioned, exactly as said.' },
+  refund_amount: { type: 'string', description: 'A refund or credit agreed, exactly as said.' },
+  refund_timeline: { type: 'string', description: 'When the refund or credit arrives, as said.' },
   reference: { type: 'string', description: 'Any reference, case or ticket number given.' },
+  owner_action: {
+    type: 'string',
+    description: 'Anything the person you call for must do or bring, as said.',
+  },
+  contact_name: { type: 'string', description: 'The name of the person you spoke to, if given.' },
+  contact_email: { type: 'string', description: 'An email address they gave to write to.' },
   next_step: { type: 'string', description: 'What happens next, and by when, if they said.' },
 } as const;
 
@@ -51,6 +91,8 @@ export interface CallVariables {
   goal: string;
   may_agree: string;
   call_id: string;
+  /** Today in the owner's timezone, so "Thursday" can be turned into a date. */
+  call_date: string;
 }
 
 export function agentConfig() {
@@ -69,6 +111,7 @@ export function agentConfig() {
             goal: 'ask how they can help, then end the call politely',
             may_agree: 'nothing; take a message',
             call_id: 'none',
+            call_date: 'not known; ask them to say the full date',
           },
         },
       },
@@ -76,6 +119,8 @@ export function agentConfig() {
     },
     platform_settings: {
       data_collection: DATA_COLLECTION,
+      // The recording is what the owner plays back on the call's page (and the disclosure says so).
+      privacy: { record_voice: true },
       // No per-call override of the words that make the call honest.
       overrides: {
         conversation_config_override: {
@@ -278,6 +323,7 @@ export function placeCall(
 
 export interface Conversation {
   status?: 'initiated' | 'in-progress' | 'processing' | 'done' | 'failed';
+  has_audio?: boolean;
   transcript?: { role?: string; message?: string | null; time_in_call_secs?: number }[];
   metadata?: {
     start_time_unix_secs?: number;
@@ -289,6 +335,17 @@ export interface Conversation {
     transcript_summary?: string;
     data_collection_results?: Record<string, { value?: unknown; rationale?: string }>;
   };
+}
+
+/** The call's recording (MP3) as ElevenLabs keeps it; read through the gateway (probed 28 Nov). */
+export async function conversationAudio(gw: GatewayClient, id: string): Promise<Buffer | null> {
+  const res = await gw.fetch(
+    'elevenlabs',
+    `/v1/convai/conversations/${encodeURIComponent(id)}/audio`,
+    { retries: 1 },
+  );
+  if (!res.ok) return null;
+  return Buffer.from(await res.arrayBuffer());
 }
 
 export async function getConversation(gw: GatewayClient, id: string): Promise<Conversation> {
