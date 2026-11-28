@@ -1,6 +1,16 @@
 import { randomUUID } from 'expo-crypto';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Eye, Globe, type LucideIcon, Phone, Search } from 'lucide-react-native';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import {
+  Eye,
+  GitPullRequest,
+  Globe,
+  LayoutGrid,
+  type LucideIcon,
+  Phone,
+  Repeat,
+  Search,
+  ShieldCheck,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Action, Sheet } from '@/components/sheet';
@@ -22,6 +32,8 @@ const KINDS: Record<
     hint: string;
     examples: string[];
     lead: string;
+    /** The form, for when the details matter (a repo to pick, an exact schedule). */
+    details?: { label: string; href: Href };
   }
 > = {
   watch: {
@@ -71,6 +83,58 @@ const KINDS: Record<
       'Find three dentists near Lekki Phase 1 with Saturday openings',
     ],
     lead: '',
+  },
+  routine: {
+    label: 'Routine',
+    title: ['Every day,', 'or whenever you say'],
+    icon: Repeat,
+    hint: 'What to do and when. It runs on its own and posts what it found.',
+    examples: [
+      'Every weekday at 8am, tell me what’s on my calendar and anything urgent in my inbox',
+      'Every Friday at 5pm, list what I spent this week',
+      'On the 1st of each month, remind me to pay rent',
+    ],
+    lead: 'Set up a routine: ',
+    details: { label: 'Set the schedule yourself', href: '/you/routines?new=1' },
+  },
+  rule: {
+    label: 'Rule',
+    title: ['A rule', 'it always keeps'],
+    icon: ShieldCheck,
+    hint: 'When it must always ask you, or never do something.',
+    examples: [
+      'Always ask me before emailing anyone at acme.com',
+      'Never decline meetings for me',
+      'Always ask before moving anything on my calendar',
+    ],
+    lead: 'Make this a rule: ',
+    details: { label: 'Let it act without asking', href: '/you/rules' },
+  },
+  page: {
+    label: 'Live page',
+    title: ['A live page,', 'from your own data'],
+    icon: LayoutGrid,
+    hint: 'A dashboard, tracker or list that stays up to date. You approve it first.',
+    examples: [
+      'A page of my subscriptions with what each costs a month',
+      'A tracker of the money I’m owed back',
+      'A countdown to my next three meetings',
+    ],
+    lead: 'Build me a live page: ',
+    details: { label: 'Fill in the details instead', href: '/mini-app/new' },
+  },
+  code: {
+    label: 'Code task',
+    title: ['Code,', 'with a pull request to review'],
+    icon: GitPullRequest,
+    hint: 'What to change and in which repo. A draft pull request opens only after you approve.',
+    examples: [
+      'Add a /health route to my api repo',
+      'Fix the typo in the README of rusuban-playground',
+      'Add tests for the date parser in utils',
+    ],
+    lead: 'Code task: ',
+    details: { label: 'Pick the repo yourself', href: '/code/new' },
   },
 };
 
@@ -148,6 +212,15 @@ function Start({ k }: { k: (typeof KINDS)[string] & {} }) {
             onPress={go}
           />
         </View>
+        {k.details ? (
+          <Pressable
+            onPress={() => k.details && router.replace(k.details.href)}
+            accessibilityRole="link"
+            className="self-start rounded-lg px-1 py-1 active:opacity-70"
+          >
+            <Text className="text-[14px] text-primary">{k.details.label}</Text>
+          </Pressable>
+        ) : null}
         {start.isError ? (
           <Text className="text-[13px] text-danger">
             Couldn't reach your agent. Tap Start again: it won't start twice.

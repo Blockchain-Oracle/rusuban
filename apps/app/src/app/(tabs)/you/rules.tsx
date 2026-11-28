@@ -28,7 +28,18 @@ export default function RulesScreen() {
   const q = useRules();
   const d = q.data;
   return (
-    <Page muted="Rules," title="what may happen without asking">
+    <Page
+      muted="Rules,"
+      title="what may happen without asking"
+      right={
+        <Pill
+          label="New rule"
+          icon={Plus}
+          tone="primary"
+          onPress={() => router.push({ pathname: '/start/[kind]', params: { kind: 'rule' } })}
+        />
+      }
+    >
       {q.isLoading ? <Loading /> : null}
       {d ? (
         <>

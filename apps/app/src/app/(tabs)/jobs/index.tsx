@@ -11,6 +11,7 @@ import {
   Phone,
   Plus,
   RefreshCw,
+  Repeat,
   Search,
   Settings2,
   Table2,
@@ -313,7 +314,7 @@ function CodeSection() {
           ) : null}
           {ready ? (
             <Pressable
-              onPress={() => router.push('/code/new')}
+              onPress={() => router.push({ pathname: '/start/[kind]', params: { kind: 'code' } })}
               className="flex-row items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 active:opacity-80"
             >
               <Plus size={13} color="#FFFFFF" />
@@ -467,7 +468,7 @@ function MiniAppsSection() {
       <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
         <Text className="font-sans-medium text-[15px] text-ink">Live pages</Text>
         <Pressable
-          onPress={() => router.push('/mini-app/new')}
+          onPress={() => router.push({ pathname: '/start/[kind]', params: { kind: 'page' } })}
           className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
         >
           <Plus size={13} color="#A3A3A3" />
@@ -703,8 +704,9 @@ function NewRow({ onScan }: { onScan: () => void }) {
     { label: 'Web errand', icon: Globe, onPress: () => go('browse') },
     { label: 'Watch a page', icon: Eye, onPress: () => go('watch') },
     { label: 'Call', icon: Phone, onPress: () => go('call') },
-    { label: 'Code task', icon: GitPullRequest, onPress: () => router.push('/code/new') },
-    { label: 'Live page', icon: LayoutGrid, onPress: () => router.push('/mini-app/new') },
+    { label: 'Code task', icon: GitPullRequest, onPress: () => go('code') },
+    { label: 'Live page', icon: LayoutGrid, onPress: () => go('page') },
+    { label: 'Routine', icon: Repeat, onPress: () => go('routine') },
     { label: 'Find money owed', icon: RefreshCw, onPress: onScan },
   ];
   return (

@@ -1,4 +1,4 @@
-import { type Href, router } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { History, Play, Plus, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
@@ -49,7 +49,9 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 export default function RoutinesScreen() {
   const q = useRoutines();
   const [open, setOpen] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  // Opened from the routine sheet's "Set the schedule yourself": the form is already open.
+  const { new: fresh } = useLocalSearchParams<{ new?: string }>();
+  const [creating, setCreating] = useState(fresh === '1');
   const items = q.data?.items ?? [];
 
   return (
@@ -57,7 +59,12 @@ export default function RoutinesScreen() {
       muted="Routines,"
       title="what runs on its own"
       right={
-        <Pill label="New routine" icon={Plus} tone="primary" onPress={() => setCreating(true)} />
+        <Pill
+          label="New routine"
+          icon={Plus}
+          tone="primary"
+          onPress={() => router.push({ pathname: '/start/[kind]', params: { kind: 'routine' } })}
+        />
       }
     >
       {/* Over the AI allowance nothing below runs on its own: say so above the switches. */}
