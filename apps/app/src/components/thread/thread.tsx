@@ -155,6 +155,7 @@ const READ_LABEL: Record<string, string> = {
   browse: 'Started looking at the site',
   read_file: 'Read the file',
   start_thread: 'Opened a thread',
+  waiting_cards: 'Checked what’s waiting for you',
   ask_owner: 'Asked you',
 };
 

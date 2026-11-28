@@ -9,7 +9,7 @@ import { gate } from '../approvals/gate.ts';
 import { gateDeps } from '../approvals/gate-deps.ts';
 import { ACTION_KINDS, type Resolved } from '../approvals/kinds.ts';
 import { pickedRepos } from '../approvals/kinds-code.ts';
-import { type ProposeResult, propose } from '../approvals/store.ts';
+import { type ProposeResult, pendingApprovals, propose } from '../approvals/store.ts';
 import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
 import { announce } from '../core/announce.ts';
@@ -66,6 +66,7 @@ export interface RunScope {
 
 /** Read tools, by name: their output is untrusted, and history holding it taints a run. */
 export const READ_TOOLS = [
+  'waiting_cards',
   'gmail_search',
   'gmail_read_thread',
   'find_contact',
@@ -269,6 +270,32 @@ function readTools(s: RunScope) {
         return untrusted('money', `payments:${merchant ?? 'all'}`, {
           payments: rows,
           subscriptions: subs,
+        });
+      },
+    }),
+    waiting_cards: tool({
+      description:
+        "List the cards waiting for the owner's OK right now (emails, calls, pull requests, live pages, errands…): what each one is, a couple of its details, and when it was made. Use it whenever they ask what is waiting for them or what needs their approval.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const rows = pendingApprovals(s.db).slice(0, 20);
+        if (!rows.length) return 'No cards are waiting for the owner.';
+        return wrapUntrusted(s.delimiter, 'cards', 'waiting', {
+          count: rows.length,
+          cards: rows.map((a) => {
+            const p = a.preview as {
+              title?: string;
+              fields?: { label?: string; value?: unknown }[];
+            };
+            return {
+              what: p.title ?? a.kind,
+              details: (p.fields ?? [])
+                .slice(0, 2)
+                .map((f) => `${f.label}: ${String(f.value ?? '').slice(0, 80)}`),
+              made: new Date(a.createdAt).toISOString(),
+              link: `/approval/${a.id}`,
+            };
+          }),
         });
       },
     }),
