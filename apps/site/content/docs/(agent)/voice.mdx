@@ -1,0 +1,37 @@
+---
+title: Talk and threads
+description: 'Talk to your agent out loud, or type: hand it several jobs at once and it opens a thread for each, asks back only what it must, and pops up everything it starts.'
+icon: AudioLines
+---
+
+## Talk to it
+
+The dark button beside the ask box starts a conversation out loud. Say what you need in your own words ("check my email, research whether green tea helps sleep, and remind me at eight to drink water") and it answers out loud while it works. The bar shows whether it is listening or speaking, with captions of the last words; **Mute** and **End** are on the right.
+
+Everything said lands in the thread as text, so you can scroll back, and every request runs exactly as if you had typed it: the same tools, and anything outward still waits for a card you approve in the app. Spoken answers are kept to a few short sentences; long results stay in their threads.
+
+**How it works.** ElevenLabs does the listening, the turn-taking and the speaking. The thinking is your own agent: ElevenLabs sends each thing you said to your agent's `/voice` address, your agent runs it and streams its answer back to be spoken.
+- ElevenLabs proves it's ElevenLabs with a secret only it holds.
+- The app gets a short-lived session token that your agent mints through the ElevenLabs Sprites connector, so no key ever sits in the app.
+
+Talking works on the web and the Mac today, and on phones from the build that adds voice. Where it can't run, the button isn't shown.
+
+## Threads it starts itself
+
+When you hand over several jobs at once, or a follow-up deserves its own place, the agent opens a **thread for each job** and sets it running. In the thread you asked from, each one shows as a card with its live state (**Working in its own thread**, then **Done · open to read**), and each job runs side by side with the others.
+
+- A thread it opened starts with **The job**: what it was asked to do, in full.
+- It does the work there and reports back in a few sentences.
+- A thread opened for one job can't open more threads: at most six from one message, never a chain.
+- The words in **The job** are the agent's summary, not yours, so anything outward in that thread always waits for its card (no rule of yours can skip one there).
+
+## Questions back
+
+When it can't go on without one answer (a time, which of two options), it asks with ready answers to tap: "8:00 · 9:00 · Other". The run waits until you answer; anything else can be typed below. When talking, it just asks out loud.
+
+## Pop-ups for what it starts
+
+Everything the agent starts on its own pops up for a few seconds, top right on a computer and at the top on a phone. That covers a thread, research, a live page, a watcher, a routine, a code task or a look at a site.
+- Each pop-up says what it started ("Opened a thread · Standing desks & back pain").
+- **Open** takes you there. A line along the bottom runs down until it closes itself.
+- Resting the pointer on one keeps it open. The newest is on top, three at a time.

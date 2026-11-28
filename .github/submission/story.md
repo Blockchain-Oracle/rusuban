@@ -37,6 +37,7 @@ The same card guards an email reply, a calendar change, a phone call, a web erra
 - **Phone calls:** on your own Twilio number through ElevenLabs, with a fixed AI disclosure no brief can change, and the transcript back.
 - **Errands and watchers:** a real browser you can watch and take over, stopping at checkout; page watchers for price drops and restocks.
 - **Code tasks:** "add a /health route to my repo": a coding agent works on a second, locked-down Sprite; you read the diff and approve a draft pull request.
+- **Talk and threads:** say several jobs at once and it answers out loud, opens a thread for each (they pop up as they start), and asks back only what it must. ElevenLabs is the ears and voice; your own agent is the brain, with every tool and card.
 - **Research:** a short answer from the web and open papers (OpenAlex, arXiv) in which every quote was found word for word in its source by code, with its PDF page; saved to Box. Attach a PDF in any thread and ask about it.
 - **Live pages:** small dashboards from your own data, shown right in the thread, run in a sandbox with no network.
 - **Memory, rules, routines, activity, usage, devices and Rewind,** all on the You screen.

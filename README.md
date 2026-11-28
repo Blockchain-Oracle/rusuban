@@ -166,6 +166,7 @@ The developer's own agent has been running since 25 November 2026. On 27 Novembe
 
 | Surface | What you do there |
 | --- | --- |
+| **Talk and threads** | A voice button beside the ask box: say several jobs at once and it answers out loud, opens a thread for each (they pop up as they start), and asks back only what it must. ElevenLabs listens and speaks; your own agent is the brain. [Talk and threads](https://rusuban.xyz/docs/voice) |
 | **Home** | Your agent's own thread: its notes as things come in, cards waiting for you, the ask box (attach a PDF or text file there); on a wide screen, what waits for you and today's tasks on the right. [The app](https://rusuban.xyz/docs/the-app) |
 | **Inbox and the brief** | What needs you, from Gmail, Calendar, Drive, Slack, Box and the agent's inbox, sorted by Jev; each item in one sentence with one next step (Write a reply, Add it to my calendar…) that starts the chat for you; a morning brief. [Brief](https://rusuban.xyz/docs/brief) |
 | **Approvals** | Every card, with Approve, Edit, Deny, allow this once, in this conversation or always. [Approvals](https://rusuban.xyz/docs/approvals) |
@@ -217,7 +218,7 @@ pnpm --filter @rusuban/site dev     # the site and docs on :3100
 ## Honest limits
 
 - The developer's live agent thinks with OpenAI, with Ollama Cloud writing drafts; if OpenAI runs out of credit, the agent switches to Ollama by itself. Anthropic and Gemini work through the same code but are not connected on that install.
-- Attaching a file works on the web and the Mac; on phones it arrives with the next app build.
+- Talking and attaching files work on the web and the Mac; on phones they come with the newest app build (iOS build 9, the APK on the site).
 - The iPhone app waits on Apple's beta review for its public TestFlight link; the web app and the Android APK work today.
 - Shopping stops at checkout. You pay in the live browser yourself.
 - If you sign Codex in with a ChatGPT plan, that sign-in is kept on the workshop Sprite; API keys always stay in connectors.

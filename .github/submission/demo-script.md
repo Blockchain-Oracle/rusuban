@@ -1,6 +1,6 @@
 RUSUBAN — DEMO SCRIPT
 One story, in the order a new user meets it. [Brackets] = where you are in the app and what to type or say. Don't read them.
-About 665 spoken words: 3:36 at your pace (4:26 at a slow 150 a minute). No length limit is published; the X post wants it short, so keep it under 4:00.
+About 691 spoken words: 3:44 at your pace (4:36 at a slow 150 a minute). No length limit is published; the X post wants it short, so keep it under 4:00.
 
 1 · OPENING · 0:00
    [Hacksgiving page → repo README → the landing hero]
@@ -35,59 +35,64 @@ Two ways in. Try it now gives you an agent of your own in a few seconds, free fo
 7 · THE FEATURES · 1:25
    [Home, the agent's thread]
 
-Now I'll walk you through the features, in the order you'd use them: the inbox, approvals, money back, research, calls, errands and watchers, code tasks and live pages.
+Now I'll walk you through the features, in the order you'd use them: talking to it, the inbox, approvals, money back, research, calls, errands and watchers, code tasks and live pages.
 
-8 · INBOX · 1:34
+8 · TALK · 1:35
+   [Home → the dark voice button → say: "Check my email, research whether green tea helps sleep, and remind me at eight to drink water." → the pop-ups and thread cards]
+
+Talk. I can just say it. It answers out loud, opens a thread for each job, and they pop up as they start.
+
+9 · INBOX · 1:43
    [Inbox → Needs you → a row's "Write a reply" → the chat opens already asked → back → tick a row clear]
 
 Inbox. Jev sorted everything it read from Gmail, Calendar, Slack and Box. Each thing that needs me is one sentence with one next step. Tap Write a reply, and the chat starts, already asked. Done with it? Tick it clear.
 
-9 · APPROVALS · 1:47
+10 · APPROVALS · 1:56
    [second inbox: email the agent's address "Hi, is Rusuban free to chat on Friday?" → cut the wait → Approvals → the reply card → Edit one word → Approve → undo bar → second inbox]
 
 Approvals. I'll email my agent from another address. Here's the drafted reply, word for word. I change one word and approve. It waits twenty seconds, so I can still undo. Let's confirm it. The reply just landed. It matches.
 
-10 · MONEY BACK · 2:00
+11 · MONEY BACK · 2:08
    [Work → Owed to you → Google Play case → Open the case folder in Box]
 
 Money back. It searched ninety days of my mail and found a Google Play refund, a price rise, and a trial about to bill. The email is saved in Box. Google takes no replies, so it offers to call.
 
-11 · RESEARCH · 2:13
+12 · RESEARCH · 2:21
    [Work → Research → type "How does Fly.io bill a Sprite: what does it cost while it runs, and what does it cost while it sleeps?" → cut the wait → the brief → a finding's quote → Checked word for word → Saved in Box]
 
 Research. How does Fly.io bill a Sprite? It searches the web and open papers and writes a short answer. Every quote was found word for word in its source, by code, not by trusting the AI. And it's saved in my Box.
 
-12 · CALLS · 2:26
+13 · CALLS · 2:35
    [Approvals → the pharmacy test call card → Approve → your second phone rings → answer as the pharmacy → call page]
 
 Calls. A call is a card too: the number, the goal, and a fixed opening line, I'm an AI assistant calling for Abu. Watch this. My phone's ringing. The transcript lands right here.
 
-13 · ERRANDS AND WATCHERS · 2:37
+14 · ERRANDS AND WATCHERS · 2:45
    [Work → the web errand (₹500 cart, ₹600 budget) → Work → A Light in the Attic watcher (£51.77)]
 
 Errands and watchers. It drives a real browser I can take over. It filled this cart under my budget and stopped at checkout, because paying is mine. And this watcher caught a book under sixty pounds.
 
-14 · CODE TASKS · 2:49
+15 · CODE TASKS · 2:57
    [Work → the /health code task → diff → Approve the pull request card → the draft PR on GitHub]
 
 Code tasks. Add a health route to my test repo. A coding agent did it on a second Sprite that can't touch my GitHub or my mail. Tests passed. I approve, and there's the pull request.
 
-15 · LIVE PAGES · 3:00
+16 · LIVE PAGES · 3:09
    [Home: "make me a live page of money recovered this month" → cut the wait → the card in the thread → Full screen]
 
 Live pages. Ask for a dashboard, and it builds one from my data, right here in the thread, in a sandbox with no internet. Publishing waits for my OK.
 
-16 · THE REST · 3:10
+17 · THE REST · 3:18
    [Home: + → attach a PDF → "what does page three say?" → You → Rules → Memory → Usage → Agent (Rewind)]
 
 And the rest, quickly. Attach a PDF and ask about it. Add your own rules, though money and calls always ask. Edit its memory, set a spending limit, and rewind to a checkpoint without sending anything twice.
 
-17 · DOCS AND X · 3:22
+18 · DOCS AND X · 3:30
    [the docs home]
 
 It's all in the docs, linked right under this video. And follow us on X, at HANDLE.
 
-18 · CLOSE · 3:27
+19 · CLOSE · 3:36
    [the landing → Try it now]
 
 It's live right now. Hit Try it now and get an agent of your own. Rusuban — everything that needs you, handled by your own agent.
