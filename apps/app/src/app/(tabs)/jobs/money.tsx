@@ -1,10 +1,12 @@
+import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
-import { Plug, RefreshCw } from 'lucide-react-native';
+import { ChevronRight, Plug, RefreshCw, Sparkles } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CaseRow } from '@/components/case-row';
 import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
 import { GradientFill } from '@/components/gradient-fill';
+import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
 import { Loading, Page, Pill } from '@/components/you-ui';
@@ -104,6 +106,7 @@ export default function MoneyScreen() {
           }
         />
       </View>
+      {!noGmail ? <SmartActions /> : null}
       {noGmail ? (
         <Pressable
           onPress={() => router.push({ pathname: '/you/apps', params: { q: 'gmail' } })}
@@ -227,7 +230,7 @@ function ComingRow({ c }: { c: ComingCharge }) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/case/[id]', params: { id: c.id } })}
-      className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70"
+      className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:bg-tab-card web:hover:bg-nav-hover"
       accessibilityRole="link"
     >
       <MerchantMark name={c.merchant} domain={c.merchantDomain} size={40} />
@@ -240,6 +243,11 @@ function ComingRow({ c }: { c: ComingCharge }) {
         </View>
         <Text className="text-[14px] text-muted" numberOfLines={1}>
           {c.summary}
+        </Text>
+        <Text className="font-sans-medium text-[13px] text-primary" numberOfLines={1}>
+          {c.deadline
+            ? `Cancel before ${c.deadline}, or set a reminder`
+            : 'Cancel it or set a reminder'}
         </Text>
       </View>
       <View className="items-end gap-1">
@@ -254,6 +262,7 @@ function ComingRow({ c }: { c: ComingCharge }) {
           </View>
         ) : null}
       </View>
+      <ChevronRight size={16} color="#A3A3A3" />
     </Pressable>
   );
 }
@@ -364,6 +373,47 @@ function PaymentRow({ p }: { p: Payment }) {
           </Text>
         </View>
       </View>
+    </View>
+  );
+}
+
+/** What an assistant would offer next with this page, each starting a chat that ends in cards. */
+const SMART: { key: string; label: string; logo: { slug: string; name: string } | null }[] = [
+  {
+    key: 'money_sheet',
+    label: 'Make a spreadsheet in my Drive',
+    logo: { slug: 'google-drive', name: 'Google Drive' },
+  },
+  {
+    key: 'money_reminders',
+    label: 'Remind me before each charge',
+    logo: { slug: 'google-calendar', name: 'Google Calendar' },
+  },
+  { key: 'money_review', label: 'What could I cancel?', logo: null },
+];
+
+function SmartActions() {
+  return (
+    <View className="flex-row flex-wrap gap-2">
+      {SMART.map((a) => (
+        <Pressable
+          key={a.key}
+          onPress={() =>
+            router.push({ pathname: '/chat/[id]', params: { id: randomUUID(), starter: a.key } })
+          }
+          accessibilityRole="button"
+          className="flex-row items-center gap-2 rounded-full border border-line bg-surface py-1.5 pl-1.5 pr-3.5 active:bg-tab-card web:hover:bg-nav-hover"
+        >
+          {a.logo ? (
+            <LogoTile slug={a.logo.slug} name={a.logo.name} size={24} />
+          ) : (
+            <View className="h-6 w-6 items-center justify-center rounded-full bg-primary/10">
+              <Sparkles size={13} color="#097BFF" />
+            </View>
+          )}
+          <Text className="font-sans-medium text-[13px] text-ink">{a.label}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }

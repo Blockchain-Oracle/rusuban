@@ -13,7 +13,22 @@ import { CHAT_STEP, type ChatKey, startPrompt, useItem } from '@/lib/items';
 import { RequirePaired, useAgent } from '@/lib/session';
 
 /** Fixed openers a screen can ask for by key (the URL never carries free text). */
-const STARTERS = { off: "Something's off in today's brief: " } as const;
+/** Requests a screen can start a chat with, by key (the URL never carries free text). */
+const STARTERS: Record<string, { text: string; send: boolean }> = {
+  off: { text: "Something's off in today's brief: ", send: false },
+  money_sheet: {
+    text: 'Put my money in a Google Sheet in my Drive: what I’m owed, charges coming, my subscriptions and what I paid this month, with dates and amounts. Then give me the link.',
+    send: true,
+  },
+  money_reminders: {
+    text: 'Add a calendar reminder the day before each charge coming and each subscription renewal, so I can cancel in time.',
+    send: true,
+  },
+  money_review: {
+    text: 'Look at my subscriptions and the charges coming and tell me what I could cancel or claim back, and why.',
+    send: true,
+  },
+};
 
 /** One conversation. History lives on the agent; the stream resumes on reopen. */
 export default function ChatThreadScreen() {
@@ -40,8 +55,9 @@ function ChatThread() {
       ? chosen.text(source.data)
       : startPrompt(source.data)
     : starter && starter in STARTERS
-      ? STARTERS[starter as keyof typeof STARTERS]
+      ? STARTERS[starter]?.text
       : undefined;
+  const startSends = Boolean(starter && STARTERS[starter]?.send && !item);
   const history = useHistory(id);
   const rows = history.data?.items ?? [];
   const agent = useAgent();
@@ -72,7 +88,7 @@ function ChatThread() {
           times={Object.fromEntries(rows.map((r) => [r.id, r.createdAt ?? Date.now()]))}
           prompt={prompt}
           itemId={item}
-          autoSend={Boolean(chosen?.send && source.data)}
+          autoSend={Boolean(chosen?.send && source.data) || startSends}
           underHeader={Platform.OS !== 'web'}
           empty={
             <Text className="py-10 text-center text-[15px] text-muted">

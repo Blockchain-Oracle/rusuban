@@ -1,3 +1,4 @@
+import { openURL } from 'expo-linking';
 import { type Href, router } from 'expo-router';
 import {
   ArrowUpRight,
@@ -87,7 +88,9 @@ function ToastCard({ t }: { t: Toast }) {
   const bar = useAnimatedStyle(() => ({ width: `${left.value * 100}%` }));
   const open = () => {
     dismissToast(t.id);
-    router.push(t.href as Href);
+    // A file it saved (a Sheet in Drive) opens where it lives; everything else is in the app.
+    if (/^https:\/\//.test(t.href)) void openURL(t.href);
+    else router.push(t.href as Href);
   };
   return (
     <Animated.View

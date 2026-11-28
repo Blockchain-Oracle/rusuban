@@ -575,7 +575,25 @@ export const SOURCE_NAME: Record<string, string> = {
   chat: 'Chat',
   you: 'Added by you',
   watcher: 'Watchers',
+  research: 'Research',
+  github: 'GitHub',
+  googlecalendar: 'Google Calendar',
+  googledrive: 'Google Drive',
+  googlesheets: 'Google Sheets',
+  googledocs: 'Google Docs',
+  hackernews: 'Hacker News',
+  notion: 'Notion',
+  linear: 'Linear',
+  outlook: 'Outlook',
+  whatsapp: 'WhatsApp',
+  youtube: 'YouTube',
+  linkedin: 'LinkedIn',
 };
+
+/** A source or app slug in words: "googlecalendar" → "Google Calendar", "hackernews" → "Hacker News". */
+export function sourceName(slug: string): string {
+  return SOURCE_NAME[slug] ?? slug.charAt(0).toUpperCase() + slug.slice(1).replace(/[_-]+/g, ' ');
+}
 
 /** Settings → Notifications off on this device. */
 export function useNotificationsOff() {
@@ -611,9 +629,28 @@ export function activityHref(r: ActivityRow): string | null {
   if (id('ruleId') || r.kind.startsWith('rule')) return '/you/rules';
   if (id('deviceId') || r.kind === 'pair' || r.kind.startsWith('device')) return '/you/devices';
   if (r.kind.startsWith('rewind') || r.kind === 'checkpoint') return '/you/agent';
-  if (r.kind.startsWith('source')) return '/you/connections';
+  if (r.kind.startsWith('source')) return '/you/apps';
   if (r.kind === 'usage_limit' || /monthly limit/i.test(r.title)) return '/you/usage';
   if (/quiet hours/i.test(r.title)) return '/you/routines';
   if (r.kind === 'settings_changed') return '/you/settings';
   return null;
+}
+
+/** The catalogue app each built-in account is, so one connected both ways is listed once. */
+export const ACCOUNT_APP: Record<string, string> = {
+  gmail: 'gmail',
+  calendar: 'googlecalendar',
+  drive: 'googledrive',
+  slack: 'slack',
+  box: 'box',
+  github: 'github',
+};
+
+/** Catalogue app slugs already shown as one of the owner's accounts. */
+export function accountApps(accounts: Connection[]): Set<string> {
+  return new Set(
+    accounts
+      .flatMap((a) => [a.linkedApp, ACCOUNT_APP[a.id]])
+      .filter((x): x is string => Boolean(x)),
+  );
 }

@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
+import { ConnectionRow } from '@/components/connection-row';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Loading, Note, Page, Pill } from '@/components/you-ui';
@@ -28,6 +29,7 @@ import {
 import { useWorkspace } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
+import { accountApps, useConnections } from '@/lib/you';
 
 /**
  * You → Apps: connect any app from Composio's catalogue in one tap. A connected app is three
@@ -48,8 +50,16 @@ export default function AppsScreen() {
   const cols = width >= 760 ? 2 : 1;
   const ws = useWorkspace().data;
 
-  const linked = (mine.data?.items ?? []).filter((a) => a.status !== 'removed');
-  const active = linked.filter((a) => a.status === 'active').length;
+  // Your accounts (Gmail, Calendar, Drive, Slack, Box, GitHub) and catalogue apps are one list:
+  // every account once, whichever way it was connected; accounts not connected are suggestions.
+  const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
+  const asAccount = accountApps(accounts);
+  const connectedAccounts = accounts.filter((c) => c.state !== 'missing');
+  const suggested = accounts.filter((c) => c.state === 'missing');
+  const [openAccount, setOpenAccount] = useState<string | null>(null);
+  const allLinked = (mine.data?.items ?? []).filter((a) => a.status !== 'removed');
+  const linked = allLinked.filter((a) => !asAccount.has(a.slug));
+  const active = allLinked.filter((a) => a.status === 'active').length;
   const limit = mine.data?.limit ?? 0;
   const rows = useMemo(() => catalog.data?.pages.flatMap((p) => p.items) ?? [], [catalog.data]);
 
@@ -68,7 +78,7 @@ export default function AppsScreen() {
         OK), and tell you what's new in it, the way it does with your mail.
       </Note>
 
-      {linked.length ? (
+      {connectedAccounts.length || linked.length ? (
         <View className="gap-2">
           <View className="flex-row items-baseline justify-between px-1">
             <Text className="text-[12px] uppercase tracking-[1.2px] text-muted">Your apps</Text>
@@ -78,8 +88,36 @@ export default function AppsScreen() {
             </Text>
           </View>
           <View className="gap-1 rounded-card border border-line bg-surface p-2">
+            {connectedAccounts.map((c) => (
+              <ConnectionRow
+                key={c.id}
+                c={c}
+                open={openAccount === c.id}
+                onPress={() => setOpenAccount(openAccount === c.id ? null : c.id)}
+                onConnect={(slug) => setTarget({ slug, name: c.name })}
+              />
+            ))}
             {linked.map((a) => (
               <MineRow key={a.slug} app={a} onRetry={() => start(a)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {suggested.length ? (
+        <View className="gap-2">
+          <Text className="px-1 text-[12px] uppercase tracking-[1.2px] text-muted">
+            Suggested for you
+          </Text>
+          <View className="gap-1 rounded-card border border-line bg-surface p-2">
+            {suggested.map((c) => (
+              <ConnectionRow
+                key={c.id}
+                c={c}
+                open={openAccount === c.id}
+                onPress={() => setOpenAccount(openAccount === c.id ? null : c.id)}
+                onConnect={(slug) => setTarget({ slug, name: c.name })}
+              />
             ))}
           </View>
         </View>

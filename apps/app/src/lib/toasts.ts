@@ -73,4 +73,5 @@ export const TOAST_VERB: Record<string, string> = {
   routine: 'Added a routine',
   code: 'Started a code task',
   browse: 'Looking at a site',
+  file: 'Saved to your Drive',
 };

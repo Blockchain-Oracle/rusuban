@@ -156,6 +156,7 @@ const READ_LABEL: Record<string, string> = {
   read_file: 'Read the file',
   start_thread: 'Opened a thread',
   waiting_cards: 'Checked what’s waiting for you',
+  save_to_drive: 'Saved it to your Google Drive',
   ask_owner: 'Asked you',
 };
 

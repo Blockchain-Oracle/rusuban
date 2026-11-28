@@ -7,7 +7,15 @@ import { appendEvent, GLOBAL_STREAM } from './events.ts';
  * routine, a code task or a look at a site. The app shows each as a short pop-up the owner can
  * click, so work the agent sets in motion is never invisible.
  */
-export type Created = 'thread' | 'research' | 'page' | 'watcher' | 'routine' | 'code' | 'browse';
+export type Created =
+  | 'thread'
+  | 'research'
+  | 'page'
+  | 'watcher'
+  | 'routine'
+  | 'code'
+  | 'browse'
+  | 'file';
 
 export function announce(
   db: Db,

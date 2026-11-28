@@ -1,10 +1,13 @@
+import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { getApproval, viewOf } from '../approvals/store.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
+import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
 import { trackStream } from '../core/streams.ts';
+import { errands } from '../db/schema.ts';
 import { browsers, type Frame, subscribeFrames } from '../modules/errands/browser.ts';
 import { getErrand, listErrands, updateErrand } from '../modules/errands/errands.ts';
 import type { AppEnv, Deps } from './context.ts';
@@ -165,5 +168,24 @@ export function errandRoutes({ db, log }: Deps) {
     'You stopped the errand',
   );
 
+  /** An errand that has ended (done, stopped, failed, or its browser session closed) can go. */
+  app.delete('/errands/:id', (c) => {
+    const e = getErrand(db, c.req.param('id'));
+    if (!e) return c.json({ error: 'not_found' }, 404);
+    if (!ENDED.includes(e.status)) return c.json({ error: 'still_running', status: e.status }, 409);
+    db.delete(errands).where(eq(errands.id, e.id)).run();
+    appendEvent(db, GLOBAL_STREAM, 'errand', { id: e.id, deleted: true });
+    recordActivity(db, {
+      kind: 'errand_deleted',
+      title: `Deleted the errand "${e.plan.goal.slice(0, 80)}"`,
+      startedBy: 'you',
+      outcome: 'done',
+      jobId: e.id,
+    });
+    return c.json({ ok: true });
+  });
+
   return app;
 }
+
+const ENDED: string[] = ['done', 'stopped', 'failed', 'not_started'];

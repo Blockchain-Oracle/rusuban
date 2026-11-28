@@ -26,6 +26,7 @@ import {
   verbOf,
 } from '@/lib/approvals';
 import { cn } from '@/lib/cn';
+import { readableValue } from '@/lib/format';
 
 /**
  * An approval card: the action in plain words, the fields exactly as they
@@ -34,6 +35,18 @@ import { cn } from '@/lib/cn';
  */
 
 const ICON: Record<string, typeof Mail> = { email: Mail, calendar: CalendarDays, call: Phone };
+/** The app a card acts in, shown by its own logo (Gmail, not a generic envelope). */
+const KIND_APP: Record<string, { slug: string; name: string }> = {
+  'email.send': { slug: 'gmail', name: 'Gmail' },
+  'email.reply': { slug: 'gmail', name: 'Gmail' },
+  'email.draft': { slug: 'gmail', name: 'Gmail' },
+  'agentmail.reply': { slug: 'agentmail', name: 'AgentMail' },
+  'calendar.create': { slug: 'google-calendar', name: 'Google Calendar' },
+  'calendar.move': { slug: 'google-calendar', name: 'Google Calendar' },
+  'calendar.decline': { slug: 'google-calendar', name: 'Google Calendar' },
+  'calendar.delete': { slug: 'google-calendar', name: 'Google Calendar' },
+  'code.pr': { slug: 'github', name: 'GitHub' },
+};
 const LONG_FIELDS = new Set(['Message', 'Description', 'Opens with', 'Goal']);
 /** In a compact card only these may be cut short; terms (goal, limits, numbers) never are. */
 const TRUNCATE = new Set(['Message', 'Description']);
@@ -91,11 +104,18 @@ export function ApprovalCard({
   const folds = (f: { label: string; value: string }) =>
     compact && !unfolded && TRUNCATE.has(f.label) && f.value.length > CUT_AT;
   const cut = fields.some(folds);
+  const shape = shapeOf(a, fields);
 
   return (
     <View className="gap-4 rounded-card border border-line bg-surface p-4">
       <View className="flex-row items-center gap-3">
-        {a.kind === 'linked.action' && typeof a.action?.app === 'string' ? (
+        {KIND_APP[a.kind] ? (
+          <LogoTile
+            slug={KIND_APP[a.kind]?.slug ?? ''}
+            name={KIND_APP[a.kind]?.name ?? ''}
+            size={36}
+          />
+        ) : a.kind === 'linked.action' && typeof a.action?.app === 'string' ? (
           <LogoTile
             slug={a.action.app}
             name={String(a.action.appName ?? a.action.app)}
@@ -119,7 +139,38 @@ export function ApprovalCard({
       </View>
 
       <View className="gap-3">
-        {fields.map((f) => (
+        {shape.headline ? (
+          <View className="gap-1">
+            <Text selectable className="font-sans-semibold text-[17px] leading-6 text-ink">
+              {shape.headline}
+            </Text>
+            {shape.when ? (
+              <Text className="text-[15px] leading-5 text-ink">{shape.when}</Text>
+            ) : null}
+            {shape.length ? <Text className="text-[13px] text-muted">{shape.length}</Text> : null}
+          </View>
+        ) : null}
+        {shape.to.length ? (
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            <Text className="mr-1 text-[13px] text-muted">To</Text>
+            {shape.to.map((r) => (
+              <View
+                key={r}
+                className="flex-row items-center gap-1.5 rounded-full bg-tab-card py-1 pl-1 pr-2.5"
+              >
+                <View className="h-5 w-5 items-center justify-center rounded-full bg-primary/15">
+                  <Text className="font-sans-medium text-[11px] text-primary">
+                    {r.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <Text selectable className="text-[13px] text-ink">
+                  {r}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {shape.rest.map((f) => (
           <View
             key={f.label}
             className={cn(LONG_FIELDS.has(f.label) ? 'gap-1.5' : 'flex-row gap-3')}
@@ -142,7 +193,7 @@ export function ApprovalCard({
                   : 'leading-5',
               )}
             >
-              {f.value}
+              {LONG_FIELDS.has(f.label) ? f.value : readableValue(f.value)}
             </Text>
             {folds(f) ? (
               <Pressable onPress={() => setUnfolded(true)} hitSlop={8} className="self-start">
@@ -225,7 +276,7 @@ export function ApprovalCard({
                 disabled={decide.isPending}
                 onPress={() => decide.mutate({ id: a.id, decision: 'once' })}
               >
-                <Text>Approve</Text>
+                <Text>{VERB[a.kind]?.yes ?? 'Approve'}</Text>
               </Button>
             )}
             {editable.length && !compact ? (
@@ -246,7 +297,7 @@ export function ApprovalCard({
               disabled={decide.isPending}
               onPress={() => decide.mutate({ id: a.id, decision: 'deny' })}
             >
-              <Text>Deny</Text>
+              <Text>{VERB[a.kind]?.no ?? 'Deny'}</Text>
             </Button>
           </View>
           {a.allowable && !cut && !compact ? (
@@ -322,4 +373,79 @@ function CopyText({ text }: { text: string }) {
       <Text className="text-[12px] text-muted">{copied ? 'Copied' : 'Copy'}</Text>
     </Pressable>
   );
+}
+
+/** The button says what happens: "Send email", not "Approve". */
+const VERB: Record<string, { yes: string; no: string }> = {
+  'email.send': { yes: 'Send email', no: "Don't send" },
+  'email.reply': { yes: 'Send reply', no: "Don't send" },
+  'agentmail.reply': { yes: 'Send reply', no: "Don't send" },
+  'email.draft': { yes: 'Save draft', no: "Don't save" },
+  'calendar.create': { yes: 'Add to calendar', no: "Don't add" },
+  'calendar.move': { yes: 'Move it', no: 'Keep it' },
+  'calendar.decline': { yes: 'Decline', no: 'Not now' },
+  'calendar.delete': { yes: 'Delete event', no: 'Keep it' },
+  'call.place': { yes: 'Place the call', no: "Don't call" },
+  'code.pr': { yes: 'Open pull request', no: 'Not now' },
+  'app.publish': { yes: 'Publish', no: 'Not now' },
+  'app.share': { yes: 'Share', no: 'Not now' },
+  'errand.plan': { yes: 'Start the errand', no: 'Not now' },
+};
+
+/** Fields the card shows in its own shape rather than as rows. */
+const SHAPED = new Set(['Subject', 'Event', 'When', 'Event id', 'To']);
+
+/**
+ * An email reads like an email (recipients as chips, the subject as its headline) and an event
+ * like an event (its title, the time in words, how long). Everything else stays a row.
+ */
+function shapeOf(
+  a: Approval,
+  fields: { label: string; value: string }[],
+): {
+  headline: string | null;
+  when: string | null;
+  length: string | null;
+  to: string[];
+  rest: { label: string; value: string }[];
+} {
+  const get = (l: string) => fields.find((f) => f.label === l)?.value ?? null;
+  const email = a.kind.startsWith('email.') || a.kind === 'agentmail.reply';
+  const event = a.kind.startsWith('calendar.');
+  if (!email && !event) return { headline: null, when: null, length: null, to: [], rest: fields };
+  const to = email
+    ? (get('To') ?? '')
+        .split(/,\s*/)
+        .map((x) => x.trim())
+        .filter(Boolean)
+    : [];
+  const whenRaw = event ? (get('When') ?? get('Moves to')) : null;
+  let length: string | null = null;
+  const [s0, e0] = (whenRaw ?? '').split(' → ');
+  if (s0 && e0) {
+    const mins = Math.round((Date.parse(e0) - Date.parse(s0)) / 60_000);
+    if (mins > 0 && mins < 24 * 60) {
+      const zone = Intl.DateTimeFormat()
+        .resolvedOptions()
+        .timeZone?.split('/')
+        .pop()
+        ?.replace(/_/g, ' ');
+      const dur =
+        mins % 60 === 0
+          ? `${mins / 60} hr`
+          : mins < 60
+            ? `${mins} min`
+            : `${Math.floor(mins / 60)} hr ${mins % 60} min`;
+      length = zone ? `${dur} · ${zone} time` : dur;
+    }
+  }
+  return {
+    headline: email ? get('Subject') : get('Event'),
+    when: event && whenRaw && !get('Moves to') ? readableValue(whenRaw) : null,
+    length: event && !get('Moves to') ? length : null,
+    to,
+    rest: fields.filter(
+      (f) => !SHAPED.has(f.label) || (f.label === 'When' && Boolean(get('Moves to'))),
+    ),
+  };
 }

@@ -38,7 +38,7 @@ interface Summary {
   usage: { spentMicros: number; limitUsd: number | null };
   routines: { on: number; total: number; next: { title: string; at: number } | null };
   memory: { facts: number; sources: string[] };
-  connections: { id: string; logo: string; name: string; state: string }[];
+  connections: { id: string; logo: string; name: string; state: string; group?: string }[];
   rules: { yours: number; allowances: number; pending: number; floor: number };
   devices: number;
   agent: { version: string; url: string | null };
@@ -59,8 +59,10 @@ export default function YouHub() {
   const inbox = useInboxAddress().data?.inbox;
   const apps = useApps().data;
   const appsOn = (apps?.items ?? []).filter((a) => a.status === 'active');
-  const attention = s?.connections.filter((c) => c.state === 'error').length ?? 0;
-  const live = s?.connections.filter((c) => c.state === 'connected') ?? [];
+  // Under the hood counts what the agent runs on; the owner's accounts are on the Apps tile.
+  const engine = s?.connections.filter((c) => c.group !== 'accounts') ?? [];
+  const attention = engine.filter((c) => c.state === 'error').length;
+  const live = engine.filter((c) => c.state === 'connected');
 
   const ws = useWorkspace().data;
   const paused = useAllowancePaused();
@@ -108,7 +110,7 @@ export default function YouHub() {
     {
       href: '/you/connections',
       icon: Plug,
-      title: 'Connections',
+      title: 'Under the hood',
       line: s
         ? attention
           ? `${attention} need${attention === 1 ? 's' : ''} a look`

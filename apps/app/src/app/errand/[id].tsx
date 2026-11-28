@@ -15,6 +15,7 @@ import {
   errandIsLive,
   useErrand,
   useErrandControl,
+  useErrandDelete,
   useErrandInput,
   useLiveFrames,
 } from '@/lib/web';
@@ -24,6 +25,9 @@ import {
  * watch it work, take over to tap and type yourself (and pay, when shopping), hand it back, or
  * stop it. Step notes and page text are plain text.
  */
+/** Errands that have ended can be deleted. */
+const ENDED: string[] = ['done', 'stopped', 'failed', 'not_started'];
+
 export default function ErrandScreen() {
   return (
     <RequirePaired>
@@ -77,6 +81,7 @@ function Detail({
   approval: Parameters<typeof ApprovalCard>[0]['approval'] | null;
 }) {
   const control = useErrandControl();
+  const remove = useErrandDelete();
   const live = errandIsLive(e);
   const driving = e.status === 'owner_driving' || e.status === 'needs_you';
   const budget =
@@ -164,6 +169,20 @@ function Detail({
         </View>
       ) : e.status === 'awaiting_ok' ? (
         <Control label="Cancel" onPress={() => control.mutate({ id: e.id, action: 'stop' })} />
+      ) : ENDED.includes(e.status) ? (
+        <View className="flex-row items-center gap-3">
+          <Control
+            label={remove.isPending ? 'Deleting…' : 'Delete this errand'}
+            onPress={() =>
+              remove.mutate(e.id, {
+                onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/jobs')),
+              })
+            }
+          />
+          {remove.isError ? (
+            <Text className="text-[13px] text-danger">Couldn't delete it. Try again.</Text>
+          ) : null}
+        </View>
       ) : null}
 
       {e.steps.length ? (

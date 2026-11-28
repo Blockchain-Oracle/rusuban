@@ -157,6 +157,7 @@ export function youRoutes({ db, config, log, worker }: Deps) {
         logo: x.logo,
         name: x.name,
         state: x.state,
+        group: x.group,
       })),
       rules: {
         yours: r.rules.length,

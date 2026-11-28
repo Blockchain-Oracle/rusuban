@@ -4,7 +4,7 @@ import { MS } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
 import { clock } from '../src/core/clock.ts';
 import { buildBrief } from '../src/modules/items/brief.ts';
-import { getItem, openItems, upsertItem, waitingItems } from '../src/modules/items/store.ts';
+import { getItem, openItems, waitingItems } from '../src/modules/items/store.ts';
 import { checkWaiting, waitingId } from '../src/modules/items/waiting.ts';
 import { setup } from './helpers.ts';
 

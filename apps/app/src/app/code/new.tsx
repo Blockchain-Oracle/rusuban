@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { GitBranch, Settings2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { OwnAgentOnly } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { Action, Sheet } from '@/components/sheet';
 import { Text } from '@/components/ui/text';
@@ -15,7 +16,9 @@ export default function NewCodeTaskScreen() {
   return (
     <RequirePaired>
       <Sheet label="New code task">
-        <NewTask />
+        <OwnAgentOnly where="code">
+          <NewTask />
+        </OwnAgentOnly>
       </Sheet>
     </RequirePaired>
   );

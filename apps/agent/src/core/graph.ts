@@ -12,7 +12,15 @@ import { isCloud } from './mode.ts';
  * renders the active ones where they matter instead of hiding things silently.
  */
 
-export type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work' | 'routines';
+export type Where =
+  | 'home'
+  | 'inbox'
+  | 'rules'
+  | 'settings'
+  | 'work'
+  | 'routines'
+  | 'code'
+  | 'pages';
 
 export interface Condition {
   id: string;
@@ -86,10 +94,17 @@ export const CONDITIONS = {
     level: 'info',
   },
   'no-code': {
-    copy: 'Code tasks need your own agent: they run in a locked workshop beside it',
+    copy: 'Code tasks and live pages need your own agent: they run in a locked workshop Sprite beside it, with your own GitHub',
     fix: 'site:/docs/self-hosting',
     fixCopy: 'Set up your own',
-    where: ['work'],
+    where: ['work', 'code', 'pages'],
+    level: 'info',
+  },
+  'no-workshop': {
+    copy: 'Code tasks and live pages run in a workshop Sprite beside your agent: add it with one setup step',
+    fix: `cli:${INSTALLER.step('workshop')}`,
+    fixCopy: 'Add the workshop',
+    where: ['work', 'code', 'pages'],
     level: 'info',
   },
 } satisfies Record<string, Omit<Condition, 'id'>>;
@@ -116,7 +131,7 @@ export async function activeConditions(
   if (!prepEnabled(db)) ids.push('prep-off');
   if (gw && !gw.has('ollama') && !isCloud()) ids.push('ollama-off');
   if (gw && !gw.has('elevenlabs')) ids.push('no-calls');
-  if (!_config.WORKSHOP_URL) ids.push('no-code');
+  if (!_config.WORKSHOP_URL) ids.push(isCloud() ? 'no-code' : 'no-workshop');
   return ids.map((id) => {
     const c = CONDITIONS[id] as Omit<Condition, 'id'>;
     // A Cloud workspace's owner has no Mac setup to run: the fix there is the docs.

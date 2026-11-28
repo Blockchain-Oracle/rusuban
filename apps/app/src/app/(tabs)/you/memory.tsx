@@ -7,7 +7,7 @@ import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill } from '@/components/you-ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
-import { type Memory, SOURCE_LOGO, SOURCE_NAME, useMemory, useMemoryAction } from '@/lib/you';
+import { type Memory, SOURCE_LOGO, sourceName, useMemory, useMemoryAction } from '@/lib/you';
 
 /** Memory: what Rusuban keeps, by source, and how to make it forget. */
 export default function MemoryScreen() {
@@ -36,7 +36,7 @@ export default function MemoryScreen() {
         {sources.map((s) => (
           <SourceTab
             key={s.source}
-            label={`${SOURCE_NAME[s.source] ?? s.source} · ${s.count}`}
+            label={`${sourceName(s.source)} · ${s.count}`}
             logo={SOURCE_LOGO[s.source]}
             active={source === s.source}
             onPress={() => {
@@ -87,7 +87,7 @@ export default function MemoryScreen() {
       </View>
 
       {source && current ? (
-        <Card title={`Forget everything from ${SOURCE_NAME[source] ?? source}`}>
+        <Card title={`Forget everything from ${sourceName(source)}`}>
           <Note>
             Deletes all {current.count} fact{current.count === 1 ? '' : 's'} here and the whole{' '}
             {source} namespace in Pinecone. This can't be undone.
@@ -167,9 +167,7 @@ function FactRow({ m }: { m: Memory }) {
           <LogoTile slug={logo} name={m.source} size={26} />
         ) : (
           <View className="h-[26px] w-[26px] items-center justify-center rounded-tile bg-tab-card">
-            <Text className="text-[11px] text-muted">
-              {(SOURCE_NAME[m.source] ?? m.source).slice(0, 1)}
-            </Text>
+            <Text className="text-[11px] text-muted">{sourceName(m.source).slice(0, 1)}</Text>
           </View>
         )}
         <View className="flex-1 gap-0.5">
@@ -186,7 +184,7 @@ function FactRow({ m }: { m: Memory }) {
             </Text>
           )}
           <Text className="text-[12px] text-muted">
-            {SOURCE_NAME[m.source] ?? m.source} · {timeAgo(m.createdAt)}
+            {sourceName(m.source)} · {timeAgo(m.createdAt)}
             {m.pineconeId ? '' : ' · local only'}
             {m.offAt ? ' · off' : ''}
           </Text>

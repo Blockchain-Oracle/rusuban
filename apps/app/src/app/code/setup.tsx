@@ -3,6 +3,7 @@ import { openBrowserAsync } from 'expo-web-browser';
 import { Check, Copy, ExternalLink, Lock, Search } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Switch, TextInput, View } from 'react-native';
+import { ConditionBanners } from '@/components/conditions';
 import { LogoTile } from '@/components/logo-tile';
 import { Action, MONO, Sheet } from '@/components/sheet';
 import { Text } from '@/components/ui/text';
@@ -100,9 +101,7 @@ function Setup() {
           <Text className="text-[14px] text-muted">Waking the workshop…</Text>
         </View>
       ) : null}
-      {d && !d.configured ? (
-        <Notice text="The workshop Sprite isn’t set up yet. Run the installer’s “workshop” step on your Mac." />
-      ) : null}
+      {d && !d.configured ? <ConditionBanners where="code" info /> : null}
       {d?.workshopError && d.configured ? (
         <View className="gap-3 rounded-tile bg-orange/15 p-4">
           <Text className="text-[14px] leading-5 text-ink">{d.workshopError}</Text>

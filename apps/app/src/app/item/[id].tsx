@@ -102,8 +102,8 @@ function ItemDetail() {
               Items are deleted when their account is disconnected. The activity line stays as a
               record.
             </Text>
-            <Pressable onPress={() => router.replace('/you/connections')} hitSlop={8}>
-              <Text className="text-[15px] font-sans-medium text-primary">Open Connections →</Text>
+            <Pressable onPress={() => router.replace('/you/apps')} hitSlop={8}>
+              <Text className="text-[15px] font-sans-medium text-primary">Open Apps →</Text>
             </Pressable>
           </View>
         ) : (

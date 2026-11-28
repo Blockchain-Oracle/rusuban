@@ -38,7 +38,7 @@ import { useNeedsYou } from '@/lib/items';
 import { useMoney } from '@/lib/money';
 import { useAgent } from '@/lib/session';
 import { openSite } from '@/lib/site';
-import { useConnections } from '@/lib/you';
+import { accountApps, useConnections } from '@/lib/you';
 
 /**
  * The web app's frame, shared by the tab screens and the pages that open on their own (Threads,
@@ -57,6 +57,7 @@ const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
 ];
 
 /** Under the main nav: Threads, the You shortcuts, Docs, and your apps with their state. */
+
 /** How many recent threads the sidebar lists under Threads (the rest are a click away). */
 const SIDEBAR_THREADS = 6;
 
@@ -77,9 +78,16 @@ export function SidebarExtras() {
   const recent = (threads.data?.items ?? [])
     .filter((c) => c.id !== 'agent')
     .slice(0, SIDEBAR_THREADS);
-  const accounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
-  // Apps connected from the catalogue sit beside the built-in accounts.
-  const linked = (useApps().data?.items ?? []).filter((a) => a.status !== 'removed');
+  // Your apps: what is connected, each once. Accounts not connected yet are suggestions on the
+  // Apps page, not sidebar rows.
+  const allAccounts = (useConnections().data?.items ?? []).filter((c) => c.group === 'accounts');
+  const accounts = allAccounts.filter((c) => c.state !== 'missing');
+  // Apps connected from the catalogue sit beside the built-in accounts, each once: Gmail
+  // connected under Apps is the Gmail account above, not a second Gmail.
+  const asAccount = accountApps(allAccounts);
+  const linked = (useApps().data?.items ?? []).filter(
+    (a) => a.status !== 'removed' && !asAccount.has(a.slug),
+  );
   return (
     <>
       <Pressable
@@ -166,7 +174,7 @@ export function SidebarExtras() {
           <ArrowUpRight size={13} color="#A3A3A3" />
         </Pressable>
       </View>
-      {accounts.length ? (
+      {accounts.length || linked.length ? (
         <>
           <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">Your apps</Text>
           <View className="gap-1">
@@ -177,7 +185,7 @@ export function SidebarExtras() {
                 onPress={() =>
                   a.connectApp
                     ? setConnecting({ slug: a.connectApp, name: a.name })
-                    : router.push('/you/connections')
+                    : router.push('/you/apps')
                 }
                 onHoverIn={() => setHovered(a.id)}
                 onHoverOut={() => setHovered(null)}

@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { type Href, router } from 'expo-router';
 import { AlertTriangle, ArrowRight, Info } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { api } from '@/lib/api';
-import { useAgent } from '@/lib/session';
+import { workspaceIdOf } from '@/lib/cloud';
+import { useAgent, useSession } from '@/lib/session';
 import { openSite } from '@/lib/site';
 
 const MONO = Platform.select({
@@ -13,7 +15,7 @@ const MONO = Platform.select({
   default: 'ui-monospace, Menlo, monospace',
 });
 
-type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work' | 'routines';
+type Where = 'home' | 'inbox' | 'rules' | 'settings' | 'work' | 'routines' | 'code' | 'pages';
 
 interface Condition {
   id: string;
@@ -106,6 +108,28 @@ export function ConditionBanners({ where, info = false }: { where: Where; info?:
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * Code tasks and live pages need the owner's own agent and its workshop Sprite. On Rusuban Cloud
+ * the form gives way to the one line that says so; on an agent without its workshop the line
+ * offering the setup step sits above the form.
+ */
+export function OwnAgentOnly({
+  where,
+  children,
+}: {
+  where: 'code' | 'pages';
+  children: ReactNode;
+}) {
+  const { agent } = useSession();
+  if (workspaceIdOf(agent)) return <ConditionBanners where={where} info />;
+  return (
+    <View className="gap-4">
+      <ConditionBanners where={where} info />
+      {children}
     </View>
   );
 }

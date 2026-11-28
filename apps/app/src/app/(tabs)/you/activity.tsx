@@ -23,7 +23,7 @@ import {
   activityHref,
   filterQuery,
   SOURCE_LOGO,
-  SOURCE_NAME,
+  sourceName,
   useActivity,
   useActivityFacets,
   useHeatmap,
@@ -123,7 +123,7 @@ export default function ActivityScreen() {
             {facets.sources.map((x) => (
               <Pill
                 key={x.source}
-                label={SOURCE_NAME[x.source] ?? x.source}
+                label={sourceName(x.source)}
                 active={f.source === x.source}
                 onPress={() => setF({ ...f, source: x.source, q })}
               />
@@ -208,7 +208,7 @@ function Row({ r }: { r: ActivityRow }) {
           ) : null}
         </View>
       </View>
-      {logo ? <LogoTile slug={logo} name={SOURCE_NAME[r.source ?? ''] ?? ''} size={26} /> : null}
+      {logo ? <LogoTile slug={logo} name={sourceName(r.source ?? '')} size={26} /> : null}
       {href ? <ChevronRight size={16} color="#A3A3A3" style={{ marginTop: 2 }} /> : null}
     </Pressable>
   );

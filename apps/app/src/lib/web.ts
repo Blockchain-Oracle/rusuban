@@ -171,6 +171,19 @@ export function useErrandControl() {
   });
 }
 
+/** Deletes an errand that has ended (the agent refuses one still running). */
+export function useErrandDelete() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ ok: true }>(agent, `/api/errands/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: (_d, id) => {
+      queryClient.removeQueries({ queryKey: ['errand', id] });
+      void queryClient.invalidateQueries({ queryKey: ['errands'] });
+    },
+  });
+}
+
 export type OwnerInput =
   | { type: 'click'; x: number; y: number; frameWidth: number; frameHeight: number }
   | { type: 'text'; text: string }
