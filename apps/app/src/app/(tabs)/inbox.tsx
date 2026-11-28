@@ -36,12 +36,13 @@ const TABS: { bucket: Bucket; label: string; empty: string }[] = [
   {
     bucket: 'can_wait',
     label: 'Later',
-    empty: 'Nothing waiting for later. Things worth reading land here.',
+    empty: 'Nothing for later. News from people, with nothing to answer, lands here.',
   },
   {
     bucket: 'ignore',
     label: 'Filed',
-    empty: 'Nothing filed. Newsletters, receipts and sign-in codes land here.',
+    empty:
+      'Nothing filed. Codes, your own sign-ins and app approvals, service notices, receipts, newsletters and promotions land here.',
   },
 ];
 

@@ -17,8 +17,8 @@ test('code maps the kind Jev names to a bucket', () => {
   assert.equal(d('meeting', 0.5), 'can_wait', 'a meeting needs a clear yes');
   assert.equal(d('meeting', 0.8), 'needs_you');
   assert.equal(d('person_update', 0.9), 'can_wait');
-  assert.equal(d('service_update', 0.95), 'can_wait', 'setup reminders never need you');
-  assert.equal(d('account_notice', 0.95), 'can_wait', 'the owner’s own sign-in');
+  assert.equal(d('service_update', 0.95), 'ignore', 'setup reminders are filed');
+  assert.equal(d('account_notice', 0.95), 'ignore', 'the owner’s own sign-in is filed');
   assert.equal(d('account_notice', 0.95, { someoneElse: 0.8 }), 'needs_you');
   for (const k of ['receipt', 'newsletter', 'marketing', 'cold_pitch'])
     assert.equal(d(k, 0.1), 'ignore');

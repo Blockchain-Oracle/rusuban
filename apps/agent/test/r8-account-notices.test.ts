@@ -14,7 +14,7 @@ import {
   learnedBucket,
   learnSender,
   ownConnectionNotice,
-  recheckNeedsYou,
+  recheckInbox,
 } from '../src/modules/items/triage.ts';
 import { postNote } from '../src/modules/notes/notes.ts';
 import { setup } from './helpers.ts';
@@ -127,8 +127,8 @@ test('danger signs keep an account notice away from the rules', () => {
 test('an account notice needs you only when someone else may be behind it', () => {
   const notice = (someoneElse: number | null, danger = false) =>
     decideBucket({ kind: 'account_notice', kindP: 0.95, needsOwner: 0.95, someoneElse, danger });
-  assert.equal(notice(0.1), 'can_wait');
-  assert.equal(notice(null), 'can_wait');
+  assert.equal(notice(0.1), 'ignore');
+  assert.equal(notice(null), 'ignore');
   assert.equal(notice(0.85), 'needs_you');
   assert.equal(notice(0.1, true), 'needs_you');
 });
@@ -158,7 +158,7 @@ function fakeJev(byTitle: Record<string, Answer>, seen: unknown[] = []): Gateway
   };
 }
 
-test('the recheck moves self-caused notices to Later and takes back their notes', async () => {
+test('the recheck files self-caused notices and takes back their notes', async () => {
   const env = setup();
   const now = clock.now();
   for (const provider of ['composio', 'box', 'github', 'ollama', 'agentmail'])
@@ -223,7 +223,7 @@ test('the recheck moves self-caused notices to Later and takes back their notes'
   const before = conversationMessages(env.db, 'agent').length;
   const seen: unknown[] = [];
 
-  const r = await recheckNeedsYou(
+  const r = await recheckInbox(
     { db: env.db, log: () => {}, config: env.config },
     fakeJev(
       {
@@ -242,14 +242,14 @@ test('the recheck moves self-caused notices to Later and takes back their notes'
   assert.equal(r.moved, 2);
 
   const composio = getItem(env.db, 'gmail:composio');
-  assert.equal(composio?.bucket, 'can_wait');
+  assert.equal(composio?.bucket, 'ignore');
   assert.equal(
     (composio?.triage as { rule?: string } | undefined)?.rule,
     'your own Composio connection',
   );
   assert.match(composio?.why ?? '', /Composio, which you connected/);
   const coinbase = getItem(env.db, 'gmail:coinbase');
-  assert.equal(coinbase?.bucket, 'can_wait');
+  assert.equal(coinbase?.bucket, 'ignore');
   assert.match(coinbase?.why ?? '', /your own sign-in or approval/);
   assert.equal(
     (coinbase?.triage as { kind?: { choice?: string } } | undefined)?.kind?.choice,
@@ -344,4 +344,50 @@ test('a brief made stale by a re-sort is taken back and posted again with the tr
   const updated = texts.find((t) => t.startsWith('Updated brief'));
   assert.match(updated ?? '', /1 of this morning's items moved to Later/);
   assert.match(updated ?? '', /1 thing needs you: Dana: Re: invoice/);
+});
+
+test('Later is re-sorted too, items only ever move down, and a thread shows one row', async () => {
+  const { foldThreads } = await import('../src/modules/items/triage.ts');
+  const env = setup();
+  const now = clock.now();
+  const add = (externalId: string, title: string, bucket: 'needs_you' | 'can_wait', extra = {}) =>
+    upsertItem(env.db, {
+      source: 'gmail',
+      externalId,
+      sender: 'S',
+      senderAddress: `${externalId}@example.com`,
+      title,
+      occurredAt: now - 1000,
+      bucket,
+      ...extra,
+    });
+  add('promo', 'Black Friday: 50% off', 'can_wait');
+  add('code', '301872 is your Mitome code', 'can_wait');
+  add('fyi', 'Notes from Tuesday', 'can_wait');
+  add('ask', 'Can you sign this?', 'can_wait');
+  const r = await recheckInbox(
+    { db: env.db, log: () => {}, config: env.config },
+    fakeJev({
+      'Black Friday: 50% off': { kind: 'marketing', needs: 0.05 },
+      'Notes from Tuesday': { kind: 'person_update', needs: 0.1 },
+      'Can you sign this?': { kind: 'person_asks', needs: 0.95 },
+    }),
+  );
+  assert.equal(getItem(env.db, 'gmail:promo')?.bucket, 'ignore');
+  assert.equal(getItem(env.db, 'gmail:code')?.bucket, 'ignore', 'codes are filed by the code rule');
+  assert.equal(getItem(env.db, 'gmail:fyi')?.bucket, 'can_wait');
+  assert.equal(getItem(env.db, 'gmail:ask')?.bucket, 'can_wait', 'a recheck never raises an item');
+  assert.equal(r.moved, 2);
+
+  // Two messages in one VTpass thread: the ask stays, the older one folds into it.
+  add('t-old', 'Re: Live API access', 'can_wait', { threadId: 'th1', occurredAt: now - 5000 });
+  add('t-new', 'Re: Live API access', 'needs_you', { threadId: 'th1', occurredAt: now - 1000 });
+  // An earlier unanswered ask outranks a later "thanks".
+  add('u-ask', 'Can you confirm?', 'needs_you', { threadId: 'th2', occurredAt: now - 5000 });
+  add('u-thx', 'Thanks!', 'can_wait', { threadId: 'th2', occurredAt: now - 1000 });
+  assert.equal(foldThreads(env.db), 2);
+  assert.equal(getItem(env.db, 'gmail:t-old')?.status, 'done');
+  assert.equal(getItem(env.db, 'gmail:t-new')?.status, 'open');
+  assert.equal(getItem(env.db, 'gmail:u-ask')?.status, 'open');
+  assert.equal(getItem(env.db, 'gmail:u-thx')?.status, 'done');
 });

@@ -133,10 +133,13 @@ const QUIET_KINDS = new Set<string>([
  * Code decides the bucket from the kind Jev names and its yes/no answers (thresholds 0.7 / 0.3):
  * - Needs you: a person asking, a money problem, a meeting the owner must answer, and an account
  *   notice only when someone else may be behind it (or it shows a danger sign).
- * - Later: a person's news and other automatic mail from services (setup, verify, status).
- * - Filed: receipts, newsletters, marketing and cold pitches, and only when Jev is sure of the kind.
+ * - Later: news from a person (FYI), and anything whose kind Jev isn't sure of.
+ * - Filed: machine mail that asks nothing of the owner: their own sign-ins and app approvals,
+ *   service notices and setup reminders, receipts, newsletters, marketing and cold pitches. This is
+ *   how Fyxer, HEY's Paper Trail and Inbox Zero keep the inbox to what people wrote; Filed is
+ *   still listed in the Inbox, so nothing is hidden.
  * The owner's own choice for a sender beats Jev; a danger sign beats everything. An unclear kind
- * hides nothing: it goes to Needs you only on a clear yes, else Later.
+ * goes to Needs you only on a clear yes, else Later.
  */
 export function decideBucket(a: {
   kind: string | null;
@@ -162,9 +165,8 @@ export function decideBucket(a: {
     case 'meeting':
       return yes(needs) ? 'needs_you' : 'can_wait';
     case 'account_notice':
-      return yes(a.someoneElse) ? 'needs_you' : 'can_wait';
+      return yes(a.someoneElse) ? 'needs_you' : 'ignore';
     case 'person_update':
-    case 'service_update':
       return 'can_wait';
     default:
       return 'ignore';
@@ -221,8 +223,8 @@ async function whyLine(
 }
 
 /**
- * Code rules may only ever say "can wait". One-time codes belong to a sign-in the
- * owner is doing right now and expire in minutes, so they never become a needs-you item.
+ * Code rules may only ever lower an item, never raise it. One-time codes belong to a sign-in the
+ * owner is doing right now and expire in minutes: they are filed, never Needs you or Later.
  */
 const ONE_TIME_CODE =
   /\b(verification|registration|sign[- ]?in|login|one[- ]time|security|confirmation) code\b|\byour code is\b|\bOTP\b/i;
@@ -446,7 +448,7 @@ export async function classify(
   const own = ownConnectionNotice(item, connectedApps(db));
   if (own)
     return {
-      bucket: 'can_wait',
+      bucket: 'ignore',
       kind: 'account_notice',
       answers: {},
       why: ownConnectionWhy(own),
@@ -530,14 +532,14 @@ export function backfillItemSummaries(db: Db): number {
   return filled;
 }
 
-/** Re-applies the code rules to open needs-you items, so a new rule also fixes old rows (boot). */
+/** Re-applies the code rules to open needs-you and Later items, so a new rule also fixes old rows (boot). */
 export function sweepCodeRules(db: Db): number {
   let moved = 0;
-  for (const item of openItems(db, 'needs_you', 500)) {
+  for (const item of [...openItems(db, 'needs_you', 500), ...openItems(db, 'can_wait', 500)]) {
     if (!codeSaysCanWait(item)) continue;
     const row = db
       .update(items)
-      .set({ bucket: 'can_wait', triage: { rule: 'one-time code' } })
+      .set({ bucket: 'ignore', triage: { rule: 'one-time code' } })
       .where(eq(items.id, item.id))
       .returning()
       .get();
@@ -546,6 +548,54 @@ export function sweepCodeRules(db: Db): number {
   }
   return moved;
 }
+
+/**
+ * One conversation, one row (Inbox Zero and Fyxer sort threads, not messages): of a thread's open
+ * items, the highest-ranked one stays (the newest on a tie) and the rest fold into it. An earlier
+ * unanswered ask outranks a later "thanks", so it is never buried. Mail the owner is waiting on
+ * keeps its own row.
+ */
+export function foldThreads(db: Db, only?: { source: string; threadId: string }): number {
+  const open = db
+    .select()
+    .from(items)
+    .where(
+      and(
+        eq(items.status, 'open'),
+        sql`${items.threadId} is not null`,
+        sql`coalesce(json_extract(${items.detail}, '$.waiting'), 0) = 0`,
+        only ? and(eq(items.source, only.source), eq(items.threadId, only.threadId)) : undefined,
+      ),
+    )
+    .all() as Item[];
+  const threads = new Map<string, Item[]>();
+  for (const i of open) {
+    const key = `${i.source}|${i.threadId}`;
+    threads.set(key, [...(threads.get(key) ?? []), i]);
+  }
+  let folded = 0;
+  for (const list of threads.values()) {
+    if (list.length < 2) continue;
+    const keep = [...list].sort(
+      (a, b) => FOLD_RANK[b.bucket] - FOLD_RANK[a.bucket] || b.occurredAt - a.occurredAt,
+    )[0];
+    for (const i of list) {
+      if (i.id === keep?.id) continue;
+      const row = db
+        .update(items)
+        .set({ status: 'done', why: 'Folded into the newer row for this conversation.' })
+        .where(and(eq(items.id, i.id), eq(items.status, 'open')))
+        .returning()
+        .get();
+      if (row) {
+        appendEvent(db, GLOBAL_STREAM, 'item', row);
+        folded++;
+      }
+    }
+  }
+  return folded;
+}
+const FOLD_RANK: Record<ItemBucket, number> = { pending: 0, ignore: 1, can_wait: 2, needs_you: 3 };
 
 /** A visitor (not the owner) who wrote too often today, or too many visitors today. */
 async function visitorOverLimit(
@@ -606,7 +656,7 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
   if (codeSaysCanWait(item)) {
     const row = ctx.db
       .update(items)
-      .set({ bucket: 'can_wait', triage: { rule: 'one-time code' }, triagedAt: clock.now() })
+      .set({ bucket: 'ignore', triage: { rule: 'one-time code' }, triagedAt: clock.now() })
       .where(eq(items.id, item.id))
       .returning()
       .get();
@@ -654,6 +704,7 @@ async function triageOne(ctx: WorkerContext, gw: GatewayClient, writers: Writers
     .returning()
     .get();
   if (row) appendEvent(ctx.db, GLOBAL_STREAM, 'item', row);
+  if (row?.threadId) foldThreads(ctx.db, { source: row.source, threadId: row.threadId });
   // The agent tells the owner: one note per notable item in its thread, then (for needs-you)
   // it starts preparing the next step on its own. Visitor mail has its own lane.
   // Checked again after the model calls: cleared meanwhile, or already noted (a re-triage).
@@ -720,11 +771,12 @@ async function eachLimited<T>(
 }
 
 /**
- * Bump when the rules for "needs you" change: open needs-you items are then asked again once
- * (code rule first, then Jev's needs and own-action questions). Items that no longer need the
- * owner move to Can wait, and the agent's notes and preparations about them are taken back.
+ * Bump when the sorting rules change: open Needs you and Later items are then sorted again once
+ * (code rules first, then Jev). Items only ever move down (Needs you → Later or Filed, Later →
+ * Filed), never up, and the agent's notes and preparations about a moved item are taken back.
  */
-export const RECHECK_VERSION = 3;
+export const RECHECK_VERSION = 4;
+const RANK: Record<ItemBucket, number> = { pending: 3, needs_you: 2, can_wait: 1, ignore: 0 };
 const RECHECK_SETTING = 'triage.recheckVersion';
 /** Moves one item out of Needs you and takes back what the agent said about it. */
 function moveOut(
@@ -735,7 +787,7 @@ function moveOut(
   const row = db
     .update(items)
     .set({ ...set, triagedAt: clock.now() })
-    .where(and(eq(items.id, item.id), eq(items.bucket, 'needs_you')))
+    .where(and(eq(items.id, item.id), eq(items.bucket, item.bucket)))
     .returning()
     .get();
   if (!row) return;
@@ -743,17 +795,22 @@ function moveOut(
   retractItemNotes(db, item.id);
 }
 
-export async function recheckNeedsYou(
+export async function recheckInbox(
   ctx: Pick<WorkerContext, 'db' | 'log' | 'config'>,
   gw: GatewayClient,
 ): Promise<{ checked: number; moved: number; titles: string[] }> {
   // Watcher hits are what the owner asked to hear about: they stay.
-  const open = openItems(ctx.db, 'needs_you', 200).filter((i) => i.source !== 'watcher');
+  const open = [
+    ...openItems(ctx.db, 'needs_you', 200),
+    ...openItems(ctx.db, 'can_wait', 300),
+  ].filter((i) => i.source !== 'watcher');
   const titles: string[] = [];
   let moved = 0;
   await eachLimited(open, JEV.concurrency, async (item) => {
-    const c = await classify(ctx.db, gw, ctx.config, item);
-    if (c.bucket === 'needs_you') return;
+    const c = codeSaysCanWait(item)
+      ? { bucket: 'ignore' as const, answers: {}, rule: 'one-time code', signals: null, why: null }
+      : await classify(ctx.db, gw, ctx.config, item);
+    if (RANK[c.bucket] >= RANK[item.bucket]) return;
     moveOut(ctx.db, item, {
       bucket: c.bucket,
       triage: {
@@ -777,12 +834,13 @@ onDrain('triage-recheck', async (ctx) => {
   // Marked first, so a recheck that fails halfway never loops on every drain.
   setSetting(ctx.db, RECHECK_SETTING, RECHECK_VERSION);
   try {
-    const r = await recheckNeedsYou(ctx, gw);
+    const r = await recheckInbox(ctx, gw);
+    foldThreads(ctx.db);
     refreshBriefAfterResort(ctx.db, ctx.config.OWNER_TIMEZONE);
     if (r.moved)
       recordActivity(ctx.db, {
         kind: 'triage_recheck',
-        title: `Moved ${r.moved} of ${r.checked} needs-you items to Later: they didn't need you`,
+        title: `Re-sorted your inbox: ${r.moved} of ${r.checked} items moved down (to Later or Filed)`,
         startedBy: 'system',
         outcome: 'done',
         detail: { moved: r.moved, checked: r.checked, titles: r.titles.slice(0, 30) },

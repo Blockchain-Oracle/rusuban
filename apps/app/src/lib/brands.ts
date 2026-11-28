@@ -65,14 +65,42 @@ export function brandOf(item: Item): Brand {
   }
   const root = rootOf(host);
   const base = label(root);
-  const name =
-    item.source === 'watcher'
-      ? root
-      : // A sender name like "Google" or "Coinbase"; long personal names fall back to the domain.
-        item.sender && item.sender.length <= 24
-        ? item.sender.replace(/\s+(team|support|notifications?|no-?reply)$/i, '')
-        : titleCase(base);
+  const name = item.source === 'watcher' ? root : companyName(item.sender, base);
   return { key: root, name, slug: SLUG_FOR[base] ?? base };
+}
+
+/** Mail services where the address is a person's own, not a company's. */
+const PERSONAL_MAIL = new Set([
+  'gmail',
+  'googlemail',
+  'outlook',
+  'hotmail',
+  'yahoo',
+  'icloud',
+  'proton',
+  'protonmail',
+  'live',
+  'aol',
+]);
+
+/**
+ * The chip's name for a sender's domain. One company is one chip: Faith and Osmond at vtpass.com
+ * are "Vtpass", not two people's names. The company's own spelling is kept when the sender name
+ * carries it ("Bella from Bolt" → Bolt, "ETHGlobal Team" → ETHGlobal); a person on a personal
+ * mail service keeps their name; anything else falls back to the domain.
+ */
+export function companyName(sender: string | null | undefined, base: string): string {
+  const who = (sender ?? '').trim();
+  if (PERSONAL_MAIL.has(base)) return who || titleCase(base);
+  const own = who
+    .split(/[\s,·|()-]+/)
+    .find(
+      (t) => t.length >= 3 && (base.includes(t.toLowerCase()) || t.toLowerCase().includes(base)),
+    );
+  if (own) return own;
+  // A one-word sender is a brand name on a mail domain of its own ("VTpass" on rechargewebsite.net).
+  if (who && !/\s/.test(who) && who.length <= 16) return who;
+  return titleCase(base);
 }
 
 /** A note's brand from the domain it carries (older notes without one use their source logo). */
