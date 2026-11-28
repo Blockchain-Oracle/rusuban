@@ -1,7 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { openURL } from 'expo-linking';
-import { Platform } from 'react-native';
 import { api } from '@/lib/api';
+import { openDownload } from '@/lib/download';
 import { queryClient } from '@/lib/query';
 import { useAgent } from '@/lib/session';
 
@@ -116,17 +115,7 @@ export function useDownloadTable(id: string) {
         `/api/tables/${encodeURIComponent(id)}/link?format=${format}`,
         { method: 'POST' },
       );
-      const url = `${agent.url}${r.path}`;
-      if (Platform.OS === 'web') {
-        // The file comes back as an attachment, so a link click saves it and the page stays.
-        // (A window.open after the await above counts as a pop-up and is often blocked.)
-        const a = document.createElement('a');
-        a.href = url;
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } else await openURL(url);
+      await openDownload(`${agent.url}${r.path}`);
     },
   });
 }

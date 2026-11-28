@@ -12,9 +12,17 @@ import { api } from '@/lib/api';
 import { CHAT_STEP, type ChatKey, startPrompt, useItem } from '@/lib/items';
 import { RequirePaired, useAgent } from '@/lib/session';
 
-/** Fixed openers a screen can ask for by key (the URL never carries free text). */
 /** Requests a screen can start a chat with, by key (the URL never carries free text). */
 const STARTERS: Record<string, { text: string; send: boolean }> = {
+  // From a Papers folder (sent with the folder attached).
+  paper_methods: {
+    text: 'Make a table of the methods and results of these papers: one row per paper, with the page each result comes from.',
+    send: true,
+  },
+  paper_summary: {
+    text: 'Summarise these papers: what each one finds, and where they agree or disagree.',
+    send: true,
+  },
   off: { text: "Something's off in today's brief: ", send: false },
   money_sheet: {
     text: 'Put my money in a Google Sheet in my Drive: what I’m owed, charges coming, my subscriptions and what I paid this month, with dates and amounts. Then give me the link.',
@@ -41,10 +49,12 @@ export default function ChatThreadScreen() {
 
 function ChatThread() {
   // Opened from an item: only its id travels in the URL, never the sender or subject.
-  const { id, item, starter, step } = useLocalSearchParams<{
+  const { id, item, starter, step, folder } = useLocalSearchParams<{
     id: string;
     item?: string;
     starter?: string;
+    /** A Papers folder to ask about: its chip starts in the composer. */
+    folder?: string;
     /** An item's suggested step (reply, schedule…): a key, never free text. */
     step?: string;
   }>();
@@ -88,6 +98,7 @@ function ChatThread() {
           times={Object.fromEntries(rows.map((r) => [r.id, r.createdAt ?? Date.now()]))}
           prompt={prompt}
           itemId={item}
+          folderId={folder}
           autoSend={Boolean(chosen?.send && source.data) || startSends}
           underHeader={Platform.OS !== 'web'}
           empty={

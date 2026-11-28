@@ -11,7 +11,16 @@ import { queryClient } from '@/lib/query';
 import { useAgent } from '@/lib/session';
 import { useIcon } from '@/lib/theme';
 
-export type JobKind = 'research' | 'call' | 'watcher' | 'code' | 'page' | 'case' | 'table';
+export type JobKind =
+  | 'research'
+  | 'call'
+  | 'watcher'
+  | 'code'
+  | 'page'
+  | 'case'
+  | 'table'
+  | 'folder'
+  | 'paper';
 
 const WORD: Record<JobKind, string> = {
   research: 'research',
@@ -21,6 +30,8 @@ const WORD: Record<JobKind, string> = {
   page: 'live page',
   case: 'case',
   table: 'table',
+  folder: 'folder and its papers',
+  paper: 'paper',
 };
 
 /** The lists each kind shows up in, refreshed after it goes. */
@@ -32,6 +43,8 @@ const LISTS: Record<JobKind, string[][]> = {
   page: [['mini-apps']],
   case: [['cases'], ['money']],
   table: [['tables']],
+  folder: [['papers']],
+  paper: [['papers']],
 };
 
 /**

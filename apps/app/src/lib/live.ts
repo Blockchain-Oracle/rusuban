@@ -129,6 +129,14 @@ function apply(event: string, payload: unknown) {
       // The prefix covers the list and every open brief.
       invalidate(['research']);
       break;
+    case 'papers':
+      // Folders and the open folder (a paper added, uploaded, kept in Box).
+      invalidate(['papers']);
+      break;
+    case 'table':
+      invalidate(['tables']);
+      invalidate(['table', (payload as { id?: string }).id]);
+      break;
     case 'errand': {
       const e = payload as { id?: string };
       if (e.id) invalidate(['errand', e.id]);

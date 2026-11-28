@@ -15,10 +15,13 @@ const BUSY_WAIT_MS = 1_500;
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string) {
+  /** The agent's own one line about it, when it gave one ("Couldn't find that paper…"). */
+  readonly detail: string | undefined;
+  constructor(status: number, code: string, detail?: string) {
     super(`${status} ${code}`);
     this.status = status;
     this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -110,7 +113,14 @@ export async function api<T>(
       if (agent.token && res.status === 401) reportSignInGone(agent.url, 'revoked');
       if (agent.token && res.status === 410 && data.error === 'deleted')
         reportSignInGone(agent.url, 'deleted');
-      if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');
+      if (!res.ok) {
+        const said = (data as unknown as { message?: unknown }).message;
+        throw new ApiError(
+          res.status,
+          data.error ?? 'error',
+          typeof said === 'string' ? said : undefined,
+        );
+      }
       return data;
     }
   } finally {

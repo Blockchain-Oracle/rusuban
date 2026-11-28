@@ -1,4 +1,5 @@
 import * as Linking from 'expo-linking';
+import { type Href, router } from 'expo-router';
 import { Fragment, type ReactNode, useMemo } from 'react';
 import { Platform, View } from 'react-native';
 import { Text } from '@/components/ui/text';
@@ -16,7 +17,7 @@ type Inline =
 
 // Every span is bounded, so text with thousands of unmatched `[` or `*` stays linear to scan.
 const INLINE =
-  /(\*\*[^*\n]{1,300}\*\*|__[^_\n]{1,300}__|`[^`\n]{1,300}`|\[[^\][\n]{1,200}\]\((https?:\/\/[^\s)]{1,500})\)|(?<![\w/])https?:\/\/[^\s<>"'`]{2,500}|\*[^*\n]{1,300}\*|_[^_\n]{1,300}_)/g;
+  /(\*\*[^*\n]{1,300}\*\*|__[^_\n]{1,300}__|`[^`\n]{1,300}`|\[[^\][\n]{1,200}\]\((https?:\/\/[^\s)]{1,500}|\/paper\/[\w-]{1,60}(?:\?page=\d{1,4})?)\)|(?<![\w/])https?:\/\/[^\s<>"'`]{2,500}|\*[^*\n]{1,300}\*|_[^_\n]{1,300}_)/g;
 
 /**
  * A bare link without the sentence's punctuation after it. A closing bracket stays when the link
@@ -33,6 +34,9 @@ function trimLink(tok: string): string {
   }
   return href;
 }
+
+/** The only in-app links an answer may hold: a paper at a page (a citation). */
+const PAPER_LINK = /^\/paper\/[\w-]{1,60}(\?page=\d{1,4})?$/;
 
 /** Past this many characters an answer renders as plain text (no answer is this long by design). */
 const MAX_CHARS = 20_000;
@@ -102,6 +106,18 @@ function Spans({ src, className }: { src: string; className?: string }) {
               {p.s}
             </Text>
           );
+        if (p.t === 'link' && PAPER_LINK.test(p.href)) {
+          // A citation: opens the paper in the reader at that page, inside the app.
+          return (
+            <Text
+              key={key}
+              className="text-primary underline"
+              onPress={() => router.push(p.href as Href)}
+            >
+              {p.s}
+            </Text>
+          );
+        }
         if (p.t === 'link') {
           // The real destination is always shown, whatever the label says.
           const site = host(p.href);

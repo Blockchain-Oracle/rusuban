@@ -7,6 +7,7 @@ import {
   Globe,
   LayoutDashboard,
   LayoutGrid,
+  Library,
   Phone,
   Plus,
   RefreshCw,
@@ -56,6 +57,7 @@ import {
   useMoney,
   useScan,
 } from '@/lib/money';
+import { useFolders } from '@/lib/papers';
 import { useResearchList, useStartResearch } from '@/lib/research';
 import { useTables } from '@/lib/tables';
 import { useIcon } from '@/lib/theme';
@@ -162,6 +164,7 @@ export default function JobsScreen() {
           </View>
           <ResearchSection />
           <CodeSection />
+          <PapersSection />
           <TablesSection />
           <MiniAppsSection />
           <ErrandsSection />
@@ -369,6 +372,53 @@ function CodeSection() {
 
 /** Mini-apps: small read-only pages built from your own data. */
 /** Tables the agent made: one home for them, each opens full screen. */
+function PapersSection() {
+  const q = useFolders();
+  const items = q.data?.items ?? [];
+  const icon = useIcon();
+  return (
+    <View className="gap-1 rounded-card border border-line bg-surface p-2">
+      <View className="flex-row items-center justify-between px-3 pb-1 pt-3">
+        <Text className="font-sans-medium text-[15px] text-ink">Papers</Text>
+        <Pressable
+          onPress={() => router.push('/papers/new')}
+          accessibilityRole="button"
+          className="flex-row items-center gap-1.5 rounded-full bg-tab-card px-3 py-1.5 active:opacity-70"
+        >
+          <Plus size={13} color="#A3A3A3" />
+          <Text className="text-[13px] text-muted">New folder</Text>
+        </Pressable>
+      </View>
+      {items.map((f) => (
+        <Pressable
+          key={f.id}
+          onPress={() => router.push({ pathname: '/papers/[id]', params: { id: f.id } })}
+          className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70 web:hover:bg-tab-card"
+        >
+          <View className="h-10 w-10 items-center justify-center rounded-tile bg-primary/10">
+            <Library size={17} color={icon.primary} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+              {f.name}
+            </Text>
+            <Text className="text-[13px] text-muted" numberOfLines={1}>
+              {f.count} paper{f.count === 1 ? '' : 's'}
+              {f.provider === 'box' ? ' · in Box' : ''}
+            </Text>
+          </View>
+          <ChevronRight size={16} color={icon.muted} />
+        </Pressable>
+      ))}
+      {q.data && !items.length ? (
+        <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
+          A folder of papers you can read and ask about.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function TablesSection() {
   const q = useTables();
   const items = q.data?.items ?? [];

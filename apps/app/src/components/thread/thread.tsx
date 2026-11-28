@@ -16,6 +16,7 @@ import {
   Hash,
   Inbox,
   LayoutGrid,
+  Library,
   Mail,
   MessageCircleQuestion,
   Paperclip,
@@ -70,6 +71,7 @@ import { ATTACH_ERROR, AttachError, type Attached, canAttach, pickAndUpload } fr
 import { useFirstRun } from '@/lib/first-run';
 import { clockTime } from '@/lib/format';
 import { streamingFetch } from '@/lib/net';
+import { useFolders } from '@/lib/papers';
 import { useAgent, useSession } from '@/lib/session';
 import { play } from '@/lib/sounds';
 import type { TableCardData } from '@/lib/tables';
@@ -162,6 +164,11 @@ const READ_LABEL: Record<string, string> = {
   save_to_drive: 'Saved it to your Google Drive',
   ask_owner: 'Asked you',
   show_table: 'Made a table',
+  list_folders: 'Looked at your Papers',
+  create_folder: 'Made a folder',
+  add_paper: 'Added a paper',
+  search_papers: 'Read the folder’s papers',
+  read_paper: 'Read a paper',
   read_table: 'Read the table',
   list_tables: 'Looked at your tables',
   list_jobs: 'Checked what it’s doing',
@@ -380,6 +387,7 @@ export function Thread({
   prompt,
   promptKey,
   itemId,
+  folderId,
   header,
   empty,
   starters = false,
@@ -396,6 +404,8 @@ export function Thread({
   /** Changes each time the same prompt should refill the composer again. */
   promptKey?: string;
   itemId?: string;
+  /** A Papers folder to ask about (from the folder's page): its chip starts in the composer. */
+  folderId?: string;
   header?: ReactNode;
   empty?: ReactNode;
   starters?: boolean;
@@ -451,6 +461,31 @@ export function Thread({
   const scroll = useRef<{ scrollToEnd: (o?: { animated?: boolean }) => void } | null>(null);
   const input = useRef<ComponentRef<typeof TextInput> | null>(null);
   const [attached, setAttached] = useState(itemId);
+  // A Papers folder the question is about (`@` in the box, or opened from the folder).
+  const folders = useFolders();
+  const [folder, setFolder] = useState<{ id: string; name: string } | null>(null);
+  const seededFolder = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!folderId || seededFolder.current === folderId) return;
+    const f = folders.data?.items.find((x) => x.id === folderId);
+    if (!f) return;
+    seededFolder.current = folderId;
+    setFolder({ id: f.id, name: f.name });
+  }, [folderId, folders.data]);
+  // "@par" being typed at the end of the box: the folders that match, to pick one.
+  const mention = /(?:^|\s)@([\p{L}\p{N} _-]{0,40})$/u.exec(text);
+  const picks = mention
+    ? (folders.data?.items ?? [])
+        .filter((f) => f.name.toLowerCase().includes((mention[1] ?? '').trim().toLowerCase()))
+        .slice(0, 5)
+    : [];
+  const pickFolder = (f: { id: string; name: string }) => {
+    setFolder({ id: f.id, name: f.name });
+    const rest = text.replace(/(?:^|\s)@[\p{L}\p{N} _-]{0,40}$/u, '').trimEnd();
+    latest.current = rest ? `${rest} ` : '';
+    setText(latest.current);
+    setTimeout(() => input.current?.focus(), 50);
+  };
   // A file the owner attached (uploaded already; only its text lives on the agent).
   const [file, setFile] = useState<Attached | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -500,10 +535,12 @@ export function Thread({
     const metadata = {
       ...(attached ? { itemId: attached } : {}),
       ...(file ? { fileId: file.id, fileName: file.name } : {}),
+      ...(folder ? { folderId: folder.id, folderName: folder.name } : {}),
     };
-    void chat.sendMessage({ text: t, ...(attached || file ? { metadata } : {}) });
+    void chat.sendMessage({ text: t, ...(attached || file || folder ? { metadata } : {}) });
     setAttached(undefined);
     setFile(null);
+    setFolder(null);
   };
   /** A suggested task runs as written, the way the owner would have typed it. */
   const sendNow = (t: string) => {
@@ -518,9 +555,20 @@ export function Thread({
     autoSent.current = true;
     play('send');
     setText('');
-    void chat.sendMessage({ text: prompt, ...(itemId ? { metadata: { itemId } } : {}) });
+    const f = folderId ? folders.data?.items.find((x) => x.id === folderId) : undefined;
+    // A question about a folder waits for the folder's name, so it goes with it.
+    if (folderId && !f) {
+      autoSent.current = false;
+      return;
+    }
+    const metadata = {
+      ...(itemId ? { itemId } : {}),
+      ...(f ? { folderId: f.id, folderName: f.name } : {}),
+    };
+    void chat.sendMessage({ text: prompt, ...(itemId || f ? { metadata } : {}) });
     setAttached(undefined);
-  }, [autoSend, prompt, itemId, busy, chat]);
+    setFolder(null);
+  }, [autoSend, prompt, itemId, folderId, folders.data, busy, chat]);
   // The answer finished arriving: one soft chime.
   const wasBusy = useRef(false);
   useEffect(() => {
@@ -646,6 +694,26 @@ export function Thread({
             })}
           </ScrollView>
         ) : null}
+        {picks.length ? (
+          <View className="gap-1 self-start rounded-2xl border border-line bg-surface p-1.5">
+            {picks.map((f) => (
+              <Pressable
+                key={f.id}
+                onPress={() => pickFolder(f)}
+                accessibilityRole="button"
+                accessibilityLabel={`Ask about the folder ${f.name}`}
+                className="flex-row items-center gap-2 rounded-xl px-2.5 py-2 active:bg-tab-card web:hover:bg-tab-card"
+              >
+                <Library size={14} color="#097BFF" />
+                <Text className="text-[14px] text-ink" numberOfLines={1}>
+                  {f.name}
+                </Text>
+                <Text className="text-[12px] text-muted">{f.count}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {folder ? <FolderChip name={folder.name} onRemove={() => setFolder(null)} /> : null}
         {attached ? <ItemChip itemId={attached} onRemove={() => setAttached(undefined)} /> : null}
         {file || uploading ? (
           <FileChip
@@ -775,6 +843,47 @@ function FileChip({
   );
 }
 
+/** The Papers folder a question is about: in the box before sending, and on the message. */
+function FolderChip({
+  name,
+  onRemove,
+  tone = 'surface',
+}: {
+  name: string;
+  onRemove?: () => void;
+  tone?: 'surface' | 'onPrimary';
+}) {
+  const on = tone === 'onPrimary';
+  return (
+    <View
+      className={cn(
+        'flex-row items-center gap-2 self-start rounded-lg py-1 pl-1.5 pr-2',
+        on ? 'bg-white/15' : 'bg-tab-card',
+      )}
+    >
+      <View
+        className={cn(
+          'h-6 w-6 items-center justify-center rounded-md',
+          on ? 'bg-white/20' : 'bg-primary/10',
+        )}
+      >
+        <Library size={13} color={on ? '#FFFFFF' : '#097BFF'} />
+      </View>
+      <Text
+        className={cn('max-w-[240px] text-[13px]', on ? 'text-primary-ink' : 'text-ink')}
+        numberOfLines={1}
+      >
+        {name}
+      </Text>
+      {onRemove ? (
+        <Pressable onPress={onRemove} hitSlop={8} accessibilityLabel="Remove the folder">
+          <X size={13} color="#A3A3A3" />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 /** The floating iOS tab bar's height above the home indicator (iOS 26). */
 const TAB_BAR_HEIGHT = 52;
 
@@ -834,12 +943,20 @@ function Message({ message: m, at }: { message: UIMessage; at: number }) {
       | undefined;
     const fileName =
       filePart?.data?.name ?? (m.metadata as { fileName?: string } | undefined)?.fileName;
+    const folderPart = m.parts.find((p) => p.type === 'data-folder') as
+      | { data?: { name?: string | null } }
+      | undefined;
+    const folderName =
+      folderPart?.data?.name ?? (m.metadata as { folderName?: string } | undefined)?.folderName;
     return (
       <View className="max-w-[85%] gap-1 self-end">
         <View className="gap-2 rounded-[20px] rounded-br-[6px] bg-primary px-4 py-3">
           {about ? <ItemChip itemId={about} tone="onPrimary" /> : null}
           {filePart || fileName ? (
             <FileChip name={fileName ?? 'A file'} pages={null} tone="onPrimary" />
+          ) : null}
+          {folderPart || folderName ? (
+            <FolderChip name={folderName ?? 'A folder'} tone="onPrimary" />
           ) : null}
           <Text selectable className="text-[15px] leading-6 text-primary-ink">
             {text}

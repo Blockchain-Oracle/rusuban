@@ -289,6 +289,30 @@ function Shell() {
             }
           />
           <Stack.Screen
+            name="papers/new"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="papers/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="paper/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
             name="start/[kind]"
             options={
               Platform.OS === 'web'
