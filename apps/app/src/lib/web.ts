@@ -65,13 +65,24 @@ export interface Errand {
   };
   status: ErrandStatus;
   approvalId: string | null;
-  steps: { at: number; text: string }[];
+  /** What it did, newest last; `shot` numbers the page picture kept with the step. */
+  steps: { at: number; text: string; shot?: number; url?: string }[];
   result: string | null;
   cartTotalMinor: number | null;
   error: string | null;
+  /** What a live errand waits on you for. */
+  waitingOn: 'card' | 'signin' | 'human_check' | 'pay' | 'budget' | 'steps' | 'owner' | null;
   startedAt: number | null;
   endedAt: number | null;
   createdAt: number;
+}
+
+/** Why an errand stopped, in the same words as its thread note (the agent's endings table). */
+export interface ErrandReason {
+  id: string;
+  text: string;
+  fix: 'retry' | 'connect' | null;
+  fixLabel: string | null;
 }
 
 export const ERRAND_STATUS: Record<ErrandStatus, string> = {
@@ -150,10 +161,45 @@ export function useErrand(id: string | undefined) {
     queryKey: ['errand', id],
     enabled: Boolean(id),
     queryFn: () =>
-      api<{ errand: Errand; approval: Approval | null }>(
+      api<{
+        errand: Errand;
+        approval: Approval | null;
+        reason: ErrandReason | null;
+        /** When the live browser closes (the countdown while it waits on you). */
+        endsAt: number | null;
+      }>(agent, `/api/errands/${encodeURIComponent(id as string)}`),
+  });
+}
+
+/** One page picture of an errand's receipt (JSON, so the device token travels with it). */
+export function useErrandShot(id: string, n: number | undefined) {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['errand-shot', id, n],
+    enabled: n !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: () =>
+      api<{ data: string; url: string | null; at: number }>(
         agent,
-        `/api/errands/${encodeURIComponent(id as string)}`,
+        `/api/errands/${encodeURIComponent(id)}/shots/${n}`,
       ),
+  });
+}
+
+/**
+ * Try again: a look runs again at once (opens the new run); an errand with a plan drafts a new
+ * plan card to approve (opens it, in the same chat).
+ */
+export function useErrandRetry() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ errandId?: string; status?: string }>(
+        agent,
+        `/api/errands/${encodeURIComponent(id)}/retry`,
+        { method: 'POST' },
+      ),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['errands'] }),
   });
 }
 

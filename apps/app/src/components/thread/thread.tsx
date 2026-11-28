@@ -67,6 +67,7 @@ import { cn } from '@/lib/cn';
 import { onAgentAsk } from '@/lib/compose';
 import { ATTACH_ERROR, AttachError, type Attached, canAttach, pickAndUpload } from '@/lib/files';
 import { useFirstRun } from '@/lib/first-run';
+import { clockTime } from '@/lib/format';
 import { streamingFetch } from '@/lib/net';
 import { useAgent, useSession } from '@/lib/session';
 import { play } from '@/lib/sounds';
@@ -1148,11 +1149,4 @@ function InlineApproval({ id }: { id: string }) {
   const q = useApproval(id);
   if (!q.data) return <View className="h-24 rounded-card border border-line bg-surface" />;
   return <ApprovalCard approval={q.data} compact />;
-}
-
-/** "2:41 pm": the day is already marked above the messages. */
-function clockTime(at: number): string {
-  const d = new Date(at);
-  const h = d.getHours();
-  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }

@@ -1,22 +1,38 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, ChevronDown, ChevronUp, CornerDownLeft, Globe, X } from 'lucide-react-native';
-import { useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleAlert,
+  CornerDownLeft,
+  Globe,
+  X,
+} from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Image, Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { ApprovalCard } from '@/components/approval-card';
-import { LogoTile } from '@/components/logo-tile';
+import { BrandLogo } from '@/components/brand-logo';
 import { Text } from '@/components/ui/text';
+import { brandFromDomain } from '@/lib/brands';
 import { cn } from '@/lib/cn';
-import { timeAgo } from '@/lib/format';
+import { clockTime } from '@/lib/format';
 import { money } from '@/lib/money';
 import { RequirePaired } from '@/lib/session';
+import { useIcon } from '@/lib/theme';
 import {
   ERRAND_STATUS,
   type Errand,
+  type ErrandReason,
   errandIsLive,
   useErrand,
   useErrandControl,
   useErrandDelete,
   useErrandInput,
+  useErrandRetry,
+  useErrandShot,
   useLiveFrames,
 } from '@/lib/web';
 
@@ -54,7 +70,14 @@ function ErrandDetail() {
           <X size={18} color="#A3A3A3" />
         </Pressable>
       </View>
-      {q.data ? <Detail e={q.data.errand} approval={q.data.approval} /> : null}
+      {q.data ? (
+        <Detail
+          e={q.data.errand}
+          approval={q.data.approval}
+          reason={q.data.reason}
+          endsAt={q.data.endsAt}
+        />
+      ) : null}
       {q.isError ? (
         <Text className="text-[15px] text-danger">Couldn't load this errand.</Text>
       ) : null}
@@ -76,23 +99,32 @@ function ErrandDetail() {
 function Detail({
   e,
   approval,
+  reason,
+  endsAt,
 }: {
   e: Errand;
   approval: Parameters<typeof ApprovalCard>[0]['approval'] | null;
+  reason: ErrandReason | null;
+  endsAt: number | null;
 }) {
   const control = useErrandControl();
   const remove = useErrandDelete();
+  const retry = useErrandRetry();
   const live = errandIsLive(e);
   const driving = e.status === 'owner_driving' || e.status === 'needs_you';
+  const ended = ENDED.includes(e.status);
   const budget =
     e.plan.budgetMinor !== null && e.plan.currency
       ? money(e.plan.budgetMinor, e.plan.currency)
       : null;
+  const site = e.plan.domains[0] ?? hostOf(e.plan.startUrl);
+  // An unfinished run can always be run again, unless the owner refused its plan.
+  const canRetry = ended && e.status !== 'done' && (reason ? reason.fix === 'retry' : true);
 
   return (
     <View className="gap-5">
       <View className="flex-row items-center gap-3">
-        <LogoTile slug="browserbase" name="Browserbase" size={44} />
+        <BrandLogo brand={brandFromDomain(site)} size={44} />
         <View className="flex-1">
           <Text className="font-sans-medium text-[20px] leading-6 text-ink">{e.plan.goal}</Text>
           <Text className="text-[13px] text-muted">
@@ -102,42 +134,45 @@ function Detail({
         </View>
       </View>
 
-      <View
-        className={cn(
-          'flex-row items-center gap-3 rounded-tile px-4 py-3',
-          e.status === 'needs_you' || e.status === 'waiting_card'
-            ? 'bg-orange/15'
-            : live
-              ? 'bg-primary'
-              : 'bg-surface',
-        )}
-      >
-        {e.status === 'running' ? <View className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
-        <Text
+      {ended ? (
+        <Outcome e={e} reason={reason} />
+      ) : (
+        <View
           className={cn(
-            'flex-1 font-sans-medium text-[15px]',
-            e.status === 'running' || e.status === 'owner_driving'
-              ? 'text-primary-ink'
-              : 'text-ink',
+            'flex-row items-center gap-3 rounded-tile px-4 py-3',
+            e.status === 'needs_you' || e.status === 'waiting_card'
+              ? 'bg-orange/15'
+              : live
+                ? 'bg-primary'
+                : 'bg-surface',
           )}
         >
-          {ERRAND_STATUS[e.status]}
-        </Text>
-      </View>
+          {e.status === 'running' ? <View className="h-2.5 w-2.5 rounded-full bg-white" /> : null}
+          <Text
+            className={cn(
+              'flex-1 font-sans-medium text-[15px]',
+              e.status === 'running' || e.status === 'owner_driving'
+                ? 'text-primary-ink'
+                : 'text-ink',
+            )}
+          >
+            {waitingWords(e) ?? ERRAND_STATUS[e.status]}
+          </Text>
+          {live && endsAt ? (
+            <Countdown
+              endsAt={endsAt}
+              light={e.status === 'running' || e.status === 'owner_driving'}
+            />
+          ) : null}
+        </View>
+      )}
 
-      {e.plan.readOnly ? (
+      {e.plan.readOnly && !ended ? (
         <Text className="text-[13px] leading-5 text-muted">
           Read-only: it opens pages, follows links and uses the site's own search, but never signs
-          in, fills a form, books, buys or submits.
+          in, fills a form, books, buys or submits. You can take over to sign in yourself.
         </Text>
       ) : null}
-
-      {e.result ? (
-        <View className="rounded-tile bg-surface p-4">
-          <Text className="text-[15px] leading-6 text-ink">{e.result}</Text>
-        </View>
-      ) : null}
-      {e.error ? <Text className="text-[14px] leading-5 text-danger">{e.error}</Text> : null}
 
       {approval && approval.status === 'pending' ? <ApprovalCard approval={approval} /> : null}
 
@@ -145,7 +180,7 @@ function Detail({
 
       {live ? (
         <View className="flex-row flex-wrap gap-2">
-          {e.status === 'running' || e.status === 'waiting_card' ? (
+          {e.status === 'running' || e.status === 'waiting_card' || e.status === 'needs_you' ? (
             <Control
               label="Take over"
               primary
@@ -169,39 +204,268 @@ function Detail({
         </View>
       ) : e.status === 'awaiting_ok' ? (
         <Control label="Cancel" onPress={() => control.mutate({ id: e.id, action: 'stop' })} />
-      ) : ENDED.includes(e.status) ? (
-        <View className="flex-row items-center gap-3">
-          <Control
-            label={remove.isPending ? 'Deleting…' : 'Delete this errand'}
-            onPress={() =>
-              remove.mutate(e.id, {
-                onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/jobs')),
-              })
-            }
-          />
+      ) : ended ? (
+        <View className="gap-2">
+          <View className="flex-row flex-wrap items-center gap-2">
+            {canRetry ? (
+              <Control
+                label={retry.isPending ? 'Starting…' : (reason?.fixLabel ?? 'Try again')}
+                primary
+                onPress={() =>
+                  retry.mutate(e.id, {
+                    onSuccess: (r) => {
+                      if (r.errandId) router.replace(`/errand/${r.errandId}`);
+                    },
+                  })
+                }
+              />
+            ) : null}
+            <Control
+              label={remove.isPending ? 'Deleting…' : 'Delete'}
+              onPress={() =>
+                remove.mutate(e.id, {
+                  onSuccess: () => (router.canGoBack() ? router.back() : router.replace('/jobs')),
+                })
+              }
+            />
+          </View>
+          {retry.isError ? (
+            <Text className="text-[13px] text-danger">Couldn't start it again. Try once more.</Text>
+          ) : null}
           {remove.isError ? (
             <Text className="text-[13px] text-danger">Couldn't delete it. Try again.</Text>
+          ) : null}
+          {canRetry && !e.plan.readOnly ? (
+            <Text className="text-[12px] leading-[17px] text-muted">
+              Trying again drafts a new plan for you to approve, in the same chat.
+            </Text>
           ) : null}
         </View>
       ) : null}
 
-      {e.steps.length ? (
-        <View className="gap-2">
-          <Text className="font-sans-medium text-[13px] text-muted">Steps</Text>
-          <View className="rounded-tile bg-surface p-4">
-            {[...e.steps].reverse().map((s) => (
-              <View key={`${s.at}-${s.text.slice(0, 32)}`} className="flex-row gap-3 pb-3">
-                <View className="mt-1.5 h-2 w-2 rounded-full bg-primary" />
-                <View className="flex-1">
-                  <Text className="text-[14px] leading-5 text-ink">{s.text}</Text>
-                  <Text className="text-[12px] text-muted">{timeAgo(s.at)}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
+      {e.steps.length ? <Steps e={e} /> : null}
+    </View>
+  );
+}
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+};
+
+/** What a live errand is waiting on you for, in words (the agent's own ask when it wrote one). */
+function waitingWords(e: Errand): string | null {
+  switch (e.waitingOn) {
+    case 'card':
+      return 'Waiting for your OK on a button';
+    case 'signin':
+      return 'Waiting for you to sign in: take over, sign in, then hand it back';
+    case 'human_check':
+      return "Waiting for you to show you're human: take over, then hand it back";
+    case 'pay':
+    case 'budget':
+    case 'steps':
+    case 'owner':
+      return e.result;
+    default:
+      return null;
+  }
+}
+
+/** The result, or why it stopped: the same words as its note in the thread. */
+function Outcome({ e, reason }: { e: Errand; reason: ErrandReason | null }) {
+  const icon = useIcon();
+  if (e.status === 'done')
+    return (
+      <View className="gap-2 rounded-tile bg-surface p-4">
+        <View className="flex-row items-center gap-2">
+          <CheckCircle2 size={16} color={icon.primary} />
+          <Text className="font-sans-medium text-[14px] text-ink">Done</Text>
         </View>
+        {e.result ? <Text className="text-[15px] leading-6 text-ink">{e.result}</Text> : null}
+      </View>
+    );
+  return (
+    <View className="gap-1.5 rounded-tile border border-line bg-surface p-4">
+      <View className="flex-row items-center gap-2">
+        <CircleAlert size={16} color={icon.orange} />
+        <Text className="font-sans-medium text-[14px] text-ink">
+          {e.status === 'not_started' ? "Didn't start" : "Couldn't finish"}
+        </Text>
+      </View>
+      <Text className="text-[15px] leading-6 text-ink">
+        {reason?.text ??
+          (e.status === 'stopped' ? 'You stopped it' : 'It stopped before finishing')}
+        .
+      </Text>
+      {e.result && e.status !== 'not_started' ? (
+        <Text className="text-[13px] leading-5 text-muted">Last thing it said: {e.result}</Text>
       ) : null}
     </View>
+  );
+}
+
+/** "1:40 left": the time before Browserbase closes the browser, while it waits or works. */
+function Countdown({ endsAt, light }: { endsAt: number; light: boolean }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, endsAt - now);
+  const m = Math.floor(left / 60_000);
+  const sec = Math.floor((left % 60_000) / 1000);
+  return (
+    <Text
+      className={cn('font-sans-medium text-[13px]', light ? 'text-primary-ink' : 'text-muted')}
+      accessibilityLabel={`${m} minutes ${sec} seconds before the browser closes`}
+    >
+      {m}:{String(sec).padStart(2, '0')} left
+    </Text>
+  );
+}
+
+/** The receipt: every step in order, each with the page it was on when there's a picture. */
+function Steps({ e }: { e: Errand }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const shots = e.steps.map((s) => s.shot).filter((n): n is number => n !== undefined);
+  return (
+    <View className="gap-2">
+      <Text className="font-sans-medium text-[13px] text-muted">What it did</Text>
+      <View className="rounded-tile bg-surface p-2">
+        {e.steps.map((s, i) => (
+          <View
+            key={`${s.at}-${s.text.slice(0, 32)}`}
+            className={cn('flex-row gap-3 px-2 py-2.5', i > 0 && 'border-t border-line')}
+          >
+            <View className="h-6 w-6 items-center justify-center rounded-full bg-tab-card">
+              <Text className="font-sans-medium text-[11px] text-muted">{i + 1}</Text>
+            </View>
+            <View className="flex-1 gap-0.5">
+              <Text className="text-[14px] leading-5 text-ink">{s.text}</Text>
+              <Text className="text-[12px] text-muted">
+                {s.url ? `${hostOf(s.url)} · ` : ''}
+                {clockTime(s.at)}
+              </Text>
+            </View>
+            {s.shot !== undefined ? (
+              <Thumb errandId={e.id} n={s.shot} onPress={() => setOpen(s.shot ?? null)} />
+            ) : null}
+          </View>
+        ))}
+      </View>
+      {open !== null ? (
+        <ShotViewer
+          errandId={e.id}
+          shots={shots}
+          at={open}
+          onMove={setOpen}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function Thumb({ errandId, n, onPress }: { errandId: string; n: number; onPress: () => void }) {
+  const q = useErrandShot(errandId, n);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="imagebutton"
+      accessibilityLabel={`Open the picture of step ${n}`}
+      className="h-[60px] w-[96px] overflow-hidden rounded-lg border border-line bg-tab-card active:opacity-80 web:hover:opacity-90"
+    >
+      {q.data ? (
+        <Image
+          source={{ uri: `data:image/jpeg;base64,${q.data.data}` }}
+          style={{ width: 96, height: 60 }}
+          resizeMode="cover"
+        />
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** One page picture, full size, with the steps before and after it. */
+function ShotViewer({
+  errandId,
+  shots,
+  at,
+  onMove,
+  onClose,
+}: {
+  errandId: string;
+  shots: number[];
+  at: number;
+  onMove: (n: number) => void;
+  onClose: () => void;
+}) {
+  const icon = useIcon();
+  const q = useErrandShot(errandId, at);
+  const i = shots.indexOf(at);
+  const prev = i > 0 ? shots[i - 1] : undefined;
+  const next = i >= 0 && i < shots.length - 1 ? shots[i + 1] : undefined;
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <View className="flex-1 items-center justify-center bg-black/80 p-4">
+        <View className="w-full max-w-[900px] gap-3">
+          <View className="flex-row items-center justify-between">
+            <Text className="text-[13px] text-white/80" numberOfLines={1}>
+              {q.data?.url ? hostOf(q.data.url) : ''} · picture {i + 1} of {shots.length}
+            </Text>
+            <Pressable
+              onPress={onClose}
+              accessibilityLabel="Close the picture"
+              className="h-9 w-9 items-center justify-center rounded-xl bg-white/15"
+            >
+              <X size={18} color="#FFFFFF" />
+            </Pressable>
+          </View>
+          <View className="overflow-hidden rounded-tile bg-black">
+            {q.data ? (
+              <Image
+                source={{ uri: `data:image/jpeg;base64,${q.data.data}` }}
+                style={{ width: '100%', aspectRatio: 16 / 10 }}
+                resizeMode="contain"
+                accessibilityLabel="The page at this step"
+              />
+            ) : (
+              <View style={{ width: '100%', aspectRatio: 16 / 10 }} />
+            )}
+          </View>
+          <View className="flex-row justify-between">
+            <Pressable
+              disabled={prev === undefined}
+              onPress={() => prev !== undefined && onMove(prev)}
+              accessibilityLabel="Previous picture"
+              className={cn(
+                'flex-row items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2',
+                prev === undefined && 'opacity-30',
+              )}
+            >
+              <ChevronLeft size={16} color={icon.onPrimary} />
+              <Text className="text-[13px] text-white">Before</Text>
+            </Pressable>
+            <Pressable
+              disabled={next === undefined}
+              onPress={() => next !== undefined && onMove(next)}
+              accessibilityLabel="Next picture"
+              className={cn(
+                'flex-row items-center gap-1.5 rounded-xl bg-white/15 px-3 py-2',
+                next === undefined && 'opacity-30',
+              )}
+            >
+              <Text className="text-[13px] text-white">After</Text>
+              <ChevronRight size={16} color={icon.onPrimary} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 

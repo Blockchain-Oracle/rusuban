@@ -13,6 +13,7 @@ import { gateway } from '../core/gateway.ts';
 import { trackStream } from '../core/streams.ts';
 import { errands } from '../db/schema.ts';
 import { browsers, type Frame, subscribeFrames } from '../modules/errands/browser.ts';
+import { siteOf } from '../modules/errands/endings.ts';
 import {
   draftErrand,
   errandReason,
@@ -23,7 +24,6 @@ import {
   startBrowse,
   updateErrand,
 } from '../modules/errands/errands.ts';
-import { siteOf } from '../modules/errands/endings.ts';
 import { formatMoney } from '../modules/money/amount.ts';
 import type { AppEnv, Deps } from './context.ts';
 
@@ -84,7 +84,12 @@ export function errandRoutes({ db, config, log }: Deps) {
       const id = startBrowse(
         db,
         config,
-        { goal: e.plan.goal, url: e.plan.startUrl, conversationId: e.conversationId, id: randomUUID() },
+        {
+          goal: e.plan.goal,
+          url: e.plan.startUrl,
+          conversationId: e.conversationId,
+          id: randomUUID(),
+        },
         log,
       );
       return c.json({ errandId: id });

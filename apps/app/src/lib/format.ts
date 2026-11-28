@@ -75,3 +75,10 @@ export function readableValue(value: string, now = new Date()): string {
   if (ISO_TIME.test(v) && !/\s/.test(v)) return humanWhen(v, null, now);
   return value;
 }
+
+/** "2:41 pm", in the device's time (the day is shown elsewhere: above messages, on the page). */
+export function clockTime(at: number): string {
+  const d = new Date(at);
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}

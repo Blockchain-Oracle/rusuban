@@ -84,10 +84,16 @@ export function classifyErrandError(err: unknown): ErrandReason {
   const text = `${String(err)} ${(err as { bodySnippet?: string } | null)?.bodySnippet ?? ''}`;
   if (/Browserbase is not connected/i.test(text)) return 'no_browser';
   if (/No model connected/i.test(text)) return 'no_brain';
-  if (status === 402 || status === 429 || /(minutes|hours|quota|usage).{0,40}(exceeded|reached|used up|limit)/i.test(text))
+  if (
+    status === 402 ||
+    status === 429 ||
+    /(minutes|hours|quota|usage).{0,40}(exceeded|reached|used up|limit)/i.test(text)
+  )
     return 'browser_hours';
   if (/net::ERR_|Navigation|page\.goto|Timeout \d+ms exceeded/i.test(text)) return 'page_failed';
-  if (/has been closed|WebSocket|ECONNRESET|socket hang up|disconnected|Connection closed/i.test(text))
+  if (
+    /has been closed|WebSocket|ECONNRESET|socket hang up|disconnected|Connection closed/i.test(text)
+  )
     return 'connection_dropped';
   return 'unknown';
 }

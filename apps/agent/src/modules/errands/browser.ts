@@ -225,7 +225,12 @@ export class LiveBrowser {
   async shot(): Promise<Buffer | null> {
     const cdp = this.cdp ?? (await this.page.context().newCDPSession(this.page));
     const m = (await cdp.send('Page.getLayoutMetrics')) as {
-      cssVisualViewport: { pageX: number; pageY: number; clientWidth: number; clientHeight: number };
+      cssVisualViewport: {
+        pageX: number;
+        pageY: number;
+        clientWidth: number;
+        clientHeight: number;
+      };
     };
     const v = m.cssVisualViewport;
     const r = (await cdp.send('Page.captureScreenshot', {

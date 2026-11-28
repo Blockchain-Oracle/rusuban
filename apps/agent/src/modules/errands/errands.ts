@@ -33,13 +33,7 @@ import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
 import { reportJob } from '../notes/notes.ts';
 import { recordUnits } from '../usage/usage.ts';
 import { browsers, type ElementFacts, LiveBrowser } from './browser.ts';
-import {
-  blockerOn,
-  classifyErrandError,
-  openEndReason,
-  reasonView,
-  siteOf,
-} from './endings.ts';
+import { blockerOn, classifyErrandError, openEndReason, reasonView, siteOf } from './endings.ts';
 
 /**
  * Web errands and shopping. An errand runs only after its plan card is
@@ -502,20 +496,31 @@ async function loop(
     const asked = askedAbout.get(live.url) ?? 0;
     if (wall && asked >= 1) {
       // Handed back and the page still won't let it past: stop, saying why, not guess.
-      updateErrand(db, e.id, { status: 'stopped', reason: wall, waitingOn: null, endedAt: clock.now() });
+      updateErrand(db, e.id, {
+        status: 'stopped',
+        reason: wall,
+        waitingOn: null,
+        endedAt: clock.now(),
+      });
       return;
     }
     if (wall) {
       askedAbout.set(live.url, asked + 1);
       const site = siteOf(live.url);
-      step(db, e.id, wall === 'signin' ? `${site} asks you to sign in` : `${site} asks to check you're human`);
+      step(
+        db,
+        e.id,
+        wall === 'signin' ? `${site} asks you to sign in` : `${site} asks to check you're human`,
+      );
       await snap(db, config, live, e.id);
       const why =
         wall === 'signin'
           ? `${site} asks you to sign in. Take over to sign in, then hand it back.`
           : `${site} wants to check you're human. Take over to do it, then hand it back.`;
       if ((await askOwner(db, e, why, config, startedAt, wall)) === 'END') return;
-      notes.push(`The owner handled the ${wall === 'signin' ? 'sign-in' : 'check'} page; look at the page again.`);
+      notes.push(
+        `The owner handled the ${wall === 'signin' ? 'sign-in' : 'check'} page; look at the page again.`,
+      );
       continue;
     }
     if (live.blocked.length)

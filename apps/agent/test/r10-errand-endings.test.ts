@@ -8,7 +8,8 @@ import {
 } from '../src/modules/errands/endings.ts';
 
 test('a password field or a login address is a sign-in wall', () => {
-  const form = '- textbox "Email" [ref=e3]\n- textbox "Password" [ref=e4]\n- button "Sign in" [ref=e5]';
+  const form =
+    '- textbox "Email" [ref=e3]\n- textbox "Password" [ref=e4]\n- button "Sign in" [ref=e5]';
   assert.equal(blockerOn(form, 'https://github.com/login'), 'signin');
   assert.equal(blockerOn(form, 'https://example.com/anything'), 'signin');
   assert.equal(blockerOn('- heading "Notifications"', 'https://github.com/session'), 'signin');
@@ -28,13 +29,17 @@ test('a human check wins over a sign-in on the same page', () => {
 });
 
 test('ordinary pages are not walls, even with a "Sign in" link or a login word in the text', () => {
-  const page = '- link "Sign in" [ref=e2]\n- searchbox "Search" [ref=e3]\n- text "Log in to save items"';
+  const page =
+    '- link "Sign in" [ref=e2]\n- searchbox "Search" [ref=e3]\n- text "Log in to save items"';
   assert.equal(blockerOn(page, 'https://www.amazon.co.uk/s?k=kettle'), null);
   assert.equal(blockerOn('- heading "Authors"', 'https://example.com/authors'), null);
 });
 
 test('errors sort into reasons a person can act on', () => {
-  assert.equal(classifyErrandError(new Error('Browserbase is not connected to this Sprite')), 'no_browser');
+  assert.equal(
+    classifyErrandError(new Error('Browserbase is not connected to this Sprite')),
+    'no_browser',
+  );
   assert.equal(classifyErrandError(new Error('No model connected')), 'no_brain');
   assert.equal(
     classifyErrandError(new Error('page.goto: net::ERR_NAME_NOT_RESOLVED at https://x.example')),
