@@ -62,5 +62,5 @@ Anyone can run their own with one command on a Mac: curl -fsSL https://rusuban.x
 | Public post tagging @flydotio, with a short demo | Draft in [post.md](post.md); you post it |
 | The form | Text above; you submit it |
 | Web app, Rusuban Cloud trials, Android APK, docs | Live |
-| Mac app (Apple silicon) | On https://rusuban.xyz/download; notarizing waits on the Developer ID certificate |
+| Mac app (Apple silicon) | On https://rusuban.xyz/download, signed and notarized by Apple |
 | iPhone TestFlight public link | Waiting on Apple's beta review |
