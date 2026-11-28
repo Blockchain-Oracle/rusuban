@@ -39,6 +39,7 @@ import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
 import { driveTools } from './tools-drive.ts';
 import { jobTools } from './tools-jobs.ts';
 import { linkedTools } from './tools-linked.ts';
+import { paperTools } from './tools-papers.ts';
 import { researchTools } from './tools-research.ts';
 import { tableTools } from './tools-tables.ts';
 import { threadTools } from './tools-threads.ts';
@@ -83,6 +84,8 @@ export const READ_TOOLS = [
   'web_read',
   'read_app',
   'read_file',
+  'search_papers',
+  'read_paper',
 ];
 
 const READ_LIMIT = 6_000;
@@ -882,6 +885,7 @@ export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
     ...driveTools(scope),
     ...jobTools(scope),
     ...tableTools(scope),
+    ...paperTools(scope),
     ...proposeTools(scope),
   };
 }

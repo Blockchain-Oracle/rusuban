@@ -13,6 +13,7 @@ import {
 import { recordActivity } from '../core/activity.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
 import { approvals, conversations, messages, runs } from '../db/schema.ts';
+import { getFolder } from '../modules/papers/papers.ts';
 import { getUpload } from '../modules/uploads/uploads.ts';
 import type { AppEnv, Deps } from './context.ts';
 
@@ -24,6 +25,8 @@ import type { AppEnv, Deps } from './context.ts';
 const itemRef = z.object({ itemId: z.string().regex(/^[a-z]+:[\w.:@-]{1,200}$/) });
 /** A file attached in chat (uploaded first; only its id travels with the message). */
 const fileRef = z.object({ fileId: z.string().regex(/^file-[a-f0-9-]{6,40}$/) });
+/** A Papers folder the message asks about (`@folder` in the box): only its id. */
+const folderRef = z.object({ folderId: z.string().regex(/^folder-[a-f0-9-]{6,40}$/) });
 const textPart = z.object({ type: z.literal('text'), text: z.string().min(1).max(20_000) });
 const startBody = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
@@ -51,6 +54,7 @@ const chatBody = z.union([
     text: z.string().trim().min(1).max(20_000),
     /** The item it's about (a reply typed into a notification). */
     itemId: itemRef.shape.itemId.optional(),
+    folderId: folderRef.shape.folderId.optional(),
   }),
 ]);
 
@@ -61,7 +65,13 @@ export function chatRoutes({ db, worker }: Deps) {
     const parsed = chatBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     let conversationId: string;
-    let message: { id: string; text: string; itemId?: string; fileId?: string };
+    let message: {
+      id: string;
+      text: string;
+      itemId?: string;
+      fileId?: string;
+      folderId?: string;
+    };
     if ('messages' in parsed.data) {
       const last = parsed.data.messages.at(-1);
       const text = (last?.parts ?? [])
@@ -74,11 +84,15 @@ export function chatRoutes({ db, worker }: Deps) {
       conversationId = ensureConversation(db, parsed.data.id, text);
       const ref = itemRef.safeParse(last.metadata);
       const file = fileRef.safeParse(last.metadata);
+      const folder = folderRef.safeParse(last.metadata);
       message = {
         id: last.id,
         text,
         ...(ref.success ? { itemId: ref.data.itemId } : {}),
         ...(file.success && getUpload(db, file.data.fileId) ? { fileId: file.data.fileId } : {}),
+        ...(folder.success && getFolder(db, folder.data.folderId)
+          ? { folderId: folder.data.folderId }
+          : {}),
       };
     } else {
       conversationId = ensureConversation(db, parsed.data.conversationId, parsed.data.text);
@@ -86,6 +100,9 @@ export function chatRoutes({ db, worker }: Deps) {
         id: crypto.randomUUID(),
         text: parsed.data.text,
         ...(parsed.data.itemId ? { itemId: parsed.data.itemId } : {}),
+        ...(parsed.data.folderId && getFolder(db, parsed.data.folderId)
+          ? { folderId: parsed.data.folderId }
+          : {}),
       };
     }
     addUserMessage(db, conversationId, message);

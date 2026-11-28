@@ -10,6 +10,7 @@ import type { AppEnv, Deps } from './http/context.ts';
 import { hookRoutes } from './http/hooks.ts';
 import { internalRoutes } from './http/internal.ts';
 import { pairRoutes } from './http/pair.ts';
+import { paperLinkRoutes } from './http/papers.ts';
 import { publicRoutes } from './http/public.ts';
 import { tableDownloadRoutes } from './http/tables.ts';
 import { voiceBrainRoutes } from './http/voice.ts';
@@ -47,7 +48,8 @@ export function createApp(deps: Deps) {
     onError: (c) => c.json({ error: 'too_large' }, 413),
   });
   app.use('*', (c, next) =>
-    c.req.method === 'POST' && c.req.path === '/api/files'
+    c.req.method === 'POST' &&
+    (c.req.path === '/api/files' || /^\/api\/papers\/folders\/[\w-]+\/upload$/.test(c.req.path))
       ? fileBodies(c, next)
       : smallBodies(c, next),
   );
@@ -99,6 +101,8 @@ export function createApp(deps: Deps) {
   app.route('/public', publicRoutes(deps));
   // A table's download link (signed, ten minutes): what a phone opens in its browser.
   app.route('/', tableDownloadRoutes(deps));
+  // A paper's PDF and its reader (signed, ten minutes): what the app frames and phones open.
+  app.route('/', paperLinkRoutes(deps));
   app.route('/hooks', hookRoutes(deps));
   // ElevenLabs reaches the brain behind voice here (it proves itself with its secret).
   app.route('/voice', voiceBrainRoutes(deps));

@@ -1,9 +1,7 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { gateway } from '../core/gateway.ts';
 import { appCondition } from '../core/graph.ts';
-import { getSetting, setSetting } from '../core/settings.ts';
 import { appAccess } from '../modules/apps/access.ts';
 import {
   deleteTable,
@@ -18,9 +16,7 @@ import {
 } from '../modules/tables/tables.ts';
 import { toXlsx } from '../modules/tables/xlsx.ts';
 import type { AppEnv, Deps } from './context.ts';
-
-/** How long a download link works (a phone opens it in its browser). */
-const LINK_MS = 10 * 60_000;
+import { LINK_MS, sameSig as same, signLink as sign } from './signed.ts';
 
 /** Tables: the list, one table, refresh, save to Drive or Box, download, delete. */
 export function tableRoutes({ db, config, log }: Deps) {
@@ -133,23 +129,4 @@ export function tableDownloadRoutes({ db }: Pick<Deps, 'db'>) {
     });
   });
   return app;
-}
-
-function secret(db: Parameters<typeof getSetting>[0]): string {
-  let s = getSetting<string>(db, 'tables.linkSecret');
-  if (!s) {
-    s = randomBytes(32).toString('hex');
-    setSetting(db, 'tables.linkSecret', s);
-  }
-  return s;
-}
-
-function sign(db: Parameters<typeof getSetting>[0], what: string): string {
-  return createHmac('sha256', secret(db)).update(what).digest('base64url').slice(0, 32);
-}
-
-function same(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
 }

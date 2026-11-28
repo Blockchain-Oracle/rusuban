@@ -26,6 +26,7 @@ import { forgetJob } from '../../integrations/workshop.ts';
 import { RANG } from '../calls/calls.ts';
 import { deleteRecording } from '../calls/follow-up.ts';
 import { forgetMemory } from '../memory/memory.ts';
+import { deleteFolder, deletePaper, folderPapers, getFolder, getPaper } from '../papers/papers.ts';
 import { deleteTable, getTable } from '../tables/tables.ts';
 import type { JobKind } from './job-kinds.ts';
 
@@ -154,6 +155,29 @@ export function describeJob(
         running: false,
       };
     }
+    case 'folder': {
+      const f = getFolder(db, id);
+      if (!f) return null;
+      const n = folderPapers(db, id).length;
+      return {
+        title: `the folder "${f.name.slice(0, 80)}" and its ${n} paper${n === 1 ? '' : 's'}`,
+        kept: f.remoteFolderId
+          ? [`Its copy in your Box stays: https://app.box.com/folder/${f.remoteFolderId}`]
+          : [],
+        running: false,
+      };
+    }
+    case 'paper': {
+      const p = getPaper(db, id);
+      if (!p) return null;
+      return {
+        title: `the paper "${p.title.slice(0, 80)}"`,
+        kept: p.boxFileId
+          ? [`Its PDF in your Box stays: https://app.box.com/file/${p.boxFileId}`]
+          : [],
+        running: false,
+      };
+    }
     case 'case': {
       const k = db.select().from(cases).where(eq(cases.id, id)).get();
       if (!k) return null;
@@ -238,6 +262,14 @@ async function remove(
     }
     case 'table': {
       deleteTable(db, id);
+      return done;
+    }
+    case 'folder': {
+      deleteFolder(db, config, id);
+      return done;
+    }
+    case 'paper': {
+      deletePaper(db, config, id);
       return done;
     }
     case 'case': {

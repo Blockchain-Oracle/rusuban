@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { appAccess } from '../modules/apps/access.ts';
+import { getPaper } from '../modules/papers/papers.ts';
 import { TABLE_SOURCE_NAMES, TABLE_SOURCES } from '../modules/tables/sources.ts';
 import {
   createTable,
@@ -29,6 +30,19 @@ function byKey(
   );
 }
 
+/** A row about a paper (a paperId from its folder, and a page) opens the reader at that page. */
+function withPaperLinks(
+  s: RunScope,
+  rows: Record<string, string | number | null>[],
+): Record<string, string | number | null>[] {
+  return rows.map((r) => {
+    const id = typeof r.paperId === 'string' ? r.paperId : null;
+    if (!id || !getPaper(s.db, id)) return r;
+    const page = typeof r.page === 'number' && r.page > 0 ? Math.floor(r.page) : null;
+    return { ...r, _href: `/paper/${id}${page ? `?page=${page}` : ''}` };
+  });
+}
+
 const column = z.object({
   key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/),
   label: z.string().min(1).max(60),
@@ -43,7 +57,7 @@ const column = z.object({
 export function tableTools(s: RunScope) {
   return {
     show_table: tool({
-      description: `Show the owner a table (with an optional chart) they can open, sort and save to Drive or Box. Use it when they ask to see, list, compare, chart or total things, or for a sheet of something. For their own records give a source and the rows are read for you (never type those numbers yourself): ${TABLE_SOURCE_NAMES.map((n) => `${n} = ${TABLE_SOURCES[n].label}`).join('; ')}. For something you put together yourself (research findings, a comparison), give columns and rows (at most ${MAX_INLINE_ROWS}). After it, say one line about what stands out; the table shows itself. Offer to save it only where canSave says it can.`,
+      description: `Show the owner a table (with an optional chart) they can open, sort and save to Drive or Box. Use it when they ask to see, list, compare, chart or total things, or for a sheet of something. For their own records give a source and the rows are read for you (never type those numbers yourself): ${TABLE_SOURCE_NAMES.map((n) => `${n} = ${TABLE_SOURCES[n].label}`).join('; ')}. For something you put together yourself (research findings, a comparison), give columns and rows (at most ${MAX_INLINE_ROWS}). After it, say one line about what stands out; the table shows itself. Offer to save it only where canSave says it can. For papers in a Papers folder (a table of methods and results), give each row paperId and page columns: the row then opens the paper at that page.`,
       inputSchema: z.object({
         title: z.string().min(2).max(120),
         source: z.enum(TABLE_SOURCE_NAMES).optional(),
@@ -92,7 +106,7 @@ export function tableTools(s: RunScope) {
           source: source ?? null,
           filter,
           columns,
-          rows: rows && columns ? byKey(columns, rows) : undefined,
+          rows: rows && columns ? withPaperLinks(s, byKey(columns, rows)) : undefined,
           chart: chart ?? null,
           currency: currency ?? null,
         });

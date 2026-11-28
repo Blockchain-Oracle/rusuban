@@ -23,6 +23,7 @@ import { itemRoutes } from './items.ts';
 import { jobRoutes } from './jobs.ts';
 import { moneyRoutes } from './money.ts';
 import { deviceView } from './pair.ts';
+import { paperRoutes } from './papers.ts';
 import { researchRoutes } from './research.ts';
 import { tableRoutes } from './tables.ts';
 import { voiceApiRoutes } from './voice.ts';
@@ -234,6 +235,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', errandRoutes(deps));
   app.route('/', jobRoutes(deps));
   app.route('/', tableRoutes(deps));
+  app.route('/', paperRoutes(deps));
   app.route('/', codeRoutes(deps));
   app.route('/', youRoutes(deps));
   app.route('/', appsRoutes(deps));
