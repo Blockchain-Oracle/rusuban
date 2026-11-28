@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { useKeep, useWorkspace } from '@/lib/cloud';
+import { useExportAll } from '@/lib/exports';
 import { RequirePaired } from '@/lib/session';
 
 const ERRORS: Record<string, string> = {
@@ -35,6 +36,7 @@ export default function Keep() {
 function KeepFlow() {
   const ws = useWorkspace();
   const keep = useKeep();
+  const exportAll = useExportAll();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -142,6 +144,16 @@ function KeepFlow() {
           </>
         )}
       </View>
+      {/* Not keeping it: what it holds comes along, before the trial ends and it's deleted. */}
+      <Pressable
+        onPress={() => exportAll.mutate()}
+        accessibilityRole="button"
+        className="self-start py-1 active:opacity-70"
+      >
+        <Text className="text-[14px] text-primary">
+          {exportAll.isPending ? 'Preparing…' : 'Or download what’s here (PDF)'}
+        </Text>
+      </Pressable>
       <Pressable onPress={back} className="self-start py-1 active:opacity-70">
         <Text className="text-[14px] text-muted">← Back</Text>
       </Pressable>

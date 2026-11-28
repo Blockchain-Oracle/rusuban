@@ -23,22 +23,32 @@ export function setNeedsYou(count: number): void {
     .catch(() => {});
 }
 
-/** Where a notification leads: opened when the window comes forward soon after it showed. */
-let pending: { href: string; at: number } | null = null;
+/**
+ * Where notifications lead: opened when the window comes forward soon after. The Mac doesn't
+ * say which notification was clicked (a click only brings the window forward), so with one
+ * waiting it opens that; with several it opens the place that lists them all (Approvals for
+ * cards, Home for notes) instead of guessing one.
+ */
+let pending: { href: string; at: number }[] = [];
 const OPEN_WITHIN_MS = 2 * 60_000;
 
 export function notify(title: string, body: string, href: string): void {
   const t = tauri();
   if (!t) return;
-  pending = { href, at: Date.now() };
+  pending = [
+    ...pending.filter((p) => Date.now() - p.at < OPEN_WITHIN_MS),
+    { href, at: Date.now() },
+  ];
   void t.invoke('notify', { title, body }).catch(() => {});
 }
 
-/** The window came forward (a notification was clicked): the place it was about, if recent. */
+/** The window came forward (a notification was clicked): where to go, if one was recent. */
 export function takePendingHref(): string | null {
-  const p = pending;
-  pending = null;
-  return p && Date.now() - p.at < OPEN_WITHIN_MS ? p.href : null;
+  const recent = pending.filter((p) => Date.now() - p.at < OPEN_WITHIN_MS);
+  pending = [];
+  const places = [...new Set(recent.map((p) => p.href))];
+  if (places.length <= 1) return places[0] ?? null;
+  return places.every((h) => h.startsWith('/approval')) ? '/approvals' : '/';
 }
 
 type Listener = (event: string, payload: unknown) => void;

@@ -17,3 +17,14 @@ export function useExportPdf(kind: 'research' | 'calls', id: string) {
     },
   });
 }
+
+/** Everything this agent holds (a trial, before it ends) as one PDF. */
+export function useExportAll() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: async () => {
+      const r = await api<{ path: string }>(agent, '/api/export-link', { method: 'POST' });
+      await openDownload(`${agent.url}${r.path}`);
+    },
+  });
+}
