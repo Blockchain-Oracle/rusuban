@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -6,10 +9,22 @@ import { getApproval, viewOf } from '../approvals/store.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
+import { gateway } from '../core/gateway.ts';
 import { trackStream } from '../core/streams.ts';
 import { errands } from '../db/schema.ts';
 import { browsers, type Frame, subscribeFrames } from '../modules/errands/browser.ts';
-import { getErrand, listErrands, updateErrand } from '../modules/errands/errands.ts';
+import {
+  draftErrand,
+  errandReason,
+  getErrand,
+  listErrands,
+  RUN_LIMIT_MS,
+  shotsDir,
+  startBrowse,
+  updateErrand,
+} from '../modules/errands/errands.ts';
+import { siteOf } from '../modules/errands/endings.ts';
+import { formatMoney } from '../modules/money/amount.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const inputBody = z.discriminatedUnion('type', [
@@ -27,7 +42,7 @@ const inputBody = z.discriminatedUnion('type', [
 ]);
 
 /** Web errands: list, detail, live view, take-over. */
-export function errandRoutes({ db, log }: Deps) {
+export function errandRoutes({ db, config, log }: Deps) {
   const app = new Hono<AppEnv>();
 
   app.get('/errands', (c) => c.json({ items: listErrands(db) }));
@@ -38,7 +53,78 @@ export function errandRoutes({ db, log }: Deps) {
     return c.json({
       errand: e,
       approval: e.approvalId ? viewOf(getApproval(db, e.approvalId)) : null,
+      // Why it stopped, in the words the thread used, and when a live browser closes.
+      reason: errandReason(e),
+      endsAt: e.startedAt && !e.endedAt ? e.startedAt + RUN_LIMIT_MS : null,
     });
+  });
+
+  /** One page picture of the receipt, as JSON (an image tag can't send the device token). */
+  app.get('/errands/:id/shots/:n', (c) => {
+    const e = getErrand(db, c.req.param('id'));
+    const n = Number(c.req.param('n'));
+    const s = e?.steps.find((x) => x.shot === n);
+    if (!e || !s || !Number.isInteger(n)) return c.json({ error: 'not_found' }, 404);
+    const file = join(shotsDir(config, e.id), `${n}.jpg`);
+    if (!existsSync(file)) return c.json({ error: 'not_found' }, 404);
+    c.header('Cache-Control', 'private, max-age=86400, immutable');
+    return c.json({ data: readFileSync(file).toString('base64'), url: s.url ?? null, at: s.at });
+  });
+
+  /**
+   * Try again: a look runs again at once; an errand with a plan drafts a new plan card (the
+   * owner approves it, as always). If the last run pressed a button that sends or pays, the card
+   * says so, so the owner checks the site before it runs again.
+   */
+  app.post('/errands/:id/retry', async (c) => {
+    const e = getErrand(db, c.req.param('id'));
+    if (!e) return c.json({ error: 'not_found' }, 404);
+    if (!ENDED.includes(e.status)) return c.json({ error: 'still_running', status: e.status }, 409);
+    if (e.plan.readOnly) {
+      const id = startBrowse(
+        db,
+        config,
+        { goal: e.plan.goal, url: e.plan.startUrl, conversationId: e.conversationId, id: randomUUID() },
+        log,
+      );
+      return c.json({ errandId: id });
+    }
+    const gw = await gateway(db, log);
+    if (!gw) return c.json({ error: 'no_gateway' }, 503);
+    // A press that sends or pays is written down after it happened ("Pressed …"); an approval
+    // with no press after it may or may not have gone through.
+    const named = (re: RegExp) =>
+      e.steps
+        .map((s) => re.exec(s.text)?.[1])
+        .filter(Boolean)
+        .at(-1);
+    const pressed = named(/^Pressed "(.+)"$/);
+    const approved = named(/^You approved pressing "(.+)"$/);
+    const site = siteOf(e.plan.startUrl);
+    const why = errandReason(e)?.text ?? 'You stopped it';
+    const check = pressed
+      ? ` Last time it pressed "${pressed}" before it stopped: check ${site} first.`
+      : approved
+        ? ` Last time you approved pressing "${approved}" and it may not have gone through: check ${site} first.`
+        : '';
+    const r = await draftErrand(
+      { db, config, gw },
+      {
+        goal: e.plan.goal,
+        startUrl: e.plan.startUrl,
+        domains: e.plan.domains,
+        allowed: e.plan.allowed as never,
+        budget:
+          e.plan.budgetMinor !== null && e.plan.currency
+            ? formatMoney({ minor: e.plan.budgetMinor, currency: e.plan.currency })
+            : null,
+        shopping: e.plan.shopping,
+        conversationId: e.conversationId,
+        basis: `Trying again (${why}).${check}`,
+        untrustedSeen: true,
+      },
+    );
+    return c.json(r);
   });
 
   /**
@@ -173,6 +259,7 @@ export function errandRoutes({ db, log }: Deps) {
     const e = getErrand(db, c.req.param('id'));
     if (!e) return c.json({ error: 'not_found' }, 404);
     if (!ENDED.includes(e.status)) return c.json({ error: 'still_running', status: e.status }, 409);
+    rmSync(shotsDir(config, e.id), { recursive: true, force: true });
     db.delete(errands).where(eq(errands.id, e.id)).run();
     appendEvent(db, GLOBAL_STREAM, 'errand', { id: e.id, deleted: true });
     recordActivity(db, {

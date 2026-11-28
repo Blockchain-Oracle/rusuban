@@ -217,6 +217,25 @@ export class LiveBrowser {
     });
   }
 
+  /**
+   * The page as it looks now, half size (640×400 JPEG, about 30 KB): the picture kept with a
+   * step. The clip starts at the visible viewport, not the top of the document, so a scrolled
+   * page is pictured where it is.
+   */
+  async shot(): Promise<Buffer | null> {
+    const cdp = this.cdp ?? (await this.page.context().newCDPSession(this.page));
+    const m = (await cdp.send('Page.getLayoutMetrics')) as {
+      cssVisualViewport: { pageX: number; pageY: number; clientWidth: number; clientHeight: number };
+    };
+    const v = m.cssVisualViewport;
+    const r = (await cdp.send('Page.captureScreenshot', {
+      format: 'jpeg',
+      quality: 45,
+      clip: { x: v.pageX, y: v.pageY, width: v.clientWidth, height: v.clientHeight, scale: 0.5 },
+    })) as { data?: string };
+    return r.data ? Buffer.from(r.data, 'base64') : null;
+  }
+
   async goto(url: string): Promise<void> {
     await this.page.goto(url, { timeout: NAV_MS, waitUntil: 'domcontentloaded' });
   }

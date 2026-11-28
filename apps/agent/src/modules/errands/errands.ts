@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { MS } from '@rusuban/shared';
 import { acquireLease, type GatewayClient } from '@rusuban/sprites';
 import { generateText, type LanguageModel, Output } from 'ai';
@@ -18,13 +20,26 @@ import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
 import { sendPush } from '../../core/push.ts';
 import type { Db } from '../../db/client.ts';
-import { type ErrandPlan, type ErrandStatus, errands } from '../../db/schema.ts';
+import {
+  type ErrandPlan,
+  type ErrandReason,
+  type ErrandStatus,
+  type ErrandWait,
+  errands,
+} from '../../db/schema.ts';
 import { createSession, releaseSession, SESSION_SECONDS } from '../../integrations/browserbase.ts';
 import { publicPage, safeUrl } from '../../integrations/web.ts';
 import { formatMoney, type Money, validateAmount } from '../money/amount.ts';
 import { reportJob } from '../notes/notes.ts';
 import { recordUnits } from '../usage/usage.ts';
 import { browsers, type ElementFacts, LiveBrowser } from './browser.ts';
+import {
+  blockerOn,
+  classifyErrandError,
+  openEndReason,
+  reasonView,
+  siteOf,
+} from './endings.ts';
 
 /**
  * Web errands and shopping. An errand runs only after its plan card is
@@ -43,8 +58,12 @@ const OPEN: ErrandStatus[] = ['running', 'waiting_card', 'owner_driving', 'needs
 const MAX_STEPS = 30;
 const POLL_MS = 2 * MS.second;
 /** Stop a minute before Browserbase would cut the session. */
-const RUN_LIMIT_MS = (SESSION_SECONDS - 60) * MS.second;
+export const RUN_LIMIT_MS = (SESSION_SECONDS - 60) * MS.second;
 const STEPS_KEPT = 60;
+/** Page pictures kept per errand (30 steps, 10 more on request, and the last page). */
+const MAX_SHOTS = 42;
+/** Pictures of errands that ended this long ago are deleted. */
+const SHOTS_KEPT_MS = 30 * MS.day;
 
 // ── Code's lines (tested) ──────────────────────────────────────────────────
 
@@ -94,9 +113,11 @@ export function listErrands(db: Db): Errand[] {
 }
 
 export function updateErrand(db: Db, id: string, set: Partial<typeof errands.$inferInsert>) {
+  // Working again means nothing is waiting on the owner any more.
+  const waiting = set.status === 'running' && !('waitingOn' in set) ? { waitingOn: null } : {};
   const row = db
     .update(errands)
-    .set({ ...set, updatedAt: clock.now() })
+    .set({ ...set, ...waiting, updatedAt: clock.now() })
     .where(eq(errands.id, id))
     .returning()
     .get();
@@ -108,6 +129,35 @@ function step(db: Db, id: string, text: string): void {
   const e = getErrand(db, id);
   if (!e) return;
   const steps = [...e.steps, { at: clock.now(), text: text.slice(0, 300) }].slice(-STEPS_KEPT);
+  updateErrand(db, id, { steps });
+}
+
+/** Where an errand's page pictures live; deleted with the errand. */
+export const shotsDir = (config: Config, id: string) => join(config.DATA_DIR, 'errands', id);
+
+/**
+ * Keeps a picture of the page with the newest step: the receipt the errand page shows. Only
+ * while the agent is working (never while the owner drives or is asked to act, when they may be
+ * signing in or paying), and the step is found again after the capture by its time and words,
+ * so a step written meanwhile doesn't take the wrong picture.
+ */
+async function snap(db: Db, config: Config, live: LiveBrowser, id: string): Promise<void> {
+  const e = getErrand(db, id);
+  const last = e?.steps.at(-1);
+  // Only the agent's own view: owner input is allowed while it waits on them (needs_you) as
+  // well as while they drive, and either could show a sign-in being typed.
+  if (!e || !last || last.shot !== undefined || e.status !== 'running') return;
+  const n = e.steps.reduce((m, s) => Math.max(m, s.shot ?? 0), 0) + 1;
+  if (n > MAX_SHOTS) return;
+  const jpg = await live.shot().catch(() => null);
+  const now = getErrand(db, id);
+  if (!jpg || !now || now.status !== 'running') return;
+  const i = now.steps.findIndex((s) => s.at === last.at && s.text === last.text);
+  if (i < 0) return;
+  const dir = shotsDir(config, id);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${n}.jpg`), jpg);
+  const steps = now.steps.map((s, k) => (k === i ? { ...s, shot: n, url: live.url } : s));
   updateErrand(db, id, { steps });
 }
 
@@ -309,9 +359,11 @@ export function startErrand(db: Db, config: Config, id: string, log: (m: string)
       updateErrand(db, id, {
         status: 'failed',
         error: String(err).slice(0, 300),
+        reason: classifyErrandError(err),
+        waitingOn: null,
         endedAt: clock.now(),
       });
-      return notify(db, config, id, 'Errand failed').catch(() => undefined);
+      return notifyEnded(db, config, id).catch(() => undefined);
     })
     .finally(() => running.delete(id));
 }
@@ -327,6 +379,7 @@ async function runErrand(db: Db, config: Config, id: string, log: (m: string) =>
   const startedAt = clock.now();
   let sessionId: string | null = null;
   let live: LiveBrowser | null = null;
+  let failure: unknown = null;
   try {
     const session = await createSession(gw);
     sessionId = session.id;
@@ -338,8 +391,14 @@ async function runErrand(db: Db, config: Config, id: string, log: (m: string) =>
     browsers.set(id, live);
     await live.goto(e.plan.startUrl);
     step(db, id, `Went to ${e.plan.startUrl}`);
+    await snap(db, config, live, id);
     await loop(db, config, gw, brain.brain, live, getErrand(db, id) as Errand, startedAt, log);
+  } catch (err) {
+    failure = err;
+    log(`[errand] ${id}: ${String(err)}`);
   } finally {
+    // The page it stopped on is the last picture of the receipt.
+    if (live) await snap(db, config, live, id).catch(() => undefined);
     browsers.delete(id);
     await live?.close();
     if (sessionId) {
@@ -353,15 +412,29 @@ async function runErrand(db: Db, config: Config, id: string, log: (m: string) =>
       });
     }
     const end = getErrand(db, id);
-    if (end && OPEN.includes(end.status))
+    if (failure)
+      updateErrand(db, id, {
+        status: 'failed',
+        error: String(failure).slice(0, 300),
+        reason: classifyErrandError(failure),
+        waitingOn: null,
+        endedAt: clock.now(),
+        sessionId: null,
+      });
+    else if (end && OPEN.includes(end.status))
       updateErrand(db, id, {
         status: 'stopped',
-        error: end.error ?? 'The browser session ended.',
+        reason: end.reason ?? openEndReason(end.waitingOn, timeLeft(startedAt) <= 0),
+        waitingOn: null,
         endedAt: clock.now(),
         sessionId: null,
       });
     else updateErrand(db, id, { sessionId: null, endedAt: end?.endedAt ?? clock.now() });
     await lease.release();
+    // Nothing ends in silence: a run that didn't finish says why, in the thread and a push.
+    const final = getErrand(db, id);
+    if (final && (final.status === 'stopped' || final.status === 'failed'))
+      await notifyEnded(db, config, id).catch(() => undefined);
   }
 }
 
@@ -394,10 +467,13 @@ async function loop(
   const deadline = AbortSignal.timeout(Math.max(1_000, timeLeft(startedAt)));
   let budget = MAX_STEPS;
   let extended = false;
+  /** Times the owner was asked about each wall page: handed back still blocked, it stops. */
+  const askedAbout = new Map<string, number>();
   for (let n = 0; ; n++) {
     if (n >= budget) {
       updateErrand(db, e.id, {
         status: 'needs_you',
+        waitingOn: 'steps',
         result: 'It took more steps than allowed. Take over, hand it back for 10 more, or stop it.',
       });
       const after = await waitForOwner(db, e.id, startedAt);
@@ -408,7 +484,8 @@ async function loop(
     if (timeLeft(startedAt) <= 0) {
       updateErrand(db, e.id, {
         status: 'stopped',
-        error: "Time's up for this browser session (15-minute limit).",
+        reason: 'time_up',
+        waitingOn: null,
         endedAt: clock.now(),
       });
       return;
@@ -421,6 +498,26 @@ async function loop(
     } else if (status !== 'running') return;
 
     const snapshot = await live.snapshot();
+    const wall = blockerOn(snapshot, live.url);
+    const asked = askedAbout.get(live.url) ?? 0;
+    if (wall && asked >= 1) {
+      // Handed back and the page still won't let it past: stop, saying why, not guess.
+      updateErrand(db, e.id, { status: 'stopped', reason: wall, waitingOn: null, endedAt: clock.now() });
+      return;
+    }
+    if (wall) {
+      askedAbout.set(live.url, asked + 1);
+      const site = siteOf(live.url);
+      step(db, e.id, wall === 'signin' ? `${site} asks you to sign in` : `${site} asks to check you're human`);
+      await snap(db, config, live, e.id);
+      const why =
+        wall === 'signin'
+          ? `${site} asks you to sign in. Take over to sign in, then hand it back.`
+          : `${site} wants to check you're human. Take over to do it, then hand it back.`;
+      if ((await askOwner(db, e, why, config, startedAt, wall)) === 'END') return;
+      notes.push(`The owner handled the ${wall === 'signin' ? 'sign-in' : 'check'} page; look at the page again.`);
+      continue;
+    }
     if (live.blocked.length)
       notes.push(`Blocked (not an allowed site): ${live.blocked.splice(0).slice(-3).join(', ')}`);
     const delimiter = newDelimiter();
@@ -450,7 +547,12 @@ async function loop(
     // The owner may have taken over or stopped it while the model was thinking: they win, and
     // nothing decided before that is acted on.
     if (getErrand(db, e.id)?.status !== 'running') continue;
-    if (d.note) step(db, e.id, d.note);
+    if (d.note) {
+      step(db, e.id, d.note);
+      await snap(db, config, live, e.id);
+      // The owner may have taken over while the picture was taken: they win again.
+      if (getErrand(db, e.id)?.status !== 'running') continue;
+    }
 
     const outcome = await act(db, config, gw, live, e, d, snapshot, startedAt);
     notes.push(`${d.action}${d.ref ? ` ${d.ref}` : ''}: ${outcome}`);
@@ -554,12 +656,15 @@ async function act(
         // A read-only look never asks: it simply doesn't press anything that submits.
         if (plan.readOnly && needsCard(name, facts, plan))
           return 'read-only: that would submit something; report what you found instead';
-        if (needsCard(name, facts, plan)) {
+        const carded = needsCard(name, facts, plan);
+        if (carded) {
           const ok = await askCard(db, config, gw, e, live, d.ref, name, facts, d.note, startedAt);
           if (ok !== 'approved') return ok;
         }
         if (getErrand(db, e.id)?.status !== 'running') return 'the owner took over first';
         await live.click(d.ref);
+        // What a retry must know: a button that sends or pays was really pressed.
+        if (carded) step(db, e.id, `Pressed "${name}"`);
         return `pressed "${name}"`;
       }
       case 'cart_ready': {
@@ -570,6 +675,7 @@ async function act(
           (total.currency !== plan.currency || total.minor > plan.budgetMinor);
         updateErrand(db, e.id, {
           status: 'needs_you',
+          waitingOn: over ? 'budget' : 'pay',
           cartTotalMinor: total.minor,
           result: over
             ? `The cart is ${formatMoney(total)}, over the ${formatMoney({ minor: plan.budgetMinor ?? 0, currency: plan.currency ?? total.currency })} budget. Take over to change it, or stop.`
@@ -584,8 +690,18 @@ async function act(
         const after = await waitForOwner(db, e.id, startedAt);
         return after === 'running' ? 'the owner handed the browser back' : 'END';
       }
-      case 'ask_owner':
-        return askOwner(db, e, d.note || 'It needs you; take over or stop it.', config, startedAt);
+      case 'ask_owner': {
+        // The model may ask about a sign-in code didn't spot: name it as one when it is.
+        const wall = blockerOn(snapshot, live.url);
+        return askOwner(
+          db,
+          e,
+          d.note || 'It needs you; take over or stop it.',
+          config,
+          startedAt,
+          wall ?? 'owner',
+        );
+      }
       case 'done': {
         updateErrand(db, e.id, { status: 'done', result: d.note, endedAt: clock.now() });
         recordActivity(db, {
@@ -640,8 +756,9 @@ async function askOwner(
   why: string,
   config: Config,
   startedAt: number,
+  wait: ErrandWait = 'owner',
 ): Promise<string> {
-  updateErrand(db, e.id, { status: 'needs_you', result: why });
+  updateErrand(db, e.id, { status: 'needs_you', waitingOn: wait, result: why });
   await notify(db, config, e.id, why);
   const after = await waitForOwner(db, e.id, startedAt);
   return after === 'running' ? 'the owner handed the browser back' : 'END';
@@ -691,7 +808,7 @@ async function askCard(
   });
   if (r.status !== 'pending_approval' && r.status !== 'auto_approved')
     return 'the owner already said no';
-  updateErrand(db, e.id, { status: 'waiting_card', approvalId: r.approval.id });
+  updateErrand(db, e.id, { status: 'waiting_card', waitingOn: 'card', approvalId: r.approval.id });
   await notify(db, config, e.id, `OK to press "${button}"?`);
   for (;;) {
     const a = getApproval(db, r.approval.id);
@@ -719,17 +836,36 @@ async function askCard(
   }
 }
 
+/** The reason an errand stopped, said the same way on its page, in the thread and in the push. */
+export function errandReason(e: Errand) {
+  if (!e.reason) return null;
+  const at = e.steps.findLast((s) => s.url)?.url ?? e.plan.startUrl;
+  return reasonView(e.reason, at);
+}
+
+/** A run that didn't finish: "Couldn't finish <goal>: <site> asked you to sign in." */
+async function notifyEnded(db: Db, config: Config, id: string) {
+  const e = getErrand(db, id);
+  if (!e) return;
+  await notify(db, config, id, errandReason(e)?.text ?? 'It stopped before finishing');
+}
+
 async function notify(db: Db, config: Config, id: string, title: string) {
   const e = getErrand(db, id);
   if (e) {
     const result = e.result && e.status === 'done' ? ` ${e.result}` : '';
     const goal = e.plan.goal.slice(0, 140).replace(/[.\s]+$/, '');
+    const ended = e.status === 'stopped' || e.status === 'failed';
     reportJob(db, {
       kind: 'errand',
       source: 'web',
       title: e.plan.goal.slice(0, 80),
       // A finished look leads with what it found; the goal is the agent's own wording of the ask.
-      text: e.plan.readOnly && result ? `${title}.${result}` : `${title}: ${goal}.${result}`,
+      text: ended
+        ? `Couldn't finish "${goal}": ${title}.`
+        : e.plan.readOnly && result
+          ? `${title}.${result}`
+          : `${title}: ${goal}.${result}`,
       href: `/errand/${id}`,
       tone: e.status === 'done' ? 'good' : e.status === 'failed' ? 'bad' : 'needs',
       conversationId: e.conversationId,
@@ -754,7 +890,22 @@ async function notify(db: Db, config: Config, id: string, title: string) {
 
 // ── Wiring ─────────────────────────────────────────────────────────────────
 
+const planReason = (status: string): ErrandReason =>
+  status === 'expired' ? 'plan_expired' : 'plan_denied';
+
+/** Pictures of errands that were deleted, or ended over 30 days ago, are removed at boot. */
+function sweepShots(db: Db, config: Config): void {
+  const root = join(config.DATA_DIR, 'errands');
+  if (!existsSync(root)) return;
+  for (const id of readdirSync(root)) {
+    const e = getErrand(db, id);
+    if (!e || (e.endedAt && clock.now() - e.endedAt > SHOTS_KEPT_MS))
+      rmSync(join(root, id), { recursive: true, force: true });
+  }
+}
+
 export function wireErrands(db: Db, config: Config, log: (m: string) => void): void {
+  sweepShots(db, config);
   // An edited plan card: the errand follows the new card and its plan.
   onReplaced((before, after) => {
     if (before.kind !== 'errand.plan' || !before.jobId) return;
@@ -777,23 +928,25 @@ export function wireErrands(db: Db, config: Config, log: (m: string) => void): v
     const e = getErrand(db, approval.jobId);
     if (!e || e.approvalId !== approval.id || e.status !== 'awaiting_ok') return;
     if (status === 'done') startErrand(db, config, e.id, log);
-    else updateErrand(db, e.id, { status: 'not_started', error: `The plan was ${status}.` });
+    else updateErrand(db, e.id, { status: 'not_started', reason: planReason(status) });
   });
   // A plan approved just before a restart never started: start it now; a refused one closes.
   for (const e of db.select().from(errands).where(eq(errands.status, 'awaiting_ok')).all()) {
     const card = e.approvalId ? getApproval(db, e.approvalId) : undefined;
     if (card?.status === 'done') startErrand(db, config, e.id, log);
     else if (card && ['denied', 'expired', 'cancelled', 'not_run'].includes(card.status))
-      updateErrand(db, e.id, { status: 'not_started', error: `The plan was ${card.status}.` });
+      updateErrand(db, e.id, { status: 'not_started', reason: planReason(card.status) });
   }
   // A restart ends every browser session (the CDP connection lived in the old process).
   const cut = db.select().from(errands).where(inArray(errands.status, OPEN)).all();
   for (const e of cut) {
     updateErrand(db, e.id, {
       status: 'stopped',
-      error: 'Rusuban restarted, which ended the browser session. Nothing more was done.',
+      reason: 'restarted',
+      waitingOn: null,
       endedAt: clock.now(),
     });
+    void notifyEnded(db, config, e.id).catch(() => undefined);
     if (e.sessionId)
       void gateway(db, log).then((gw) =>
         gw && e.sessionId ? releaseSession(gw, e.sessionId, log) : undefined,

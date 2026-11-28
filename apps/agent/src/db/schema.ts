@@ -654,6 +654,25 @@ export type ErrandStatus =
   | 'failed'
   | 'stopped';
 
+/** How a web errand ended, set by code (copy in modules/errands/endings.ts). */
+export type ErrandReason =
+  | 'signin'
+  | 'human_check'
+  | 'time_up'
+  | 'steps_used'
+  | 'page_failed'
+  | 'connection_dropped'
+  | 'restarted'
+  | 'browser_hours'
+  | 'plan_denied'
+  | 'plan_expired'
+  | 'no_browser'
+  | 'no_brain'
+  | 'unknown';
+
+/** What a live errand is waiting on the owner for. */
+export type ErrandWait = 'card' | 'signin' | 'human_check' | 'pay' | 'budget' | 'steps' | 'owner';
+
 export interface ErrandPlan {
   goal: string;
   startUrl: string;
@@ -678,13 +697,18 @@ export const errands = sqliteTable(
     conversationId: text('conversation_id'),
     /** Browserbase session while one is open (released at the end, always). */
     sessionId: text('session_id'),
+    /** What it did, newest last; `shot` numbers the page picture saved with the step. */
     steps: text('steps', { mode: 'json' })
-      .$type<{ at: number; text: string }[]>()
+      .$type<{ at: number; text: string; shot?: number; url?: string }[]>()
       .notNull()
       .default([]),
     result: text('result'),
     cartTotalMinor: integer('cart_total_minor'),
+    /** The raw error, kept for the record; the page shows `reason` (modules/errands/endings.ts). */
     error: text('error'),
+    reason: text('reason').$type<ErrandReason>(),
+    /** What a live errand waits on the owner for (a card, a sign-in, paying, the budget). */
+    waitingOn: text('waiting_on').$type<ErrandWait>(),
     startedAt: integer('started_at'),
     endedAt: integer('ended_at'),
     createdAt: createdAt(),

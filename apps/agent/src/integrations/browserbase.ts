@@ -25,7 +25,10 @@ export async function createSession(gw: GatewayClient): Promise<Session> {
     retries: 0,
     body: JSON.stringify({
       timeout: SESSION_SECONDS,
-      browserSettings: { viewport: VIEWPORT },
+      // Browserbase's own recording and session logs are off: neither reaches us through the
+      // connector (403, probed 28 Nov), and while the owner drives they would keep a sign-in
+      // or payment. The receipt is our own page pictures, taken only while the agent works.
+      browserSettings: { viewport: VIEWPORT, recordSession: false, logSession: false },
     }),
   });
   if (!s.id || !s.connectUrl) throw new Error('Browserbase did not return a session');
