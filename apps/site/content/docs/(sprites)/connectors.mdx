@@ -4,7 +4,15 @@ description: Every outside service, the connector that holds its key, and what t
 icon: Plug
 ---
 
-<Shot src="/shots/wide/connections.webp" alt="Connections, through Sprites connectors: Check all; Your accounts Gmail, Google Calendar, Google Drive, Slack, Box, AgentMail all Connected; Brain and memory OpenAI Connected, Anthropic and others below" caption="The Connections screen: each account, what it's for, and whether it answered the last check." eager />
+<Shot src="/shots/wide/connections.webp" alt="Connections, through Sprites connectors: Check all; Your accounts Gmail, Google Calendar, Google Drive, Slack, Box, AgentMail all Connected; Brain and memory OpenAI Connected, Anthropic and others below" caption="The Connections screen: each account, what it's for, and whether it answered the last check." eager
+  marks={[
+    { x: 1256, y: 134, w: 94, h: 30, label: "Check every service again, once each" },
+    { x: 506, y: 232, w: 842, h: 62, label: "Add an app: Notion, Outlook, Linear and more" },
+    { x: 512, y: 358, w: 310, h: 46, label: "Each account, and what the agent uses it for" },
+    { x: 1248, y: 366, w: 88, h: 28, label: "Its state from the last check" },
+    { x: 496, y: 766, w: 304, h: 90, label: "Brain and memory: the AI service that does the thinking" },
+  ]}
+/>
 
 Keys never live on your agent's Sprite. Each service is reached through a **Sprites connector** in your Fly.io account, which adds the key to the request on the way out. The agent reads the list of connectors it may use from the gateway at boot and every hour.
 

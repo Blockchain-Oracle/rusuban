@@ -6,7 +6,13 @@ icon: AudioLines
 
 ## Talk to it
 
-<Shot src="/shots/wide/voice-bar.webp" height={1000} alt="A thread with the voice bar in place of the ask box: a blue orb, Listening, the caption Hi there, what can I do for you?, a microphone button and a red End" caption="Talking on a Rusuban Cloud trial: the bar listens, speaks and shows the last words." eager />
+<Shot src="/shots/wide/voice-bar.webp" height={1000} alt="A thread with the voice bar in place of the ask box: a blue orb, Listening, the caption Hi there, what can I do for you?, a microphone button and a red End" caption="Talking on a Rusuban Cloud trial: the bar listens, speaks and shows the last words." eager
+  marks={[
+    { x: 510, y: 920, w: 286, h: 62, label: "Listening or speaking, with captions of the last words" },
+    { x: 1224, y: 924, w: 52, h: 52, label: "Mute" },
+    { x: 1282, y: 924, w: 84, h: 52, label: "End the conversation" },
+  ]}
+/>
 
 The dark button beside the ask box starts a conversation out loud. Say what you need in your own words ("check my email, research whether green tea helps sleep, and remind me at eight to drink water") and it answers out loud while it works. The bar shows whether it is listening or speaking, with captions of the last words; **Mute** and **End** are on the right.
 
@@ -20,7 +26,14 @@ Talking works on the web and the Mac today, and on phones from the build that ad
 
 ## Threads it starts itself
 
-<Shot src="/shots/wide/threads-started.webp" height={1000} alt="A thread where one message asked for two jobs: two cards, Standing desks & back pain and Watch A Light in the Attic price, each Working in its own thread; the agent's answer that both are running; and three pop-ups at the top right: Started research, Opened a thread, Opened a thread, each with Open" caption="One message, two jobs: two threads open by themselves, and each start pops up." />
+<Shot src="/shots/wide/threads-started.webp" height={1000} alt="A thread where one message asked for two jobs: two cards, Standing desks & back pain and Watch A Light in the Attic price, each Working in its own thread; the agent's answer that both are running; and three pop-ups at the top right: Started research, Opened a thread, Opened a thread, each with Open" caption="One message, two jobs: two threads open by themselves, and each start pops up."
+  marks={[
+    { x: 1176, y: 78, w: 406, h: 246, label: "Each start pops up, with Open" },
+    { x: 632, y: 106, w: 546, h: 112, label: "One message, two jobs" },
+    { x: 504, y: 238, w: 400, h: 148, label: "A thread for each job, with its live state" },
+    { x: 500, y: 396, w: 774, h: 190, label: "The agent's answer: both are running" },
+  ]}
+/>
 
 When you hand over several jobs at once, or a follow-up deserves its own place, the agent opens a **thread for each job** and sets it running. In the thread you asked from, each one shows as a card with its live state (**Working in its own thread**, then **Done · open to read**), and each job runs side by side with the others.
 

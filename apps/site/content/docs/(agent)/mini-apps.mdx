@@ -4,7 +4,13 @@ description: 'Dashboards from your own data, shown right in the thread: built in
 icon: LayoutDashboard
 ---
 
-<Shot src="/shots/wide/live-page.webp" alt="The Money recovered live page full screen: a slim bar with its name, Preview with your data · only you can see it, Details and Close; the page shows Recovery overview, November 2026, Recovered this month NGN 0.00 and US$0.00, Still owed NGN 7,353.33 and US$1.00" caption="A real live page, full screen, before it's published: a private preview with the owner's own data." eager />
+<Shot src="/shots/wide/live-page.webp" alt="The Money recovered live page full screen: a slim bar with its name, Preview with your data · only you can see it, Details and Close; the page shows Recovery overview, November 2026, Recovered this month NGN 0.00 and US$0.00, Still owed NGN 7,353.33 and US$1.00" caption="A real live page, full screen, before it's published: a private preview with the owner's own data." eager
+  marks={[
+    { x: 22, y: 18, w: 288, h: 32, label: "A private preview with your data: only you can see it" },
+    { x: 1452, y: 12, w: 136, h: 36, label: "Details, and Close to leave full screen" },
+    { x: 22, y: 94, w: 768, h: 370, label: "The page itself, with your own numbers, run in a sandbox" },
+  ]}
+/>
 
 ## In the thread
 
@@ -29,7 +35,15 @@ The builder in the workshop sees only the **shape** of the data (a schema) and a
 
 ## Running it
 
-<Shot src="/shots/wide/mini-app-detail.webp" alt="Money recovered, Ready to preview: a publish card listing what it can see (Money back: merchants, amounts, stages and dates), how it runs (in a sandbox in your app: no network, read-only data) and its version (v1 · 15.1 KB), with Approve, Edit and Deny, and the preview with your data below it" caption="The publish card, with the preview under it. Publishing always asks." />
+<Shot src="/shots/wide/mini-app-detail.webp" alt="Money recovered, Ready to preview: a publish card listing what it can see (Money back: merchants, amounts, stages and dates), how it runs (in a sandbox in your app: no network, read-only data) and its version (v1 · 15.1 KB), with Approve, Edit and Deny, and the preview with your data below it" caption="The publish card, with the preview under it. Publishing always asks."
+  marks={[
+    { x: 652, y: 160, w: 310, h: 40, label: "Publishing asks first, on a card" },
+    { x: 652, y: 240, w: 462, h: 94, label: "What it can see, how it runs (no network), and its version" },
+    { x: 656, y: 342, w: 898, h: 104, label: "Because you said: your words that asked for it" },
+    { x: 654, y: 524, w: 912, h: 52, label: "Approve to publish, Edit, or Deny" },
+    { x: 638, y: 604, w: 466, h: 292, label: "The preview, with your data; only you can see it" },
+  ]}
+/>
 
 After you **approve** publishing, it reads your current data each time you open it in the app, and runs in a sandboxed frame: scripts only, no network (`connect-src 'none'`), no forms, no access to the app around it. On a phone it runs in a web view that refuses to navigate anywhere.
 

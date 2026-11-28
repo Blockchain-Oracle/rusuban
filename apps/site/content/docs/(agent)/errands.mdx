@@ -6,7 +6,14 @@ icon: Globe
 
 ## Web errands
 
-<Shot src="/shots/wide/errand-detail.webp" alt="A web errand: On automationexercise.com demo shop, add one Blue Top to the cart and stop at checkout for approval/payment; automationexercise.com, budget ₹600; Cart ready: ₹500. Take over to pay, then tap I paid; Steps: Opened a browser, Went to the products page, Adding one Blue Top to the cart, Opening cart to confirm the Blue Top, Cart has one Blue Top, You stopped the errand" caption="A real shopping errand on a demo shop: one item in the cart for ₹500, under a ₹600 budget, stopped before paying." eager />
+<Shot src="/shots/wide/errand-detail.webp" alt="A web errand: On automationexercise.com demo shop, add one Blue Top to the cart and stop at checkout for approval/payment; automationexercise.com, budget ₹600; Cart ready: ₹500. Take over to pay, then tap I paid; Steps: Opened a browser, Went to the products page, Adding one Blue Top to the cart, Opening cart to confirm the Blue Top, Cart has one Blue Top, You stopped the errand" caption="A real shopping errand on a demo shop: one item in the cart for ₹500, under a ₹600 budget, stopped before paying." eager
+  marks={[
+    { x: 858, y: 70, w: 726, h: 76, label: "The goal, the site it may visit, and the budget" },
+    { x: 860, y: 158, w: 722, h: 46, label: "Where it stands: here, stopped" },
+    { x: 860, y: 224, w: 722, h: 54, label: "Stops at checkout: take over to pay, then tap I paid" },
+    { x: 872, y: 334, w: 352, h: 276, label: "Every step it took, newest first" },
+  ]}
+/>
 
 Ask in chat ("put one Blue Top in the cart on automationexercise.com, budget ₹600") and the agent proposes an **errand plan** first:
 
@@ -30,7 +37,14 @@ Errands start from chat. The page and steps stay in **Work → Web errands**.
 
 ## Watchers
 
-<Shot src="/shots/wide/watcher-detail.webp" alt="A watcher for A Light in the Attic on books.toscrape.com: Watching for Price drops under £60, You said A Light in the Attic under £60, Checks every 1 h, Now £51.77 in stock, buttons Check now, Pause, Stop watching, and one hit: Now £51.77" caption="A real watcher on a public test shop: it found the book under £60." />
+<Shot src="/shots/wide/watcher-detail.webp" alt="A watcher for A Light in the Attic on books.toscrape.com: Watching for Price drops under £60, You said A Light in the Attic under £60, Checks every 1 h, Now £51.77 in stock, buttons Check now, Pause, Stop watching, and one hit: Now £51.77" caption="A real watcher on a public test shop: it found the book under £60."
+  marks={[
+    { x: 1056, y: 142, w: 310, h: 90, label: "What it watches for, your words, and how often it checks" },
+    { x: 1056, y: 236, w: 512, h: 44, label: "What the page shows now" },
+    { x: 1058, y: 326, w: 318, h: 40, label: "Check now, Pause or Stop watching" },
+    { x: 1058, y: 384, w: 524, h: 92, label: "Every hit, listed" },
+  ]}
+/>
 
 A watcher checks one public page on a schedule and pushes you when it matches:
 

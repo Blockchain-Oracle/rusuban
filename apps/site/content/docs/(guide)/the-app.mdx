@@ -27,7 +27,14 @@ The **+** beside the box attaches a file (a PDF, or a text, Markdown, CSV or JSO
 
 ## Inbox
 
-<Shot src="/shots/wide/inbox.webp" alt="Inbox: tabs Needs you 5, Waiting 1 and Later 6; one chip per source with its count; 5 items with Clear all; each row shows the sender, the title, a one-line summary, one suggested step (Write a reply or Tell me what to do), Open in Gmail and a check that clears it; below the list, one line says what was filed and offers Review what I filed" caption="Inbox on a real day. People's names are blurred here." />
+<Shot src="/shots/wide/inbox.webp" alt="Inbox: tabs Needs you 5, Waiting 1 and Later 6; one chip per source with its count; 5 items with Clear all; each row shows the sender, the title, a one-line summary, one suggested step (Write a reply or Tell me what to do), Open in Gmail and a check that clears it; below the list, one line says what was filed and offers Review what I filed" caption="Inbox on a real day. People's names are blurred here."
+  marks={[
+    { x: 536, y: 180, w: 302, h: 40, label: "Needs you, Waiting (no answer yet), and Later (news)" },
+    { x: 532, y: 240, w: 572, h: 36, label: "One chip per company, to filter the list" },
+    { x: 596, y: 382, w: 500, h: 88, label: "What it's about in one sentence, and one next step picked for it" },
+    { x: 1257, y: 489, w: 40, h: 40, label: "Clear it when it's handled" },
+  ]}
+/>
 
 Three tabs: **Needs you** (a person or a deadline needs you), **Waiting** (mail you sent that nobody answered) and **Later** (news from people). Jev (TypeSafe's judgement model) names the kind of each mail and that decides where it goes. What asks nothing of you (codes, your own sign-ins and app approvals, notices, receipts, promotions) is filed: Rusuban isn't a second Gmail, so it's one line under the list ("I filed 120 that ask nothing of you…") with **Review what I filed**, grouped by kind, for checking Jev's work. [How it sorts →](/docs/brief#how-each-item-is-sorted)
 
@@ -49,15 +56,34 @@ If the agent couldn't reach a source, a line says so (**Couldn't check …**), s
 
 ## Threads
 
-<Shot src="/shots/wide/chat-list.webp" alt="Threads: Rusuban, your agent's thread, first, then past threads such as Friday money check, Which of my repos can you do code tasks on, Shopping errand on the demo shop, What money am I owed right now, and Read this and tell me what I need to do; some titles are blurred" caption="Threads: every conversation. Titles with an address or a number in them are blurred here." />
+<Shot src="/shots/wide/chat-list.webp" alt="Threads: Rusuban, your agent's thread, first, then past threads such as Friday money check, Which of my repos can you do code tasks on, Shopping errand on the demo shop, What money am I owed right now, and Read this and tell me what I need to do; some titles are blurred" caption="Threads: every conversation. Titles with an address or a number in them are blurred here."
+  marks={[
+    { x: 1190, y: 85, w: 128, h: 42, label: "Start a new thread to keep a topic apart" },
+    { x: 546, y: 152, w: 758, h: 690, label: "Every conversation; the first is your agent's own thread (Home), which can't be deleted" },
+    { x: 46, y: 380, w: 180, h: 212, label: "The newest threads, also in the sidebar" },
+  ]}
+/>
 
-<Shot src="/shots/wide/chat-money.webp" alt="A thread: What money am I owed right now? Checked money owed to you; Open money cases: Google Play NGN 253.33 owed, refund owed for Premium (X); Google Commerce Limited NGN 7,100 at risk, Google AI Pro will keep charging unless cancelled; Fly.io $1 available, starter credit you can use before it expires" caption="A real answer: one tool line (Checked money owed to you), then the three open cases." />
+<Shot src="/shots/wide/chat-money.webp" alt="A thread: What money am I owed right now? Checked money owed to you; Open money cases: Google Play NGN 253.33 owed, refund owed for Premium (X); Google Commerce Limited NGN 7,100 at risk, Google AI Pro will keep charging unless cancelled; Fly.io $1 available, starter credit you can use before it expires" caption="A real answer: one tool line (Checked money owed to you), then the three open cases."
+  marks={[
+    { x: 1149, y: 17, w: 32, h: 32, label: "Delete this thread" },
+    { x: 1045, y: 97, w: 272, h: 52, label: "Your question" },
+    { x: 528, y: 166, w: 374, h: 240, label: "One short line per tool it used, then the answer: the three open cases" },
+    { x: 534, y: 810, w: 782, h: 74, label: "Ask a follow-up; + attaches a file" },
+  ]}
+/>
 
 **Threads** (in the sidebar, or the speech-bubble button at the top on a phone) lists every conversation; start a new one there to keep a topic apart from Home. The newest threads also sit in the sidebar. Delete a thread with the bin at the top (or swipe it left on a phone); the agent's own thread can't be deleted.
 
 ## Approvals
 
-<Shot src="/shots/wide/approvals.webp" alt="Approvals: a reply card, Rusuban wants to reply in a thread, with To and the message blurred, the thread Re: API Request Declined - Customer Email Not Found, After you approve, you have 20 s to undo, Approve, Edit and Deny, Approve and allow in this chat, Approve and always allow; a call card below" caption="Every card waiting for your OK, newest first, then the last 15 you decided." />
+<Shot src="/shots/wide/approvals.webp" alt="Approvals: a reply card, Rusuban wants to reply in a thread, with To and the message blurred, the thread Re: API Request Declined - Customer Email Not Found, After you approve, you have 20 s to undo, Approve, Edit and Deny, Approve and allow in this chat, Approve and always allow; a call card below" caption="Every card waiting for your OK, newest first, then the last 15 you decided."
+  marks={[
+    { x: 547, y: 151, w: 472, h: 113, label: "What it wants to do, who it goes to (blurred here), and which thread" },
+    { x: 547, y: 642, w: 754, h: 88, label: "Approve, Edit or Deny; after Approve, 20 s to undo" },
+    { x: 547, y: 812, w: 332, h: 42, label: "The next card waiting: a phone call" },
+  ]}
+/>
 
 [How cards work →](/docs/approvals)
 
@@ -77,7 +103,14 @@ Each row opens its own page: a [money case](/docs/money-back), a [research brief
 
 ## You
 
-<Shot src="/shots/wide/you.webp" alt="You: Abu's Rusuban card, and tiles for Activity, Usage ($0.77 this month), Routines, Memory (14 facts kept), Connections (15 connected), Apps, Rules (8 locked), Devices, Agent and Settings" caption="You: the agent and its rules, each tile with a live line." />
+<Shot src="/shots/wide/you.webp" alt="You: Abu's Rusuban card, and tiles for Activity, Usage ($0.77 this month), Routines, Memory (14 facts kept), Connections (15 connected), Apps, Rules (8 locked), Devices, Agent and Settings" caption="You: the agent and its rules, each tile with a live line."
+  marks={[
+    { x: 394, y: 144, w: 1062, h: 88, label: "Your agent (details blurred here)" },
+    { x: 750, y: 390, w: 348, h: 128, label: "Each tile has a live line: here, every account and whether it's live" },
+    { x: 400, y: 530, w: 340, h: 126, label: "Rules: 8 locked, and any of your own" },
+    { x: 400, y: 670, w: 1052, h: 126, label: "Settings: your name, time zone, brief time and more" },
+  ]}
+/>
 
 [Activity and usage](/docs/activity-and-usage) · [Routines](/docs/routines) · [Memory](/docs/memory) · [Connections](/docs/connectors) · [Apps](/docs/apps) · [Rules](/docs/rules) · [Devices](/docs/devices) · [Agent and Rewind](/docs/rewind) · Settings (your name, which the agent says on calls; time zone; brief time; appearance; notifications; sounds; which AI service to use).
 

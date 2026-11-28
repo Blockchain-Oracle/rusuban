@@ -4,7 +4,14 @@ description: It reads 90 days of your Gmail for money you are owed or about to l
 icon: Coins
 ---
 
-<Shot src="/shots/wide/case-detail.webp" alt="A money-back case for Google Play: Refund owed ₦253.33, Status Found, Found Wed 25 Nov, Evidence: Open the case folder in Box, buttons Call them, Mark resolved, Not a case, and a timeline: Google Play owes a refund for Premium (X), Saved the email to Box, Their email doesn't take replies; ask Rusuban to find a way to reach them, Another email: Google: Unable to complete refund" caption="A real case: a Google Play refund of ₦253.33, with the email saved to Box. The email itself is blurred here." eager />
+<Shot src="/shots/wide/case-detail.webp" alt="A money-back case for Google Play: Refund owed ₦253.33, Status Found, Found Wed 25 Nov, Evidence: Open the case folder in Box, buttons Call them, Mark resolved, Not a case, and a timeline: Google Play owes a refund for Premium (X), Saved the email to Box, Their email doesn't take replies; ask Rusuban to find a way to reach them, Another email: Google: Unable to complete refund" caption="A real case: a Google Play refund of ₦253.33, with the email saved to Box. The email itself is blurred here." eager
+  marks={[
+    { x: 1016, y: 72, w: 302, h: 142, label: "The kind of case, and the amount checked in the email" },
+    { x: 1016, y: 232, w: 196, h: 54, label: "Its stage, and when it was found" },
+    { x: 1016, y: 291, w: 386, h: 87, label: "The evidence folder in your Box; Call them, Mark resolved, or Not a case" },
+    { x: 1030, y: 428, w: 510, h: 196, label: "Everything that happened on the case" },
+  ]}
+/>
 
 ## What it looks for
 
@@ -36,6 +43,13 @@ The first scan reads the last **90 days** of Gmail; after that it scans **every 
 
 Stages: Found → Claim drafted → Waiting on them → They replied → Resolved (or Dismissed).
 
-<Shot src="/shots/wide/jobs.webp" alt="Work with Owed to you ₦253.33, Charges coming 2, Recovered —, and open cases: Google Play refund owed ₦253.33, Google Commerce Limited price going up ₦7,100, Fly.io trial turning paid $1" caption="Three real open cases, each with its kind, amount and stage." />
+<Shot src="/shots/wide/jobs.webp" alt="Work with Owed to you ₦253.33, Charges coming 2, Recovered —, and open cases: Google Play refund owed ₦253.33, Google Commerce Limited price going up ₦7,100, Fly.io trial turning paid $1" caption="Three real open cases, each with its kind, amount and stage."
+  marks={[
+    { x: 498, y: 202, w: 854, h: 100, label: "Owed to you, charges coming, and what came back" },
+    { x: 494, y: 315, w: 388, h: 26, label: "Money: payments, subscriptions and what's owed" },
+    { x: 510, y: 416, w: 584, h: 186, label: "Each open case: the merchant, its kind, and what happened" },
+    { x: 1272, y: 418, w: 68, h: 182, label: "The amount and the stage" },
+  ]}
+/>
 
 The orange **Money found** card on Home shows the total owed, per currency, and how much came back so far.

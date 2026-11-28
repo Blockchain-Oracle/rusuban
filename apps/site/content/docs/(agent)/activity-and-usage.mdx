@@ -6,7 +6,15 @@ icon: Activity
 
 ## Activity
 
-<Shot src="/shots/wide/activity.webp" alt="Activity, everything Rusuban did: When your agent woke, 790 wakes in 7 days, a heatmap by day and hour; search; filters 24 h, 7 days, 30 days; All, Done, Didn't happen, May have run; Every source, Gmail, notion, Slack; Anyone, You, Routines, Nobody watching; and today's rows, starting with Research: How does Fly.io bill a Sprite" caption="Activity: 790 wakes in 7 days, and each thing it did, with who or what started it." eager />
+<Shot src="/shots/wide/activity.webp" alt="Activity, everything Rusuban did: When your agent woke, 790 wakes in 7 days, a heatmap by day and hour; search; filters 24 h, 7 days, 30 days; All, Done, Didn't happen, May have run; Every source, Gmail, notion, Slack; Anyone, You, Routines, Nobody watching; and today's rows, starting with Research: How does Fly.io bill a Sprite" caption="Activity: 790 wakes in 7 days, and each thing it did, with who or what started it." eager
+  marks={[
+    { x: 1248, y: 136, w: 100, h: 28, label: "Export up to 10,000 rows as CSV" },
+    { x: 506, y: 198, w: 840, h: 232, label: "When your agent woke, by day and hour" },
+    { x: 510, y: 530, w: 340, h: 116, label: "Filter by time, outcome and source" },
+    { x: 510, y: 654, w: 354, h: 34, label: "Who started it: you, a routine, or nobody watching" },
+    { x: 508, y: 764, w: 594, h: 46, label: "Each thing it did, when, and who started it" },
+  ]}
+/>
 
 Every check, sort, card, decision and action is a row: what happened, when, from which source, how it went, and who started it, **You**, a **Routine**, or **Nobody watching** (a scheduled check). Rows that came from your words or a routine quote them.
 
@@ -18,7 +26,14 @@ Activity is also copied to your Box as an [append-only ledger](/docs/box) every 
 
 ## Usage
 
-<Shot src="/shots/wide/usage.webp" alt="Usage, what November cost so far: Model spend this month (estimate) $0.77, No monthly limit set; Monthly limit; By service: OpenAI $0.77, Ollama Cloud not priced, Fly Sprite wakes, AgentMail, upstash, Slack and Box requests" caption="A real month so far: $0.77 of model spend, and every service counted." />
+<Shot src="/shots/wide/usage.webp" alt="Usage, what November cost so far: Model spend this month (estimate) $0.77, No monthly limit set; Monthly limit; By service: OpenAI $0.77, Ollama Cloud not priced, Fly Sprite wakes, AgentMail, upstash, Slack and Box requests" caption="A real month so far: $0.77 of model spend, and every service counted."
+  marks={[
+    { x: 492, y: 180, w: 864, h: 164, label: "Model spend this month: an estimate from every model call" },
+    { x: 508, y: 378, w: 834, h: 132, label: "A monthly limit: background work pauses when it's reached" },
+    { x: 512, y: 596, w: 236, h: 302, label: "Each service: tokens, requests or wakes" },
+    { x: 1254, y: 600, w: 86, h: 76, label: "OpenAI is priced; other AI services are counted, not priced" },
+  ]}
+/>
 
 - **Model spend this month (estimate)**: tokens times published prices, counted on every model call, background work included.
 - **By service**: tokens, requests, wakes or browser minutes per service; **By job** shows what each task used.
