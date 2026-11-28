@@ -101,7 +101,10 @@ export function retractItemNotes(db: Db, itemId: string): number {
     }
     // Older preps carry no run id: only the very next message counts, and only when it is the
     // reply of a run the prep itself started (never an answer to something the owner asked).
-    const next = thread[i + 1];
+    // Notes posted meanwhile are skipped: they never answer a prep.
+    const next = thread
+      .slice(i + 1)
+      .find((r) => (r.metadata as { kind?: string } | null)?.kind !== 'note');
     if (next?.role === 'assistant' && next.runId && prepRuns.has(next.runId)) ids.push(next.id);
   });
   for (const id of ids)

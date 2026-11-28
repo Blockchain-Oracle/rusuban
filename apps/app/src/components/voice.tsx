@@ -1,3 +1,4 @@
+import { randomUUID } from 'expo-crypto';
 import { AudioLines, Mic, MicOff, PhoneOff } from 'lucide-react-native';
 import { useColorScheme } from 'nativewind';
 import { useEffect, useRef, useState } from 'react';
@@ -53,6 +54,10 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
   const [error, setError] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const ended = useRef(false);
+  /** Why the call ended, shown with Talk again instead of the bar just disappearing. */
+  const [over, setOver] = useState<string | null>(null);
+  /** Each start is a new call: ElevenLabs sends its id with every turn, so a repeat is the same turn. */
+  const [attempt, setAttempt] = useState(0);
   const conv = useConversation({
     micMuted: muted,
     onMessage: (m: { message: string; source?: string; role?: string }) => {
@@ -60,8 +65,21 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
       if (m.message?.trim()) setLines((l) => [...l.slice(-1), { who, text: m.message }]);
     },
     onError: (message: string) => setError(message || 'The voice line dropped.'),
-    onDisconnect: () => {
-      if (!ended.current) onEnd();
+    onDisconnect: (details?: {
+      reason?: string;
+      message?: string;
+      context?: { type?: string };
+    }) => {
+      if (ended.current) return;
+      // The owner pressed End: close. Anything else says why the call ended.
+      if (details?.reason === 'user') return onEnd();
+      setOver(
+        details?.reason === 'agent'
+          ? 'Call ended. Everything we did is in this chat.'
+          : details?.context?.type === 'max_duration_exceeded'
+            ? "That's our time. Everything we did is in this chat."
+            : `The line dropped${details?.message ? `: ${details.message}` : '.'} What was said is in this chat.`,
+      );
     },
   });
 
@@ -69,11 +87,16 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
   // biome-ignore lint/correctness/useExhaustiveDependencies: start once, end on close
   useEffect(() => {
     let cancelled = false;
+    ended.current = false;
     (async () => {
       try {
         const s = await api<Session>(agent, '/api/voice/session', { body: { threadId } });
         if (cancelled || !conv) return;
-        const dynamicVariables = { thread_id: s.threadId, owner_name: s.ownerName };
+        const dynamicVariables = {
+          thread_id: s.threadId,
+          owner_name: s.ownerName,
+          voice_session: randomUUID(),
+        };
         if (s.token)
           await Promise.resolve(
             conv.startSession({
@@ -99,20 +122,22 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
       ended.current = true;
       conv?.endSession();
     };
-  }, []);
+  }, [attempt]);
 
   const status = conv?.status ?? 'disconnected';
   const speaking = Boolean(conv?.isSpeaking);
   const live = status === 'connected';
-  const word = error
-    ? error
-    : !live
-      ? 'Connecting…'
-      : muted
-        ? 'Muted'
-        : speaking
-          ? 'Speaking'
-          : 'Listening';
+  const word = over
+    ? over
+    : error
+      ? error
+      : !live
+        ? 'Connecting…'
+        : muted
+          ? 'Muted'
+          : speaking
+            ? 'Speaking'
+            : 'Listening';
   const caption = lines.at(-1);
   const end = () => {
     ended.current = true;
@@ -125,8 +150,11 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
       <Orb live={live} speaking={speaking} muted={muted} />
       <View className="min-h-10 flex-1 justify-center">
         <Text
-          className={cn('font-sans-medium text-[14px]', error ? 'text-danger' : 'text-ink')}
-          numberOfLines={1}
+          className={cn(
+            'font-sans-medium text-[14px]',
+            error && !over ? 'text-danger' : 'text-ink',
+          )}
+          numberOfLines={2}
         >
           {word}
         </Text>
@@ -141,7 +169,7 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
           </Text>
         ) : null}
       </View>
-      {live ? (
+      {live && !over ? (
         <Pressable
           onPress={() => setMuted((m) => !m)}
           accessibilityLabel={muted ? 'Unmute' : 'Mute'}
@@ -153,15 +181,41 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
           {muted ? <MicOff size={17} color="#FC9C06" /> : <Mic size={17} color="#A3A3A3" />}
         </Pressable>
       ) : null}
-      <Pressable
-        onPress={end}
-        accessibilityRole="button"
-        accessibilityLabel="End the conversation"
-        className="h-10 flex-row items-center gap-1.5 rounded-[14px] bg-danger px-3 active:opacity-80"
-      >
-        <PhoneOff size={15} color="#FFFFFF" />
-        <Text className="font-sans-medium text-[13px] text-white">End</Text>
-      </Pressable>
+      {over || error ? (
+        <>
+          <Pressable
+            onPress={() => {
+              setOver(null);
+              setError(null);
+              setLines([]);
+              setAttempt((n) => n + 1);
+            }}
+            accessibilityRole="button"
+            className="h-10 flex-row items-center gap-1.5 rounded-[14px] bg-primary px-3 active:opacity-80"
+          >
+            <Mic size={15} color="#FFFFFF" />
+            <Text className="font-sans-medium text-[13px] text-primary-ink">Talk again</Text>
+          </Pressable>
+          <Pressable
+            onPress={end}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            className="h-10 items-center justify-center rounded-[14px] bg-tab-card px-3 active:opacity-80"
+          >
+            <Text className="font-sans-medium text-[13px] text-ink">Close</Text>
+          </Pressable>
+        </>
+      ) : (
+        <Pressable
+          onPress={end}
+          accessibilityRole="button"
+          accessibilityLabel="End the conversation"
+          className="h-10 flex-row items-center gap-1.5 rounded-[14px] bg-danger px-3 active:opacity-80"
+        >
+          <PhoneOff size={15} color="#FFFFFF" />
+          <Text className="font-sans-medium text-[13px] text-white">End</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

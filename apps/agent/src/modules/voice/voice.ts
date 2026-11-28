@@ -25,10 +25,23 @@ function voiceConfig(config: Config, secret: string) {
       agent: {
         first_message: 'Hi {{owner_name}}, what can I do for you?',
         language: 'en',
+        max_conversation_duration_message: "That's our time. Everything we did is in your chat.",
         prompt: {
           prompt: "You are Rusuban, {{owner_name}}'s personal agent, talking out loud.",
           llm: 'custom-llm',
           temperature: null,
+          // Our agent may run tools before it speaks: ElevenLabs waits this long before it
+          // treats the turn as failed (the most it allows).
+          cascade_timeout_seconds: 15,
+          // The agent hangs up when the owner is done (our stream sends the end_call).
+          built_in_tools: {
+            end_call: {
+              type: 'system',
+              name: 'end_call',
+              description: "End the call once the owner says they're done.",
+              params: { system_tool_type: 'end_call' },
+            },
+          },
           custom_llm: {
             // A base address: ElevenLabs adds /chat/completions itself.
             url: `${config.PUBLIC_URL}/voice/v1`,
@@ -37,8 +50,22 @@ function voiceConfig(config: Config, secret: string) {
             request_headers: {
               'x-rusuban-voice': secret,
               'x-rusuban-thread': { variable_name: 'thread_id' },
+              // One id per call, so a request ElevenLabs sends again is the same turn.
+              'x-rusuban-session': { variable_name: 'voice_session' },
             },
           },
+        },
+      },
+      turn: {
+        turn_timeout: 10,
+        // A minute of silence ends the call on its own.
+        silence_end_call_timeout: 60,
+        // A guess at the turn sends the same words twice; wait for the real end of speech.
+        speculative_turn: false,
+        soft_timeout_config: {
+          timeout_seconds: 3,
+          message: 'Mm, okay...',
+          use_llm_generated_message: false,
         },
       },
       conversation: { max_duration_seconds: MAX_SESSION_SECONDS },
@@ -49,7 +76,7 @@ function voiceConfig(config: Config, secret: string) {
 /** The voice agent's name changes when its setup or address does, so a stale one is never used. */
 const nameFor = (config: Config) =>
   `Rusuban voice ${createHash('sha256')
-    .update(`${config.PUBLIC_URL}|v2`)
+    .update(`${config.PUBLIC_URL}|v3`)
     .digest('hex')
     .slice(0, 8)}`;
 

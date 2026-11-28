@@ -8,10 +8,12 @@ import {
   type StopCondition,
   ToolLoopAgent,
   type ToolSet,
+  tool,
   type UIMessage,
   type UIMessageChunk,
 } from 'ai';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { type Outcome, onOutcome } from '../approvals/executor.ts';
 import { settled } from '../approvals/settled.ts';
 import type { Approval } from '../approvals/store.ts';
@@ -55,6 +57,17 @@ const proposalWaiting: StopCondition<ToolSet> = ({ steps }) =>
     const status = (r.output as { status?: string } | undefined)?.status;
     return status === 'pending_approval' || status === 'auto_approved';
   });
+
+/** The owner is done talking: the voice stream hangs up after the goodbye. */
+const callEnded: StopCondition<ToolSet> = ({ steps }) =>
+  (steps.at(-1)?.toolCalls ?? []).some((t) => t.toolName === 'end_call');
+
+const END_CALL = tool({
+  description:
+    "End the voice call. Only after you asked whether there is anything else and the owner said no, that's all, thanks, bye or similar. Say a short goodbye in words first, then call this.",
+  inputSchema: z.object({ reason: z.string().max(100).optional() }),
+  execute: async () => ({ ended: true }),
+});
 
 export type RunRow = typeof runs.$inferSelect;
 export type MessageRow = typeof messages.$inferSelect;
@@ -187,7 +200,7 @@ const PREP_INSTRUCTIONS =
   '\nThis is background preparation: a new item needs the owner and they are not watching. Read what you need (the item, its thread, the calendar, the web, memory) and prepare the single most useful next step: a reply or draft, a calendar change, a money claim, a watcher, or the facts they will need. When it is an email that expects an answer, draft that answer as a reply card (propose_reply, or propose_mail_reply for mail that came through the try inbox) with the most sensible choice; if you had to pick between options, say which and why in the first line of your note to the owner, never wait for information the owner can fix on the card. Propose at most one action; it waits for their OK. Then write ONE short sentence for the owner saying what you prepared, or that nothing is needed and why. Never say anything was sent or done.';
 
 const VOICE_INSTRUCTIONS =
-  "\nThe owner is talking to you out loud and your answer is spoken. Answer in one to three short spoken sentences: no lists, markdown, links or emojis. When they give you jobs, start a thread for each with start_thread and say in a sentence what you started; don't read long results aloud, say where they are. If you need one answer from them, just ask it in words. Anything outward still becomes a card they approve in the app; say so when you make one.";
+  "\nThe owner is talking to you out loud and your answer is spoken. Answer in one to three short spoken sentences: no lists, markdown, links or emojis. Say times the way people do (today at 2 pm, tomorrow morning), never dates in digits. When they give you jobs, start a thread for each with start_thread; don't read long results aloud, say where they are. If you need one answer from them, just ask it in words. Anything outward still becomes a card they approve in the app: the app tells them which cards are waiting, so you don't need to list them. When you have answered or done what they asked, ask if there's anything else. When they say no, that's all, thanks or bye, say a short goodbye and call end_call.";
 
 const TASK_INSTRUCTIONS =
   "\nYou started this thread yourself for one job the owner gave you in another thread; the message above is that job. Do it now, fully, with your tools. Anything outward you propose waits for the owner's OK. If you can't go on without one answer from the owner, use ask_owner. End with two or three short sentences on what you did or found.";
@@ -484,7 +497,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     // Started by the agent for one job: decided by how the thread began, not its latest words.
     const taskThread = rows.some((m) => taskMeta(m));
     const spoken = (owner?.metadata as { kind?: string } | null)?.kind === 'voice';
-    const tools = buildTools(
+    const base = buildTools(
       {
         db,
         config,
@@ -502,6 +515,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       },
       routine?.does === 'tell' ? 'read' : 'all',
     );
+    // A spoken conversation can be ended by the agent when the owner is done.
+    const tools = spoken ? { ...base, end_call: END_CALL } : base;
     const ownerName = getSetting<string>(db, 'owner.name') ?? 'the owner';
     // Memory injection: what Rusuban remembers that bears on this message.
     const recalled = owner ? await recall(db, gw, textOf(owner), { k: 5 }).catch(() => []) : [];
@@ -535,7 +550,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
           (task ? TASK_INSTRUCTIONS : '') +
           (spoken ? VOICE_INSTRUCTIONS : ''),
         tools,
-        stopWhen: [proposalWaiting, isStepCount(MODEL.maxSteps)],
+        stopWhen: [proposalWaiting, callEnded, isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,
         repairToolCall: repairStringifiedFields,
       });
