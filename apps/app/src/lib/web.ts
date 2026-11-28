@@ -70,6 +70,8 @@ export interface Errand {
   result: string | null;
   cartTotalMinor: number | null;
   error: string | null;
+  /** Why it stopped, in the words its note used (in lists). */
+  reasonText?: string | null;
   /** What a live errand waits on you for. */
   waitingOn: 'card' | 'signin' | 'human_check' | 'pay' | 'budget' | 'steps' | 'owner' | null;
   startedAt: number | null;

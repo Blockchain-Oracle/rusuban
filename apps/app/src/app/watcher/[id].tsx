@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { DeleteJobButton } from '@/components/delete-job';
 import { Text } from '@/components/ui/text';
+import { Loading } from '@/components/you-ui';
 import { cn } from '@/lib/cn';
 import { timeAgo } from '@/lib/format';
 import { money } from '@/lib/money';
@@ -40,6 +41,7 @@ function WatcherDetail() {
         </View>
       </View>
       {q.data ? <Detail w={q.data.watcher} hits={q.data.hits} /> : null}
+      {q.isLoading ? <Loading /> : null}
       {q.isError ? (
         <Text className="text-[15px] text-danger">Couldn't load this watcher.</Text>
       ) : null}

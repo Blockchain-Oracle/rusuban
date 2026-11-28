@@ -21,7 +21,7 @@ import { cn } from '@/lib/cn';
 import { askAgent } from '@/lib/compose';
 import { useAgent } from '@/lib/session';
 
-type Status = 'needs_input' | 'ready' | 'working' | 'idle' | 'done' | 'failed';
+type Status = 'needs_input' | 'ready' | 'working' | 'idle' | 'done' | 'failed' | 'stopped';
 interface Task {
   id: string;
   kind: 'code' | 'errand' | 'watcher' | 'call' | 'page' | 'case' | 'research';
@@ -52,6 +52,7 @@ const STATUS: Record<Status, { word: string; dot: string }> = {
   ready: { word: 'Ready for review', dot: 'bg-primary' },
   working: { word: 'Working', dot: 'bg-cyan' },
   idle: { word: 'Idle', dot: 'bg-muted' },
+  stopped: { word: 'Stopped', dot: 'bg-muted' },
   done: { word: 'Done', dot: 'bg-success' },
   failed: { word: 'Didn’t work', dot: 'bg-danger' },
 };

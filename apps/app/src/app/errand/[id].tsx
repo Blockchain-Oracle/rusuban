@@ -16,6 +16,7 @@ import { Image, Modal, Platform, Pressable, ScrollView, TextInput, View } from '
 import { ApprovalCard } from '@/components/approval-card';
 import { BrandLogo } from '@/components/brand-logo';
 import { Text } from '@/components/ui/text';
+import { Loading } from '@/components/you-ui';
 import { brandFromDomain } from '@/lib/brands';
 import { cn } from '@/lib/cn';
 import { clockTime } from '@/lib/format';
@@ -78,6 +79,7 @@ function ErrandDetail() {
           endsAt={q.data.endsAt}
         />
       ) : null}
+      {q.isLoading ? <Loading /> : null}
       {q.isError ? (
         <Text className="text-[15px] text-danger">Couldn't load this errand.</Text>
       ) : null}

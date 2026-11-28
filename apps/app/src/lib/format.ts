@@ -82,3 +82,21 @@ export function clockTime(at: number): string {
   const h = d.getHours();
   return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
+
+/**
+ * Page text as people read it: a quote taken from a page's markdown keeps its words, not its
+ * markup (**bold**, _italic_, [text](link), table pipes, headings).
+ */
+export function plainText(md: string): string {
+  return md
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=[\s).,;:!?]|$)/g, '$1$2')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\s*\|\s*/g, ' · ')
+    .replace(/(?:\s*·\s*)+/g, ' · ')
+    .replace(/^\s*·\s*|\s*·\s*$/g, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .trim();
+}

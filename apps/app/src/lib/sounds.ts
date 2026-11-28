@@ -85,7 +85,10 @@ export function play(sound: Sound): void {
     // Browsers start audio suspended until the page has been interacted with.
     if (ctx.state === 'suspended') void ctx.resume();
     const t0 = ctx.currentTime + 0.01;
-    if (sound === 'send') return swoosh(ctx, t0);
+    if (sound === 'send') {
+      swoosh(ctx, t0);
+      return;
+    }
     for (const n of NOTES[sound]) bell(ctx, n.f, t0 + n.at, n.dur, n.gain);
   } catch {
     // No audio here: stay silent.

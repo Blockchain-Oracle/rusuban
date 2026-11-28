@@ -41,7 +41,12 @@ const inputBody = z.discriminatedUnion('type', [
 export function errandRoutes({ db, config, log }: Deps) {
   const app = new Hono<AppEnv>();
 
-  app.get('/errands', (c) => c.json({ items: listErrands(db) }));
+  // An ended errand's line is why it stopped (the same words as its note), not its last ask.
+  app.get('/errands', (c) =>
+    c.json({
+      items: listErrands(db).map((e) => ({ ...e, reasonText: errandReason(e)?.text ?? null })),
+    }),
+  );
 
   app.get('/errands/:id', (c) => {
     const e = getErrand(db, c.req.param('id'));

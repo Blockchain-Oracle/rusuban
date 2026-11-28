@@ -8,6 +8,7 @@ import { DeleteJobButton } from '@/components/delete-job';
 import { LogoTile } from '@/components/logo-tile';
 import { MerchantMark } from '@/components/merchant-mark';
 import { Text } from '@/components/ui/text';
+import { Loading } from '@/components/you-ui';
 import { ApiError } from '@/lib/api';
 import { CALL_STATUS, useCaseCall } from '@/lib/calls';
 import { cn } from '@/lib/cn';
@@ -64,6 +65,7 @@ function CaseDetail() {
           calls={q.data.calls}
         />
       ) : null}
+      {q.isLoading ? <Loading /> : null}
       {q.isError ? <Text className="text-[15px] text-danger">Couldn't load this case.</Text> : null}
     </ScrollView>
   );

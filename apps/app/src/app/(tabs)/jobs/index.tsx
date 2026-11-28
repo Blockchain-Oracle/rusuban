@@ -151,7 +151,7 @@ export default function JobsScreen() {
                 {tab === 'open'
                   ? m.data?.lastScanAt
                     ? `Nothing owed right now. Last checked ${timeAgo(m.data.lastScanAt)}.`
-                    : 'Rusuban looks through 90 days of Gmail for refunds owed, price rises, trials about to bill, double charges and delay claims.'
+                    : 'Scans 90 days of Gmail for money owed to you.'
                   : 'Resolved and dismissed cases show up here.'}
               </Text>
             ) : null}
@@ -314,16 +314,14 @@ function CodeSection() {
           ) : null}
         </View>
       </View>
-      {b && !ready ? (
+      {b && !ready && b.configured ? (
         <Pressable
           onPress={() => router.push('/code/setup')}
           className="mx-1 flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70"
         >
           <LogoTile slug="github" name="GitHub" size={40} />
           <Text className="flex-1 text-[14px] leading-5 text-muted">
-            {b.configured
-              ? 'Pick the repos it may work on and sign in your coding agent. Then ask from your phone: “add a /health route to my API”.'
-              : 'Set up the workshop with the installer to run code tasks.'}
+            Pick the repos it may work on, then ask: “add a /health route to my API”.
           </Text>
         </Pressable>
       ) : null}
@@ -409,8 +407,7 @@ function MiniAppsSection() {
         </View>
       ) : q.data ? (
         <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
-          A dashboard or tracker from your own data, built on request and run sandboxed. Try: “make
-          me a dashboard of money recovered this month”.
+          A dashboard from your own data. Try “money recovered this month”.
         </Text>
       ) : null}
     </View>
@@ -449,7 +446,9 @@ function ErrandsSection() {
               {e.plan.goal}
             </Text>
             <Text className="text-[14px] text-muted" numberOfLines={1}>
-              {e.result ?? e.plan.domains.join(', ')}
+              {errandIsLive(e) || e.status === 'done'
+                ? (e.result ?? e.plan.domains.join(', '))
+                : (e.reasonText ?? e.plan.domains.join(', '))}
             </Text>
           </View>
           <View className="items-end gap-1">
@@ -530,8 +529,7 @@ function CallsSection() {
       <SectionHead title="Calls" starter="call" />
       {q.data && !items.length ? (
         <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
-          It phones a business for you from your number, says it's an AI assistant calling for you,
-          and brings back the transcript. Every call waits for your OK first.
+          It calls a business for you and brings back what was agreed. Each call waits for your OK.
         </Text>
       ) : null}
       {items.slice(0, 20).map((k) => (

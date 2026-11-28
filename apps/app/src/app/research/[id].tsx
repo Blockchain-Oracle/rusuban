@@ -13,8 +13,9 @@ import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { DeleteJobButton } from '@/components/delete-job';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
+import { Loading } from '@/components/you-ui';
 import { cn } from '@/lib/cn';
-import { timeAgo } from '@/lib/format';
+import { plainText, timeAgo } from '@/lib/format';
 import {
   boxFileUrl,
   type Research,
@@ -59,6 +60,7 @@ function ResearchDetail() {
         </View>
       </View>
       {q.data ? <Detail r={q.data} /> : null}
+      {q.isLoading ? <Loading /> : null}
       {q.isError ? (
         <Text className="text-[15px] text-danger">Couldn't load this research.</Text>
       ) : null}
@@ -214,7 +216,7 @@ function Finding({ f, s }: { f: ResearchFinding; s: ResearchSource | undefined }
       <Text className="font-sans-medium text-[15px] leading-6 text-ink">{f.claim}</Text>
       <View className="border-l-2 border-primary pl-3">
         <Text className="text-[14px] leading-[22px] text-ink/80" selectable>
-          “{f.quote}”
+          “{plainText(f.quote)}”
         </Text>
       </View>
       <Pressable

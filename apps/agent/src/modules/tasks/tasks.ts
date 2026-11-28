@@ -10,7 +10,14 @@ import { listRoutines } from '../routines/routines.ts';
  * each (needs your input, ready for you to review, working, idle, done, didn't work), newest
  * first, and what's scheduled next. Each row opens its own page.
  */
-export type TaskStatus = 'needs_input' | 'ready' | 'working' | 'idle' | 'done' | 'failed';
+export type TaskStatus =
+  | 'needs_input'
+  | 'ready'
+  | 'working'
+  | 'idle'
+  | 'done'
+  | 'failed'
+  | 'stopped';
 
 export interface TaskView {
   id: string;
@@ -73,7 +80,9 @@ export function listTasks(db: Db): TaskView[] {
             ? 'done'
             : e.status === 'failed'
               ? 'failed'
-              : 'idle';
+              : e.status === 'stopped' || e.status === 'not_started'
+                ? 'stopped'
+                : 'idle';
     out.push({
       id: e.id,
       kind: 'errand',

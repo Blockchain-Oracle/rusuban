@@ -100,7 +100,11 @@ async function remove(
       if (c.status === 'awaiting_ok' && c.approvalId)
         withdrawApproval(db, c.approvalId, 'You deleted this call.');
       // A trial's calls that rang still count toward its few (deleting can't buy more).
-      if (config.WORKSPACE_KIND === 'trial' && c.status !== 'awaiting_ok' && c.status !== 'not_placed')
+      if (
+        config.WORKSPACE_KIND === 'trial' &&
+        c.status !== 'awaiting_ok' &&
+        c.status !== 'not_placed'
+      )
         setSetting(db, DELETED_CALLS, (getSetting<number>(db, DELETED_CALLS) ?? 0) + 1);
       deleteRecording(config, id);
       db.delete(calls).where(eq(calls.id, id)).run();
@@ -110,9 +114,15 @@ async function remove(
       const w = db.select().from(watchers).where(eq(watchers.id, id)).get();
       if (!w) return gone;
       db.delete(watcherHits).where(eq(watcherHits.watcherId, id)).run();
-      db.delete(timers).where(and(eq(timers.kind, 'watcher.check'), eq(timers.ref, id))).run();
+      db.delete(timers)
+        .where(and(eq(timers.kind, 'watcher.check'), eq(timers.ref, id)))
+        .run();
       db.delete(watchers).where(eq(watchers.id, id)).run();
-      return { deleted: true, title: `the watcher "${(w.title ?? w.want).slice(0, 80)}"`, kept: [] };
+      return {
+        deleted: true,
+        title: `the watcher "${(w.title ?? w.want).slice(0, 80)}"`,
+        kept: [],
+      };
     }
     case 'code': {
       const t = db.select().from(codeTasks).where(eq(codeTasks.id, id)).get();

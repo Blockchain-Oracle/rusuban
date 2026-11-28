@@ -7,6 +7,7 @@ import { ApprovalCard } from '@/components/approval-card';
 import { DeleteJobButton } from '@/components/delete-job';
 import { InlineApproval } from '@/components/inline-approval';
 import { Text } from '@/components/ui/text';
+import { Loading } from '@/components/you-ui';
 import {
   CALL_STATUS,
   type Call,
@@ -53,6 +54,7 @@ function CallDetail() {
         </View>
       </View>
       {q.data ? <Detail call={q.data.call} approval={q.data.approval} /> : null}
+      {q.isLoading ? <Loading /> : null}
       {q.isError ? <Text className="text-[15px] text-danger">Couldn't load this call.</Text> : null}
     </ScrollView>
   );
