@@ -30,7 +30,8 @@ function voiceConfig(config: Config, secret: string) {
           llm: 'custom-llm',
           temperature: null,
           custom_llm: {
-            url: `${config.PUBLIC_URL}/voice/v1/chat/completions`,
+            // A base address: ElevenLabs adds /chat/completions itself.
+            url: `${config.PUBLIC_URL}/voice/v1`,
             model_id: 'rusuban',
             // ElevenLabs proves itself with this header; each session names its thread.
             request_headers: {
@@ -48,7 +49,7 @@ function voiceConfig(config: Config, secret: string) {
 /** The voice agent's name changes when its setup or address does, so a stale one is never used. */
 const nameFor = (config: Config) =>
   `Rusuban voice ${createHash('sha256')
-    .update(`${config.PUBLIC_URL}|v1`)
+    .update(`${config.PUBLIC_URL}|v2`)
     .digest('hex')
     .slice(0, 8)}`;
 

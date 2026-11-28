@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { AGENT_THREAD } from '@rusuban/shared';
 import { eq } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { addUserMessage, ensureConversation, queueRun, runStream } from '../brain/runs.ts';
 import { follow } from '../core/events.ts';
@@ -33,7 +33,7 @@ const textOf = (content: unknown): string =>
  */
 export function voiceBrainRoutes({ db, worker }: Deps) {
   const app = new Hono();
-  app.post('/v1/chat/completions', async (c) => {
+  const brain = async (c: Context) => {
     if (!voiceCaller(db, c.req.header('x-rusuban-voice')))
       return c.json({ error: 'unauthorized' }, 401);
     const thread = c.req.header('x-rusuban-thread') ?? '';
@@ -107,7 +107,10 @@ export function voiceBrainRoutes({ db, worker }: Deps) {
     return new Response(stream, {
       headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
     });
-  });
+  };
+  // ElevenLabs adds /chat/completions to the base address it is given; either path answers.
+  app.post('/v1/chat/completions', brain);
+  app.post('/v1/chat/completions/chat/completions', brain);
   return app;
 }
 
