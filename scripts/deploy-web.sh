@@ -17,6 +17,9 @@ RUSUBAN_SITE="$SITE" RUSUBAN_APP="$APP" pnpm release
 DMG=$(ls -t apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg 2>/dev/null | head -1 || true)
 if [ -n "$DMG" ]; then mkdir -p apps/site/out/releases && cp "$DMG" apps/site/out/releases/Rusuban-mac-arm64.dmg; fi
 
+# Screenshot tools write captures as owner-only (600); rsync keeps the mode, and nginx then answers
+# 403. Everything served is readable by all.
+chmod -R a+rX apps/site/out apps/app/dist-web
 ssh "$HOST" "mkdir -p $ROOT/site $ROOT/app"
 # No --delete: a tab opened before this deploy still finds the hashed chunks it was built with, and
 # an installer mid-download still finds the tarball it read from latest.json. The pointers go last,
