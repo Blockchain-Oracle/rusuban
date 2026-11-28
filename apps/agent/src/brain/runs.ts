@@ -20,6 +20,7 @@ import type { Approval } from '../approvals/store.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, follow, GLOBAL_STREAM } from '../core/events.ts';
 import { gateway } from '../core/gateway.ts';
+import { isCloud } from '../core/mode.ts';
 import { sendPush } from '../core/push.ts';
 import { getSetting } from '../core/settings.ts';
 import { onDrain, type WorkerContext } from '../core/worker.ts';
@@ -31,7 +32,7 @@ import { recall } from '../modules/memory/memory.ts';
 import { reportJob } from '../modules/notes/notes.ts';
 import { getUpload, uploadText } from '../modules/uploads/uploads.ts';
 import { overLimit } from '../modules/usage/usage.ts';
-import { loadBrain, usageScope } from './models.ts';
+import { allModelsOutOfCredit, loadBrain, usageScope } from './models.ts';
 import { instructions } from './prompt.ts';
 import { repairStringifiedFields } from './repair.ts';
 import { buildTools, PROPOSE_TOOLS, READ_TOOLS } from './tools.ts';
@@ -638,6 +639,19 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     }
   }
 
+  // A failed answer never ends in silence: the thread says why, in one line, and it stays there
+  // after a reload (the stream's error is gone by then).
+  // (A run with no model at all already said so above.)
+  if (status === 'failed' && brain && !routineMeta(owner))
+    addAgentLine(
+      db,
+      conversationId,
+      allModelsOutOfCredit()
+        ? isCloud()
+          ? 'I can’t answer right now: the AI service behind this agent is out of credit. Try again later.'
+          : 'I can’t answer right now: every AI model this agent uses is out of credit. Top one up, then ask again.'
+        : 'Something went wrong while answering. Ask again.',
+    );
   appendEvent(db, stream, END, { status });
   const fired = routineMeta(owner);
   if (fired) {

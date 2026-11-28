@@ -199,6 +199,11 @@ const OUT_OF_CREDIT_MS = 10 * 60_000;
 
 const outOfCreditUntil = new Map<string, number>();
 
+/** When the spare was out of credit too (nothing left to answer with). */
+let allOutAt = 0;
+/** Every connected model said "out of credit" in the last few minutes. */
+export const allModelsOutOfCredit = () => Date.now() - allOutAt < 5 * 60_000;
+
 /** "No credits", "insufficient_quota", a 402: the account needs topping up, not a retry. */
 export function isOutOfCredit(err: unknown): boolean {
   const e = err as { statusCode?: number; message?: string; responseBody?: string } | null;
@@ -228,24 +233,36 @@ export function failover(
     if (!down()) log(`[brain] ${provider} is out of credit; using ${spare} for now`);
     outOfCreditUntil.set(provider, Date.now() + OUT_OF_CREDIT_MS);
   };
+  // The spare out of credit as well: remembered, so the thread can say why there's no answer.
+  const spareCall = async <T>(call: () => Promise<T>): Promise<T> => {
+    try {
+      return await call();
+    } catch (err) {
+      if (isOutOfCredit(err)) {
+        if (!allModelsOutOfCredit()) log(`[brain] ${spare} is out of credit too`);
+        allOutAt = Date.now();
+      }
+      throw err;
+    }
+  };
   return {
     specificationVersion: 'v4',
     wrapGenerate: async ({ doGenerate, params }) => {
-      if (down()) return b.doGenerate(params);
+      if (down()) return spareCall(() => b.doGenerate(params));
       try {
         return await doGenerate();
       } catch (err) {
         trip(err);
-        return b.doGenerate(params);
+        return spareCall(() => b.doGenerate(params));
       }
     },
     wrapStream: async ({ doStream, params }) => {
-      if (down()) return b.doStream(params);
+      if (down()) return spareCall(() => b.doStream(params));
       try {
         return await doStream();
       } catch (err) {
         trip(err);
-        return b.doStream(params);
+        return spareCall(() => b.doStream(params));
       }
     },
   };
