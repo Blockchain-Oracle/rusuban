@@ -55,6 +55,7 @@ import { ItemChip } from '@/components/item-chip';
 import { LivePageCard } from '@/components/live-page-card';
 import { LogoTile } from '@/components/logo-tile';
 import { Markdown } from '@/components/markdown';
+import { TableCard } from '@/components/table-card';
 import { NoteCard, noteOf } from '@/components/thread/note-card';
 import { StepsSection } from '@/components/thread/steps-section';
 import { Suggestions } from '@/components/thread/suggestions';
@@ -73,6 +74,7 @@ import { clockTime } from '@/lib/format';
 import { streamingFetch } from '@/lib/net';
 import { useAgent, useSession } from '@/lib/session';
 import { play } from '@/lib/sounds';
+import type { TableCardData } from '@/lib/tables';
 
 export interface Row {
   id: string;
@@ -161,6 +163,13 @@ const READ_LABEL: Record<string, string> = {
   waiting_cards: 'Checked what’s waiting for you',
   save_to_drive: 'Saved it to your Google Drive',
   ask_owner: 'Asked you',
+  read_table: 'Read the table',
+  list_tables: 'Looked at your tables',
+  list_jobs: 'Checked what it’s doing',
+  stop_job: 'Stopped it',
+  retry_job: 'Tried it again',
+  delete_job: 'Deleted it',
+  forget: 'Forgot that',
 };
 
 /** A step whose tool answered "didn't start" says so, never "Started…". */
@@ -875,6 +884,12 @@ function Message({ message: m, at }: { message: UIMessage; at: number }) {
           {part.output.callId ? <CallChip id={part.output.callId} /> : null}
         </View>,
       );
+      return;
+    }
+    // A table the agent showed: its card (opens full screen, saves to Drive).
+    if (name === 'show_table' && (part.output as { shown?: boolean } | undefined)?.shown) {
+      flush(key);
+      blocks.push(<TableCard key={key} t={part.output as unknown as TableCardData} />);
       return;
     }
     // A tool stopped on a condition (an app not connected or signed out): its words and its fix.

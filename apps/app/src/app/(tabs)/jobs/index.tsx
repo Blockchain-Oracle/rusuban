@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import {
   ArrowRight,
+  ChevronRight,
   Eye,
   GitPullRequest,
   Globe,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  Table2,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
@@ -55,6 +57,8 @@ import {
   useScan,
 } from '@/lib/money';
 import { useResearchList, useStartResearch } from '@/lib/research';
+import { useTables } from '@/lib/tables';
+import { useIcon } from '@/lib/theme';
 import {
   ERRAND_STATUS,
   errandIsLive,
@@ -158,6 +162,7 @@ export default function JobsScreen() {
           </View>
           <ResearchSection />
           <CodeSection />
+          <TablesSection />
           <MiniAppsSection />
           <ErrandsSection />
           <WatchersSection />
@@ -363,6 +368,47 @@ function CodeSection() {
 }
 
 /** Mini-apps: small read-only pages built from your own data. */
+/** Tables the agent made: one home for them, each opens full screen. */
+function TablesSection() {
+  const q = useTables();
+  const items = q.data?.items ?? [];
+  const icon = useIcon();
+  return (
+    <View className="gap-1 rounded-card border border-line bg-surface p-2">
+      <View className="px-3 pb-1 pt-3">
+        <Text className="font-sans-medium text-[15px] text-ink">Tables</Text>
+      </View>
+      {items.slice(0, 12).map((t) => (
+        <Pressable
+          key={t.id}
+          onPress={() => router.push({ pathname: '/table/[id]', params: { id: t.id } })}
+          className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70 web:hover:bg-tab-card"
+        >
+          <View className="h-10 w-10 items-center justify-center rounded-tile bg-primary/10">
+            <Table2 size={17} color={icon.primary} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="font-sans-medium text-[15px] text-ink" numberOfLines={1}>
+              {t.title}
+            </Text>
+            <Text className="text-[13px] text-muted" numberOfLines={1}>
+              {t.summary}
+              {t.drive ? ' · in Drive' : ''}
+              {t.box ? ' · in Box' : ''}
+            </Text>
+          </View>
+          <ChevronRight size={16} color={icon.muted} />
+        </Pressable>
+      ))}
+      {q.data && !items.length ? (
+        <Text className="px-3 pb-3 text-[14px] leading-5 text-muted">
+          Ask for one: “show my subscriptions as a table”.
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function MiniAppsSection() {
   const q = useMiniApps();
   const items = q.data?.items ?? [];
