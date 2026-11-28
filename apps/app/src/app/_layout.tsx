@@ -29,6 +29,7 @@ import { useLiveFeed } from '@/lib/live';
 import { routePushTaps } from '@/lib/push';
 import { QueryProvider } from '@/lib/query';
 import { SessionProvider, useSession } from '@/lib/session';
+import { ConversationProvider } from '@/lib/voice-sdk';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -170,147 +171,153 @@ function Shell() {
         ? webDark
         : system === 'dark';
   return (
-    <ThemeProvider value={brandNav(dark)}>
-      <StatusBar style={dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="welcome" />
-        <Stack.Screen name="connect" />
-        <Stack.Screen name="try" />
-        <Stack.Screen name="sign-in" />
-        <Stack.Screen name="keep" />
-        <Stack.Screen name="notifications" />
-        <Stack.Screen name="first-day" />
-        <Stack.Screen name="viewer" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="chat/[id]"
-          options={{ headerShown: Platform.OS !== 'web', title: 'Thread', headerBackTitle: 'Back' }}
-        />
-        <Stack.Screen
-          name="threads"
-          options={{
-            headerShown: Platform.OS !== 'web',
-            title: 'Threads',
-            headerBackTitle: 'Home',
-          }}
-        />
-        <Stack.Screen
-          name="search"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="approval/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="item/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="case/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="call/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="page/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : { presentation: 'fullScreenModal' }
-          }
-        />
-        <Stack.Screen
-          name="research/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="errand/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="watcher/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="code/setup"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="code/new"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="code/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="mini-app/new"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-        <Stack.Screen
-          name="mini-app/[id]"
-          options={
-            Platform.OS === 'web'
-              ? { presentation: 'transparentModal', animation: 'fade' }
-              : NATIVE_SHEET
-          }
-        />
-      </Stack>
-      <WakingBar />
-      <Toaster />
-      <PortalHost />
-    </ThemeProvider>
+    <ConversationProvider>
+      <ThemeProvider value={brandNav(dark)}>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="welcome" />
+          <Stack.Screen name="connect" />
+          <Stack.Screen name="try" />
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="keep" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="first-day" />
+          <Stack.Screen name="viewer" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="chat/[id]"
+            options={{
+              headerShown: Platform.OS !== 'web',
+              title: 'Thread',
+              headerBackTitle: 'Back',
+            }}
+          />
+          <Stack.Screen
+            name="threads"
+            options={{
+              headerShown: Platform.OS !== 'web',
+              title: 'Threads',
+              headerBackTitle: 'Home',
+            }}
+          />
+          <Stack.Screen
+            name="search"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="approval/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="item/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="case/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="call/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="page/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : { presentation: 'fullScreenModal' }
+            }
+          />
+          <Stack.Screen
+            name="research/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="errand/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="watcher/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="code/setup"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="code/new"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="code/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="mini-app/new"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
+            name="mini-app/[id]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+        </Stack>
+        <WakingBar />
+        <Toaster />
+        <PortalHost />
+      </ThemeProvider>
+    </ConversationProvider>
   );
 }
 

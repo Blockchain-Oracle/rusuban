@@ -122,13 +122,16 @@ export function voiceApiRoutes({ db, config, log }: Deps) {
     if (!gw?.has('elevenlabs')) return c.json({ error: 'no_voice' }, 409);
     try {
       const s = await voiceSession(db, gw, config);
+      // The thread the app shows (a new chat isn't saved until its first words: made here).
       const wanted = body.success ? body.data.threadId : undefined;
       const threadId =
-        wanted && db.select().from(conversations).where(eq(conversations.id, wanted)).get()
-          ? wanted
-          : wanted === AGENT_THREAD.id
-            ? AGENT_THREAD.id
-            : ensureConversation(db, undefined, voiceTitle());
+        wanted === AGENT_THREAD.id
+          ? AGENT_THREAD.id
+          : ensureConversation(
+              db,
+              wanted && /^[\w-]{8,80}$/.test(wanted) ? wanted : undefined,
+              voiceTitle(),
+            );
       return c.json({
         ...s,
         threadId,

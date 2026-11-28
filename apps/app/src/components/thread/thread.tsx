@@ -57,6 +57,7 @@ import { NoteCard, noteOf } from '@/components/thread/note-card';
 import { StepsSection } from '@/components/thread/steps-section';
 import { Suggestions } from '@/components/thread/suggestions';
 import { Text } from '@/components/ui/text';
+import { VoiceBar, VoiceButton } from '@/components/voice';
 import { ApiError, api } from '@/lib/api';
 import { APP_NAMES } from '@/lib/app-logos';
 import { useApproval } from '@/lib/approvals';
@@ -442,6 +443,8 @@ export function Thread({
   const [uploading, setUploading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
+  // Talking with the agent: the voice bar takes the ask box's place until it ends.
+  const [talking, setTalking] = useState(false);
   const attachOk = canAttach();
   const attach = async () => {
     setMenu(false);
@@ -635,7 +638,9 @@ export function Thread({
           />
         ) : null}
         {fileError ? <Text className="px-1 text-[13px] text-danger">{fileError}</Text> : null}
+        {talking ? <VoiceBar threadId={id} onEnd={() => setTalking(false)} /> : null}
         <View
+          style={talking ? { display: 'none' } : undefined}
           className={cn(
             'flex-row items-end gap-2 rounded-[22px] border bg-surface p-2',
             // The whole box shows focus; the field inside draws no box of its own.
@@ -683,6 +688,7 @@ export function Thread({
             onBlur={() => setFocused(false)}
             className="max-h-36 flex-1 py-2 font-sans text-[16px] text-ink web:outline-none"
           />
+          <VoiceButton onPress={() => setTalking(true)} />
           <Pressable
             onPress={busy ? () => void chat.stop() : send}
             className={cn(
