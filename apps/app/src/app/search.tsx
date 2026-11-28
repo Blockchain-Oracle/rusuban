@@ -8,6 +8,7 @@ import {
   Globe,
   LayoutDashboard,
   Mail,
+  MessagesSquare,
   Phone,
   Repeat,
   Search as SearchIcon,
@@ -27,6 +28,7 @@ const KIND: Record<
   string,
   { label: string; icon: ComponentType<{ size?: number; color?: string }> }
 > = {
+  thread: { label: 'Threads', icon: MessagesSquare },
   item: { label: 'Needs you', icon: Mail },
   case: { label: 'Money back', icon: Briefcase },
   call: { label: 'Calls', icon: Phone },

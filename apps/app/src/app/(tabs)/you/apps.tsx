@@ -67,7 +67,12 @@ export default function AppsScreen() {
   const linked = allLinked.filter((a) => !asAccount.has(a.slug));
   const active = allLinked.filter((a) => a.status === 'active').length;
   const limit = mine.data?.limit ?? 0;
-  const rows = useMemo(() => catalog.data?.pages.flatMap((p) => p.items) ?? [], [catalog.data]);
+  // Every account once: Gmail, Calendar, Drive… already have their row above (connected or
+  // suggested), so the catalogue below doesn't list them again.
+  const rows = useMemo(
+    () => (catalog.data?.pages.flatMap((p) => p.items) ?? []).filter((r) => !asAccount.has(r.slug)),
+    [catalog.data, asAccount],
+  );
 
   const asked =
     typeof reconnect === 'string' ? reconnect : typeof connect === 'string' ? connect : null;

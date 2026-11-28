@@ -860,6 +860,8 @@ export function shortGoal(goal: string, max = 70): string {
 async function notifyEnded(db: Db, config: Config, id: string) {
   const e = getErrand(db, id);
   if (!e) return;
+  // The owner stopped it (the page, or "stop it" in chat): they know; no note says otherwise.
+  if (!e.reason && e.steps.at(-1)?.text === 'You stopped the errand') return;
   await notify(db, config, id, errandReason(e)?.text ?? 'It stopped before finishing');
 }
 

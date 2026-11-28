@@ -1,4 +1,4 @@
-import { and, desc, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db/client.ts';
 import {
@@ -6,16 +6,18 @@ import {
   calls,
   cases,
   codeTasks,
+  conversations,
   errands,
   items,
   memories,
+  messages,
   miniApps,
   routines,
   watchers,
 } from '../../db/schema.ts';
 
 /**
- * Search ⌘K: one box over items, jobs (cases, calls, errands, watchers,
+ * Search ⌘K: one box over threads, items, jobs (cases, calls, errands, watchers,
  * code tasks, mini-apps), routines, memory and activity. Every word must appear (in any of a
  * row's fields), matched as a substring, so "spot" finds Spotify; the data is small, so a scan
  * with a cap per kind is fast and needs no index to keep in step.
@@ -23,6 +25,7 @@ import {
 
 export interface SearchHit {
   kind:
+    | 'thread'
     | 'item'
     | 'case'
     | 'call'
@@ -73,6 +76,37 @@ export function search(db: Db, q: string): SearchHit[] {
   const ws = words(q);
   if (!ws.length) return [];
   const hits: SearchHit[] = [];
+
+  // Threads: by their title, or by what the owner wrote in them (their own words, not the
+  // agent's or a page's), newest first, once each.
+  const threads = new Map<string, { title: string | null; at: number }>();
+  for (const r of db
+    .select({ id: conversations.id, title: conversations.title, at: conversations.updatedAt })
+    .from(conversations)
+    .where(allWords(ws, [conversations.title]))
+    .orderBy(desc(conversations.updatedAt))
+    .limit(PER_KIND)
+    .all())
+    threads.set(r.id, { title: r.title, at: r.at });
+  for (const r of db
+    .select({ id: conversations.id, title: conversations.title, at: conversations.updatedAt })
+    .from(messages)
+    .innerJoin(conversations, eq(conversations.id, messages.conversationId))
+    .where(and(eq(messages.role, 'user'), allWords(ws, [messages.parts])))
+    .orderBy(desc(conversations.updatedAt))
+    .limit(PER_KIND * 3)
+    .all())
+    if (!threads.has(r.id) && threads.size < PER_KIND)
+      threads.set(r.id, { title: r.title, at: r.at });
+  for (const [id, t] of threads)
+    hits.push({
+      kind: 'thread',
+      id,
+      title: t.title ?? 'A thread',
+      sub: 'Thread',
+      at: t.at,
+      href: id === 'agent' ? '/' : `/chat/${id}`,
+    });
 
   for (const r of db
     .select()

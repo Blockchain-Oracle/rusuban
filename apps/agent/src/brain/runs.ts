@@ -559,6 +559,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       });
     let snapshot: UIMessage | undefined;
     let sawError = false;
+    /** Steps taken: a run that used all of them stopped mid-job and must say so. */
+    let steps = 0;
     const attempt = async (model: LanguageModel, retry: boolean): Promise<'ok' | 'stalled'> => {
       const ui = await createAgentUIStream({
         agent: makeAgent(model),
@@ -589,6 +591,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
         sendStart: !retry,
         timeout: MODEL.timeout,
         onUIMessageStepEnd: ({ responseMessage }) => {
+          steps++;
           snapshot = responseMessage;
           upsertAssistant(db, conversationId, run.id, responseMessage, startedAt);
         },
@@ -609,6 +612,15 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       if (sawError) {
         status = 'failed';
         error = 'the model stream reported an error';
+      } else if (steps >= MODEL.maxSteps) {
+        // It ran out of steps mid-job: nothing ends in silence (rule 1). Code says so, and how
+        // to go on, instead of leaving "Nearly there…" as the last word.
+        log(`[run] ${run.id} used all ${MODEL.maxSteps} steps`);
+        addAgentLine(
+          db,
+          conversationId,
+          `That took more steps than I can take in one go, so I stopped before finishing. Say "keep going" and I'll pick up where I left off.`,
+        );
       }
     } catch (err) {
       status = 'failed';

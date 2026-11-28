@@ -29,7 +29,7 @@ import { draftCall, TRIAL_CALLS } from '../modules/calls/calls.ts';
 import { createTask, engineChoice, runTask } from '../modules/code/code.ts';
 import { draftErrand } from '../modules/errands/errands.ts';
 import { driveQuote } from '../modules/items/prep.ts';
-import { recall, remember } from '../modules/memory/memory.ts';
+import { forgetMemory, listMemories, recall, remember } from '../modules/memory/memory.ts';
 import { formatMoney } from '../modules/money/amount.ts';
 import { listCases } from '../modules/money/cases.ts';
 import { listPayments, subscriptions } from '../modules/money/payments.ts';
@@ -691,6 +691,26 @@ function internalTools(s: RunScope) {
           runs: scheduleText(schedule),
           link: '/you/routines',
         };
+      },
+    }),
+    forget: tool({
+      description:
+        "Forget facts you remembered about the owner when they ask you to ('forget that Dana is my accountant', 'stop remembering my old address'). Name what to forget in a few words; every remembered fact matching all of them is deleted. Only on the owner's own request.",
+      inputSchema: z.object({
+        about: z.string().min(2).max(200).describe('A few words that match the fact(s) to forget'),
+      }),
+      execute: async ({ about }) => {
+        // Only the owner, in their own latest words, can make it forget: never an email or page.
+        if (
+          !s.ownerText ||
+          !/\b(forget|remove|delete|erase|unlearn|stop remembering)\b/i.test(s.ownerText)
+        )
+          return { forgot: 0, note: 'Only forget when the owner asks you to, in their own words.' };
+        const found = listMemories(s.db, { q: about, limit: 10 });
+        if (!found.length) return { forgot: 0, note: `Nothing remembered matches "${about}".` };
+        let n = 0;
+        for (const m of found) if (await forgetMemory(s.db, s.gw, m.id)) n++;
+        return { forgot: n, facts: found.map((m) => m.fact) };
       },
     }),
     remember: tool({
