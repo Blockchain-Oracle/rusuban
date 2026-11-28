@@ -902,6 +902,74 @@ async function notify(db: Db, config: Config, id: string, title: string) {
 
 // ── Wiring ─────────────────────────────────────────────────────────────────
 
+/**
+ * Try again: a look runs again at once; an errand with a plan drafts a new plan card (the owner
+ * approves it, as always). If the last run pressed a button that sends or pays, the card says
+ * so, so the owner checks the site before it runs again. The errand page and the chat both use
+ * this.
+ */
+export async function retryErrand(
+  deps: { db: Db; config: Config; log: (m: string) => void },
+  id: string,
+): Promise<{ errandId: string; approvalId?: string } | { error: string }> {
+  const { db, config, log } = deps;
+  const e = getErrand(db, id);
+  if (!e) return { error: 'not_found' };
+  if (!['done', 'stopped', 'failed', 'not_started'].includes(e.status))
+    return { error: 'still_running' };
+  if (e.plan.readOnly) {
+    const errandId = startBrowse(
+      db,
+      config,
+      {
+        goal: e.plan.goal,
+        url: e.plan.startUrl,
+        conversationId: e.conversationId,
+        id: randomUUID(),
+      },
+      log,
+    );
+    return { errandId };
+  }
+  const gw = await gateway(db, log);
+  if (!gw) return { error: 'no_gateway' };
+  // A press that sends or pays is written down after it happened ("Pressed …"); an approval with
+  // no press after it may or may not have gone through.
+  const named = (re: RegExp) =>
+    e.steps
+      .map((s) => re.exec(s.text)?.[1])
+      .filter(Boolean)
+      .at(-1);
+  const pressed = named(/^Pressed "(.+)"$/);
+  const approved = named(/^You approved pressing "(.+)"$/);
+  const site = siteOf(e.plan.startUrl);
+  const why = errandReason(e)?.text ?? 'You stopped it';
+  const check = pressed
+    ? ` Last time it pressed "${pressed}" before it stopped: check ${site} first.`
+    : approved
+      ? ` Last time you approved pressing "${approved}" and it may not have gone through: check ${site} first.`
+      : '';
+  const r = await draftErrand(
+    { db, config, gw },
+    {
+      goal: e.plan.goal,
+      startUrl: e.plan.startUrl,
+      domains: e.plan.domains,
+      allowed: e.plan.allowed as (keyof typeof ERRAND_ACTIONS)[],
+      budget:
+        e.plan.budgetMinor !== null && e.plan.currency
+          ? formatMoney({ minor: e.plan.budgetMinor, currency: e.plan.currency })
+          : null,
+      shopping: e.plan.shopping,
+      conversationId: e.conversationId,
+      basis: `Trying again (${why}).${check}`,
+      untrustedSeen: true,
+    },
+  );
+  if (!('errandId' in r) || !r.errandId) return { error: String(r.status) };
+  return { errandId: r.errandId, approvalId: 'approval' in r ? r.approval?.id : undefined };
+}
+
 const planReason = (status: string): ErrandReason =>
   status === 'expired' ? 'plan_expired' : 'plan_denied';
 

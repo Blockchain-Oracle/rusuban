@@ -37,6 +37,7 @@ import { createRoutine } from '../modules/routines/routines.ts';
 import { scheduleSchema, scheduleText } from '../modules/routines/schedule.ts';
 import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
 import { driveTools } from './tools-drive.ts';
+import { jobTools } from './tools-jobs.ts';
 import { linkedTools } from './tools-linked.ts';
 import { researchTools } from './tools-research.ts';
 import { threadTools } from './tools-threads.ts';
@@ -856,6 +857,7 @@ export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
     ...researchTools(scope, stableId),
     ...threadTools(scope),
     ...driveTools(scope),
+    ...jobTools(scope),
     ...proposeTools(scope),
   };
 }

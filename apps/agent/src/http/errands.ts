@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -9,22 +8,18 @@ import { getApproval, viewOf } from '../approvals/store.ts';
 import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../core/events.ts';
-import { gateway } from '../core/gateway.ts';
 import { trackStream } from '../core/streams.ts';
 import { errands } from '../db/schema.ts';
 import { browsers, type Frame, subscribeFrames } from '../modules/errands/browser.ts';
-import { siteOf } from '../modules/errands/endings.ts';
 import {
-  draftErrand,
   errandReason,
   getErrand,
   listErrands,
   RUN_LIMIT_MS,
+  retryErrand,
   shotsDir,
-  startBrowse,
   updateErrand,
 } from '../modules/errands/errands.ts';
-import { formatMoney } from '../modules/money/amount.ts';
 import type { AppEnv, Deps } from './context.ts';
 
 const inputBody = z.discriminatedUnion('type', [
@@ -77,58 +72,8 @@ export function errandRoutes({ db, config, log }: Deps) {
    * says so, so the owner checks the site before it runs again.
    */
   app.post('/errands/:id/retry', async (c) => {
-    const e = getErrand(db, c.req.param('id'));
-    if (!e) return c.json({ error: 'not_found' }, 404);
-    if (!ENDED.includes(e.status)) return c.json({ error: 'still_running', status: e.status }, 409);
-    if (e.plan.readOnly) {
-      const id = startBrowse(
-        db,
-        config,
-        {
-          goal: e.plan.goal,
-          url: e.plan.startUrl,
-          conversationId: e.conversationId,
-          id: randomUUID(),
-        },
-        log,
-      );
-      return c.json({ errandId: id });
-    }
-    const gw = await gateway(db, log);
-    if (!gw) return c.json({ error: 'no_gateway' }, 503);
-    // A press that sends or pays is written down after it happened ("Pressed …"); an approval
-    // with no press after it may or may not have gone through.
-    const named = (re: RegExp) =>
-      e.steps
-        .map((s) => re.exec(s.text)?.[1])
-        .filter(Boolean)
-        .at(-1);
-    const pressed = named(/^Pressed "(.+)"$/);
-    const approved = named(/^You approved pressing "(.+)"$/);
-    const site = siteOf(e.plan.startUrl);
-    const why = errandReason(e)?.text ?? 'You stopped it';
-    const check = pressed
-      ? ` Last time it pressed "${pressed}" before it stopped: check ${site} first.`
-      : approved
-        ? ` Last time you approved pressing "${approved}" and it may not have gone through: check ${site} first.`
-        : '';
-    const r = await draftErrand(
-      { db, config, gw },
-      {
-        goal: e.plan.goal,
-        startUrl: e.plan.startUrl,
-        domains: e.plan.domains,
-        allowed: e.plan.allowed as never,
-        budget:
-          e.plan.budgetMinor !== null && e.plan.currency
-            ? formatMoney({ minor: e.plan.budgetMinor, currency: e.plan.currency })
-            : null,
-        shopping: e.plan.shopping,
-        conversationId: e.conversationId,
-        basis: `Trying again (${why}).${check}`,
-        untrustedSeen: true,
-      },
-    );
+    const r = await retryErrand({ db, config, log }, c.req.param('id'));
+    if ('error' in r) return c.json({ error: r.error }, r.error === 'not_found' ? 404 : 409);
     return c.json(r);
   });
 

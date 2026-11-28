@@ -859,8 +859,15 @@ function Message({ message: m, at }: { message: UIMessage; at: number }) {
     }
     if (!p.type.startsWith('tool-')) return;
     const name = p.type.slice(5);
-    const part = p as { state?: string; output?: { approvalId?: string; callId?: string } };
-    if (name.startsWith('propose_') && part.output?.approvalId) {
+    const part = p as {
+      state?: string;
+      output?: { approvalId?: string; callId?: string; status?: string };
+    };
+    // A card made by a tool (a propose_ tool, or trying a call or errand again): decided here.
+    if (
+      part.output?.approvalId &&
+      (name.startsWith('propose_') || part.output.status === 'pending_approval')
+    ) {
       flush(key);
       blocks.push(
         <View key={key} className="gap-2">
