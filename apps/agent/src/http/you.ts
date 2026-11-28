@@ -17,7 +17,7 @@ import { checkpointNow, checkpoints, startRewind } from '../core/rewind.ts';
 import { getSetting, setSetting } from '../core/settings.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import { activity, calls, errands, usage } from '../db/schema.ts';
-import { eraseEverything } from '../modules/account/erase.ts';
+import { eraseEverything, retryRemoteErase } from '../modules/account/erase.ts';
 import {
   checkAgain,
   disconnectSource,
@@ -200,6 +200,13 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     return c.json({ deleting: true }, 202);
   });
 
+  /** Try the Pinecone part of an erase again now (it also retries on its own). */
+  app.post('/account/erase/retry', async (c) => {
+    if (c.get('device').role !== 'owner') return c.json({ error: 'owner_only' }, 403);
+    const gw = await gateway(db, log).catch(() => null);
+    return c.json({ remotePending: await retryRemoteErase(db, gw) });
+  });
+
   app.post('/account/erase', async (c) => {
     if (c.get('device').role !== 'owner') return c.json({ error: 'owner_only' }, 403);
     const body = z
@@ -211,6 +218,8 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     const erased = await eraseEverything(db, config, gw);
     return c.json({
       erased,
+      // Memory on Pinecone not cleared yet: said plainly, retried until it is.
+      remotePending: erased.remotePending,
       kept: [
         'Your agent’s Sprite, its connectors and the accounts it is connected to',
         'This device and your other paired devices',

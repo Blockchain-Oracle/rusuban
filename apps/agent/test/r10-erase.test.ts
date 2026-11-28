@@ -71,3 +71,43 @@ test('erase removes the owner’s data and keeps the agent, its devices and its 
   assert.ok(!getSetting(env.db, 'owner.name'), 'personal settings gone');
   assert.equal(getSetting(env.db, 'owner.timezone.test'), 'kept', 'setup kept');
 });
+
+test('memory on Pinecone that fails to delete is owed, said, and cleared on a retry', async () => {
+  const { createGatewayClient } = await import('@rusuban/sprites');
+  const { remotePending, retryRemoteErase } = await import('../src/modules/account/erase.ts');
+  const { memories } = await import('../src/db/schema.ts');
+  const env = setup();
+  env.db
+    .insert(memories)
+    .values({ source: 'chat', fact: 'Dana is my accountant' } as never)
+    .run();
+  let pineconeUp = false;
+  const gw = createGatewayClient(
+    {
+      connections: [
+        {
+          provider: 'pinecone',
+          display_name: 'pinecone',
+          gateway_base_url: 'https://gw.test/p',
+          scopes: [],
+        },
+      ],
+    },
+    async () =>
+      pineconeUp ? new Response('{}', { status: 200 }) : new Response('down', { status: 500 }),
+  );
+  const erased = await eraseEverything(env.db, env.config, gw);
+  assert.deepEqual(erased.remotePending, ['chat'], 'not reported as erased while Pinecone failed');
+  assert.deepEqual(remotePending(env.db), ['chat'], 'owed, durably');
+  // Erasing again still knows what's owed (the local rows are already gone).
+  assert.deepEqual((await eraseEverything(env.db, env.config, gw)).remotePending, ['chat']);
+  pineconeUp = true;
+  assert.deepEqual(await retryRemoteErase(env.db, gw), [], 'cleared once Pinecone answers');
+  assert.deepEqual(remotePending(env.db), []);
+  // Without the gateway it can't tell: kept, never dropped.
+  env.db
+    .insert(memories)
+    .values({ source: 'gmail', fact: 'x' } as never)
+    .run();
+  assert.deepEqual((await eraseEverything(env.db, env.config, null)).remotePending, ['gmail']);
+});

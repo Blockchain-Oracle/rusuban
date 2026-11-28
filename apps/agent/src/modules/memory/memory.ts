@@ -167,6 +167,21 @@ export function knownSources(db: Db): string[] {
     .map((r) => r.source);
 }
 
+/**
+ * Clears one Pinecone namespace for good. `cleared` once Pinecone confirmed it (or it never
+ * existed), `none` when this agent has no Pinecone, `unknown` when it can't tell (no gateway).
+ * A failure throws: the caller keeps it to try again.
+ */
+export async function clearNamespace(
+  gw: GatewayClient | null,
+  namespace: string,
+): Promise<'cleared' | 'none' | 'unknown'> {
+  if (!gw) return 'unknown';
+  if (!usePinecone(gw)) return 'none';
+  await deleteVectors(gw, namespace, 'all');
+  return 'cleared';
+}
+
 /** Removes Pinecone records: some ids in a namespace, or the whole namespace. */
 async function deleteVectors(
   gw: GatewayClient | null,

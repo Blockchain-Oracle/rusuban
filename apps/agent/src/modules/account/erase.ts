@@ -6,7 +6,9 @@ import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
-import { setSetting } from '../../core/settings.ts';
+import { gateway } from '../../core/gateway.ts';
+import { getSetting, setSetting } from '../../core/settings.ts';
+import { onDrain } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import {
   activity,
@@ -41,7 +43,7 @@ import {
   watcherHits,
   watchers,
 } from '../../db/schema.ts';
-import { forgetSource, knownSources } from '../memory/memory.ts';
+import { clearNamespace, knownSources } from '../memory/memory.ts';
 import { ensureAgentThread } from '../notes/notes.ts';
 
 /**
@@ -67,6 +69,8 @@ export interface Erased {
   memories: number;
   jobs: number;
   cards: number;
+  /** Pinecone namespaces not cleared yet (retried on every drain). */
+  remotePending: string[];
 }
 
 export async function eraseEverything(
@@ -131,19 +135,64 @@ export async function eraseEverything(
       .where(inArray(outbox.status, ['queued']))
       .run();
     for (const k of PERSONAL_SETTINGS) setSetting(tx as unknown as Db, k, null);
+    // Owed in the same write as the local delete: what it remembered on Pinecone is cleared
+    // below and retried until Pinecone confirms, so a failure is never lost or reported done.
+    owe(tx as unknown as Db, sources);
   });
   for (const dir of ['calls', 'errands', 'measure'])
     rmSync(join(config.DATA_DIR, dir), { recursive: true, force: true });
-  // What it remembered also lives on Pinecone, one namespace per source.
-  for (const s of sources) await forgetSource(db, gw, s, 'you').catch(() => 0);
+  const remotePending = await retryRemoteErase(db, gw);
   ensureAgentThread(db);
   recordActivity(db, {
     kind: 'account_erased',
     title: 'Erased all data on this agent',
     startedBy: 'you',
-    outcome: 'done',
-    detail: { at: clock.now(), ...before },
+    // Not 'done' while Pinecone still holds what it remembered.
+    outcome: remotePending.length ? 'uncertain' : 'done',
+    detail: { at: clock.now(), ...before, remotePending },
   });
   appendEvent(db, GLOBAL_STREAM, 'erased', { at: clock.now() });
-  return before;
+  return { ...before, remotePending };
 }
+
+// ── Memory on Pinecone: owed until Pinecone confirms ───────────────────────
+
+const PENDING = 'erase.remotePending';
+
+/** Pinecone namespaces an erase still has to clear. */
+export function remotePending(db: Db): string[] {
+  return getSetting<string[]>(db, PENDING) ?? [];
+}
+
+function owe(db: Db, namespaces: string[]): void {
+  setSetting(db, PENDING, [...new Set([...remotePending(db), ...namespaces])]);
+}
+
+/**
+ * Tries each namespace still owed; keeps any that failed (or that can't be checked without the
+ * gateway) for the next try. Returns what is still owed.
+ */
+export async function retryRemoteErase(db: Db, gw: GatewayClient | null): Promise<string[]> {
+  const left: string[] = [];
+  for (const ns of remotePending(db)) {
+    const r = await clearNamespace(gw, ns).catch(() => 'failed' as const);
+    if (r === 'failed' || r === 'unknown') left.push(ns);
+  }
+  setSetting(db, PENDING, left);
+  return left;
+}
+
+// Every drain retries what's owed until it's gone.
+onDrain('erase.remote', async ({ db, log }) => {
+  if (!remotePending(db).length) return 0;
+  const gw = await gateway(db, log).catch(() => null);
+  const left = await retryRemoteErase(db, gw);
+  if (!left.length)
+    recordActivity(db, {
+      kind: 'account_erased_remote',
+      title: 'Finished erasing memory on Pinecone',
+      startedBy: 'system',
+      outcome: 'done',
+    });
+  return 1;
+});

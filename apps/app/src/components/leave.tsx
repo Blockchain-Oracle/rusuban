@@ -172,11 +172,41 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
 function EraseSheet({ onClose }: { onClose: () => void }) {
   const agent = useAgent();
   const [typed, setTyped] = useState('');
+  // Memory on Pinecone not cleared yet: said, never called erased (it retries on its own too).
+  const [pending, setPending] = useState<string[]>([]);
   const erase = useMutation({
     mutationFn: () =>
-      api(agent, '/api/account/erase', { method: 'POST', body: { confirm: 'erase' } }),
-    onSuccess: () => void queryClient.invalidateQueries(),
+      api<{ remotePending: string[] }>(agent, '/api/account/erase', {
+        method: 'POST',
+        body: { confirm: 'erase' },
+      }),
+    onSuccess: (r) => {
+      setPending(r.remotePending ?? []);
+      void queryClient.invalidateQueries();
+    },
   });
+  const retry = useMutation({
+    mutationFn: () =>
+      api<{ remotePending: string[] }>(agent, '/api/account/erase/retry', { method: 'POST' }),
+    onSuccess: (r) => setPending(r.remotePending ?? []),
+  });
+  if (erase.isSuccess && pending.length)
+    return (
+      <Frame onClose={onClose}>
+        <Head
+          title="Not fully erased yet"
+          line="Its memory on Pinecone isn't deleted yet. It keeps trying."
+        />
+        <View className="gap-2">
+          <Button size="lg" disabled={retry.isPending} onPress={() => retry.mutate()}>
+            <Text>{retry.isPending ? 'Trying…' : 'Try again'}</Text>
+          </Button>
+          <Button size="lg" variant="ghost" onPress={onClose}>
+            <Text>Close</Text>
+          </Button>
+        </View>
+      </Frame>
+    );
   if (erase.isSuccess)
     return (
       <Frame onClose={onClose}>
