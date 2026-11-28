@@ -90,3 +90,15 @@ export function useStartResearch() {
 
 /** A Box file opens in Box itself (the owner's own account), never through a shared link. */
 export const boxFileUrl = (id: string) => `https://app.box.com/file/${encodeURIComponent(id)}`;
+
+/** Runs a research that didn't finish again; resolves with the new research's id. */
+export function useRetryResearch() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ id: string }>(agent, `/api/research/${encodeURIComponent(id)}/retry`, {
+        method: 'POST',
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['research'] }),
+  });
+}

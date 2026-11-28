@@ -28,5 +28,21 @@ export function researchRoutes({ db, config, log }: Deps) {
     return c.json({ id }, 201);
   });
 
+  /** A research that didn't finish, run again: same question, same thread, a fresh page. */
+  app.post('/research/:id/retry', (c) => {
+    const r = getResearch(db, c.req.param('id'));
+    if (!r) return c.json({ error: 'not_found' }, 404);
+    if (r.status === 'running') return c.json({ error: 'still_running' }, 409);
+    if (listResearch(db, 20).filter((x) => x.status === 'running').length >= MAX_RUNNING)
+      return c.json({ error: 'busy' }, 429);
+    const id = startResearch(
+      db,
+      config,
+      { question: r.question, conversationId: r.conversationId },
+      log,
+    );
+    return c.json({ id }, 201);
+  });
+
   return app;
 }

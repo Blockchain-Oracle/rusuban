@@ -559,7 +559,11 @@ export function Thread({
                     {day}
                   </Text>
                 ) : null}
-                {noteOf(m) ? <NoteCard message={m} at={at} onAsk={ask} /> : <Message message={m} />}
+                {noteOf(m) ? (
+                  <NoteCard message={m} at={at} onAsk={ask} />
+                ) : (
+                  <Message message={m} at={at} />
+                )}
               </View>
             );
           })}
@@ -776,7 +780,7 @@ function useKeyboardUp(): boolean {
   return up;
 }
 
-function Message({ message: m }: { message: UIMessage }) {
+function Message({ message: m, at }: { message: UIMessage; at: number }) {
   if (metaKind(m) === 'event') {
     const data = (m.parts[0] as { data?: { title?: string; status?: string } } | undefined)?.data;
     return (
@@ -818,13 +822,19 @@ function Message({ message: m }: { message: UIMessage }) {
     const fileName =
       filePart?.data?.name ?? (m.metadata as { fileName?: string } | undefined)?.fileName;
     return (
-      <View className="max-w-[85%] gap-2 self-end rounded-[20px] rounded-br-[6px] bg-primary px-4 py-3">
-        {about ? <ItemChip itemId={about} tone="onPrimary" /> : null}
-        {filePart || fileName ? (
-          <FileChip name={fileName ?? 'A file'} pages={null} tone="onPrimary" />
-        ) : null}
-        <Text selectable className="text-[15px] leading-6 text-primary-ink">
-          {text}
+      <View className="max-w-[85%] gap-1 self-end">
+        <View className="gap-2 rounded-[20px] rounded-br-[6px] bg-primary px-4 py-3">
+          {about ? <ItemChip itemId={about} tone="onPrimary" /> : null}
+          {filePart || fileName ? (
+            <FileChip name={fileName ?? 'A file'} pages={null} tone="onPrimary" />
+          ) : null}
+          <Text selectable className="text-[15px] leading-6 text-primary-ink">
+            {text}
+          </Text>
+        </View>
+        <Text className="self-end pr-1 text-[11px] text-muted">
+          {metaKind(m) === 'voice' ? 'Said · ' : ''}
+          {clockTime(at)}
         </Text>
       </View>
     );
@@ -919,7 +929,7 @@ function Message({ message: m }: { message: UIMessage }) {
     .join('\n')
     .trim();
   return (
-    <AnswerFrame text={answer}>
+    <AnswerFrame text={answer} at={at}>
       <View className="max-w-[92%] gap-2 self-start">{blocks}</View>
     </AnswerFrame>
   );
@@ -929,10 +939,17 @@ function Message({ message: m }: { message: UIMessage }) {
  * An answer with its actions: on the web they appear while the pointer is over it (Copy), the
  * way chat apps do; on a phone the text is selectable and a long press copies.
  */
-function AnswerFrame({ text, children }: { text: string; children: ReactNode }) {
+function AnswerFrame({ text, at, children }: { text: string; at: number; children: ReactNode }) {
   const [hover, setHover] = useState(false);
   const [copied, setCopied] = useState(false);
-  if (Platform.OS !== 'web' || !text) return <>{children}</>;
+  // Every answer says when it came; on a phone the time sits under it (no hover there).
+  if (Platform.OS !== 'web' || !text)
+    return (
+      <View className="gap-1">
+        {children}
+        {text ? <Text className="pl-1 text-[11px] text-muted">{clockTime(at)}</Text> : null}
+      </View>
+    );
   const copy = () => {
     void navigator.clipboard
       ?.writeText(text)
@@ -951,11 +968,10 @@ function AnswerFrame({ text, children }: { text: string; children: ReactNode }) 
       className="gap-1"
     >
       {children}
-      <View
-        className="h-7 flex-row items-center gap-1"
-        style={{ opacity: hover || copied ? 1 : 0 }}
-      >
+      <View className="h-7 flex-row items-center gap-1">
+        <Text className="pl-1 pr-1 text-[11px] text-muted">{clockTime(at)}</Text>
         <Pressable
+          style={{ opacity: hover || copied ? 1 : 0 }}
           onPress={copy}
           accessibilityRole="button"
           accessibilityLabel="Copy the answer"
@@ -1132,4 +1148,11 @@ function InlineApproval({ id }: { id: string }) {
   const q = useApproval(id);
   if (!q.data) return <View className="h-24 rounded-card border border-line bg-surface" />;
   return <ApprovalCard approval={q.data} compact />;
+}
+
+/** "2:41 pm": the day is already marked above the messages. */
+function clockTime(at: number): string {
+  const d = new Date(at);
+  const h = d.getHours();
+  return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }

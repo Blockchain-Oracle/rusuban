@@ -2,10 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { type Href, router, usePathname } from 'expo-router';
 import {
-  Activity,
   ArrowUpRight,
   BookOpen,
-  Brain,
   Briefcase,
   CheckCircle2,
   ChevronLeft,
@@ -14,9 +12,8 @@ import {
   Inbox,
   MessageSquare,
   Plus,
-  Repeat,
   Search,
-  ShieldCheck,
+  Trash2,
   UserRound,
 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
@@ -25,6 +22,7 @@ import { AgentPill } from '@/components/agent-pill';
 import { Mark } from '@/components/brand/mark';
 import { DottedCanvas } from '@/components/canvas';
 import { ConnectSheet, type ConnectTarget } from '@/components/connect-sheet';
+import { DeleteThreadSheet } from '@/components/delete-thread';
 import { GetAppNudge } from '@/components/get-app';
 import { LogoTile } from '@/components/logo-tile';
 import { TrialPill } from '@/components/trial';
@@ -49,13 +47,6 @@ import { accountApps, useConnections } from '@/lib/you';
 /** Below this width (a phone browser) the sidebar gives way to a top bar and bottom tabs. */
 export const NARROW = 820;
 
-const YOU_LINKS: { href: Href; label: string; icon: typeof Home }[] = [
-  { href: '/you/activity', label: 'Activity', icon: Activity },
-  { href: '/you/routines', label: 'Routines', icon: Repeat },
-  { href: '/you/memory', label: 'Memory', icon: Brain },
-  { href: '/you/rules', label: 'Rules', icon: ShieldCheck },
-];
-
 /** Under the main nav: Threads, the You shortcuts, Docs, and your apps with their state. */
 
 /** How many recent threads the sidebar lists under Threads (the rest are a click away). */
@@ -75,6 +66,10 @@ export function SidebarExtras() {
   });
   const [connecting, setConnecting] = useState<ConnectTarget | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [hoveredThread, setHoveredThread] = useState<string | null>(null);
+  const [deletingThread, setDeletingThread] = useState<{ id: string; title: string | null } | null>(
+    null,
+  );
   const recent = (threads.data?.items ?? [])
     .filter((c) => c.id !== 'agent')
     .slice(0, SIDEBAR_THREADS);
@@ -126,6 +121,8 @@ export function SidebarExtras() {
               <Pressable
                 key={c.id}
                 onPress={() => router.navigate(`/chat/${c.id}`)}
+                onHoverIn={() => setHoveredThread(c.id)}
+                onHoverOut={() => setHoveredThread(null)}
                 accessibilityRole="link"
                 className={cn(
                   'flex-row items-center gap-2 rounded-lg px-3 py-1.5 web:transition-colors web:hover:bg-nav-hover',
@@ -139,6 +136,17 @@ export function SidebarExtras() {
                 >
                   {c.title ?? 'New thread'}
                 </Text>
+                {hoveredThread === c.id ? (
+                  <Pressable
+                    onPress={() => setDeletingThread({ id: c.id, title: c.title })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete ${c.title ?? 'this thread'}`}
+                    hitSlop={6}
+                    className="rounded-md p-0.5 web:hover:bg-danger/15"
+                  >
+                    <Trash2 size={13} color="#FF4A2A" />
+                  </Pressable>
+                ) : null}
               </Pressable>
             );
           })}
@@ -152,18 +160,7 @@ export function SidebarExtras() {
         <Plus size={13} color="#A3A3A3" />
         <Text className="text-[13.5px] text-muted">New thread</Text>
       </Pressable>
-      <Text className="px-3 text-[11px] uppercase tracking-[1.5px] text-muted">You</Text>
       <View className="gap-1">
-        {YOU_LINKS.map((l) => (
-          <Pressable
-            key={l.label}
-            onPress={() => router.push(l.href)}
-            className="flex-row items-center gap-3 rounded-xl px-3 py-2 web:transition-colors web:hover:bg-nav-hover"
-          >
-            <l.icon size={16} color="#A3A3A3" />
-            <Text className="text-[14px] text-muted">{l.label}</Text>
-          </Pressable>
-        ))}
         <Pressable
           onPress={() => openSite('/docs')}
           accessibilityRole="link"
@@ -245,6 +242,14 @@ export function SidebarExtras() {
         </>
       ) : null}
       <ConnectSheet target={connecting} onClose={() => setConnecting(null)} />
+      <DeleteThreadSheet
+        thread={deletingThread}
+        onClose={() => setDeletingThread(null)}
+        onDeleted={() => {
+          if (deletingThread && path === `/chat/${deletingThread.id}`) router.replace('/');
+          setDeletingThread(null);
+        }}
+      />
     </>
   );
 }
@@ -400,7 +405,13 @@ export function WebFrame({
                 return (
                   <Pressable
                     key={n.label}
-                    onPress={() => router.navigate(n.href)}
+                    // A section opens at its own page: You is the You page, not the last sub-page
+                    // (Activity) it was left on.
+                    onPress={() =>
+                      path !== n.href && path.startsWith(`${n.href as string}/`)
+                        ? router.replace(n.href)
+                        : router.navigate(n.href)
+                    }
                     accessibilityRole="link"
                     className={cn(
                       'flex-row items-center gap-3 rounded-xl px-3 py-2.5 web:transition-colors web:hover:bg-nav-hover',

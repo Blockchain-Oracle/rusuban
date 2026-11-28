@@ -1,6 +1,14 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowUpRight, BadgeCheck, FileText, Globe, GraduationCap, X } from 'lucide-react-native';
+import {
+  ArrowUpRight,
+  BadgeCheck,
+  FileText,
+  Globe,
+  GraduationCap,
+  RotateCcw,
+  X,
+} from 'lucide-react-native';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
@@ -12,6 +20,7 @@ import {
   type ResearchFinding,
   type ResearchSource,
   useResearch,
+  useRetryResearch,
   VIA,
 } from '@/lib/research';
 import { RequirePaired } from '@/lib/session';
@@ -65,6 +74,7 @@ function ResearchDetail() {
 }
 
 function Detail({ r }: { r: Research }) {
+  const retry = useRetryResearch();
   const byId = new Map(r.sources.map((s) => [s.id, s]));
   const read = r.sources.filter((s) => s.read);
   return (
@@ -77,6 +87,27 @@ function Detail({ r }: { r: Research }) {
         <View className="gap-1 rounded-tile bg-danger/10 px-4 py-3">
           <Text className="font-sans-medium text-[15px] text-ink">Couldn't finish this one</Text>
           {r.error ? <Text className="text-[14px] leading-5 text-muted">{r.error}</Text> : null}
+          <Pressable
+            onPress={() =>
+              retry.mutate(r.id, {
+                onSuccess: (n) =>
+                  router.replace({ pathname: '/research/[id]', params: { id: n.id } }),
+              })
+            }
+            disabled={retry.isPending}
+            accessibilityRole="button"
+            className="mt-2 flex-row items-center gap-1.5 self-start rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
+          >
+            <RotateCcw size={13} color="#FFFFFF" />
+            <Text className="font-sans-medium text-[13px] text-primary-ink">
+              {retry.isPending ? 'Starting…' : 'Try again'}
+            </Text>
+          </Pressable>
+          {retry.isError ? (
+            <Text className="text-[13px] text-danger">
+              Couldn't start it again. Try in a moment.
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
