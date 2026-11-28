@@ -31,6 +31,7 @@ import { getUpload, uploadText } from '../modules/uploads/uploads.ts';
 import { overLimit } from '../modules/usage/usage.ts';
 import { loadBrain, usageScope } from './models.ts';
 import { instructions } from './prompt.ts';
+import { repairStringifiedFields } from './repair.ts';
 import { buildTools, PROPOSE_TOOLS, READ_TOOLS } from './tools.ts';
 import { newDelimiter, wrapUntrusted } from './untrusted.ts';
 
@@ -514,6 +515,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
         tools,
         stopWhen: [proposalWaiting, isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,
+        repairToolCall: repairStringifiedFields,
       });
     let snapshot: UIMessage | undefined;
     let sawError = false;
