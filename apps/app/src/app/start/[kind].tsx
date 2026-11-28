@@ -15,7 +15,14 @@ import { RequirePaired } from '@/lib/session';
  */
 const KINDS: Record<
   string,
-  { label: string; title: [string, string]; icon: LucideIcon; hint: string; examples: string[]; lead: string }
+  {
+    label: string;
+    title: [string, string];
+    icon: LucideIcon;
+    hint: string;
+    examples: string[];
+    lead: string;
+  }
 > = {
   watch: {
     label: 'Watch something',
@@ -94,7 +101,8 @@ function Start({ k }: { k: (typeof KINDS)[string] & {} }) {
           <Icon size={19} color="#097BFF" />
         </View>
         <Text className="flex-1 font-sans-medium text-[24px] leading-8 text-muted">
-          {k.title[0]} <Text className="font-sans-medium text-[24px] leading-8 text-ink">{k.title[1]}</Text>
+          {k.title[0]}{' '}
+          <Text className="font-sans-medium text-[24px] leading-8 text-ink">{k.title[1]}</Text>
         </Text>
       </View>
       <Text className="text-[14px] leading-5 text-muted">{k.hint}</Text>
