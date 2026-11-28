@@ -106,6 +106,13 @@
       "when": 1795872204012,
       "tag": "0014_r10_call_follow_up",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1795876093931,
+      "tag": "0015_r10_tables",
+      "breakpoints": true
     }
   ]
 }

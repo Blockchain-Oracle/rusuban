@@ -24,6 +24,7 @@ import { jobRoutes } from './jobs.ts';
 import { moneyRoutes } from './money.ts';
 import { deviceView } from './pair.ts';
 import { researchRoutes } from './research.ts';
+import { tableRoutes } from './tables.ts';
 import { voiceApiRoutes } from './voice.ts';
 import { watcherRoutes } from './watchers.ts';
 import { youRoutes } from './you.ts';
@@ -232,6 +233,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', watcherRoutes(deps));
   app.route('/', errandRoutes(deps));
   app.route('/', jobRoutes(deps));
+  app.route('/', tableRoutes(deps));
   app.route('/', codeRoutes(deps));
   app.route('/', youRoutes(deps));
   app.route('/', appsRoutes(deps));

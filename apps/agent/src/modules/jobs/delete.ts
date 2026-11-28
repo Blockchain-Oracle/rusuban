@@ -23,6 +23,7 @@ import {
 } from '../../db/schema.ts';
 import { deleteRecording } from '../calls/follow-up.ts';
 import { forgetMemory } from '../memory/memory.ts';
+import { deleteTable, getTable } from '../tables/tables.ts';
 
 /**
  * Every job you can see you can delete (rule 7): research, calls, watchers, code tasks, live
@@ -31,7 +32,7 @@ import { forgetMemory } from '../memory/memory.ts';
  * remove it, because the connectors don't delete there.
  */
 
-export const JOB_KINDS = ['research', 'call', 'watcher', 'code', 'page', 'case'] as const;
+export const JOB_KINDS = ['research', 'call', 'watcher', 'code', 'page', 'case', 'table'] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export type Deleted =
@@ -146,6 +147,23 @@ async function remove(
       db.delete(appVersions).where(eq(appVersions.appId, id)).run();
       db.delete(miniApps).where(eq(miniApps.id, id)).run();
       return { deleted: true, title: `the live page "${a.title.slice(0, 80)}"`, kept: [] };
+    }
+    case 'table': {
+      const t = getTable(db, id);
+      if (!t) return gone;
+      deleteTable(db, id);
+      return {
+        deleted: true,
+        title: `the table "${t.title.slice(0, 80)}"`,
+        kept: [
+          ...(t.drive ? [`Its Sheet in your Drive stays: ${t.drive.link}`] : []),
+          ...(t.box
+            ? [
+                `Its copy in your Box stays: https://app.box.com/file/${t.box.xlsxFileId ?? t.box.csvFileId}`,
+              ]
+            : []),
+        ],
+      };
     }
     case 'case': {
       const k = db.select().from(cases).where(eq(cases.id, id)).get();

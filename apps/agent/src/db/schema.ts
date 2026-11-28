@@ -1097,3 +1097,49 @@ export const uploads = sqliteTable('uploads', {
   text: text('text'),
   createdAt: createdAt(),
 });
+
+// ── R10: tables you can see, keep and ask about ────────────────────────────
+
+export interface TableColumn {
+  key: string;
+  label: string;
+  type: 'text' | 'number' | 'money' | 'date';
+}
+export type TableRow = Record<string, string | number | null> & { _href?: string | null };
+export interface TableChart {
+  type: 'bar' | 'line';
+  /** The column along the bottom (a label or a date) and the one measured. */
+  x: string;
+  y: string;
+}
+
+export const dataTables = sqliteTable(
+  'tables',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id'),
+    title: text('title').notNull(),
+    /** A source read by code (modules/tables/sources.ts), or null for rows given once. */
+    source: text('source'),
+    columns: text('columns', { mode: 'json' }).$type<TableColumn[]>().notNull(),
+    rows: text('rows', { mode: 'json' }).$type<TableRow[]>().notNull(),
+    chart: text('chart', { mode: 'json' }).$type<TableChart | null>(),
+    /** More rows existed than are kept (the newest are). */
+    truncated: integer('truncated', { mode: 'boolean' }).notNull().default(false),
+    drive: text('drive', { mode: 'json' }).$type<{
+      link: string;
+      fileId: string | null;
+      at: number;
+    } | null>(),
+    /** Saved to Box: the CSV (read back later) and the XLSX people open. */
+    box: text('box', { mode: 'json' }).$type<{
+      csvFileId: string;
+      xlsxFileId: string | null;
+      at: number;
+    } | null>(),
+    refreshedAt: integer('refreshed_at').notNull().default(nowMs),
+    createdAt: createdAt(),
+    updatedAt: integer('updated_at').notNull().default(nowMs),
+  },
+  (t) => [index('tables_conversation_idx').on(t.conversationId, t.createdAt)],
+);

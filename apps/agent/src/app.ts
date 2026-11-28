@@ -11,6 +11,7 @@ import { hookRoutes } from './http/hooks.ts';
 import { internalRoutes } from './http/internal.ts';
 import { pairRoutes } from './http/pair.ts';
 import { publicRoutes } from './http/public.ts';
+import { tableDownloadRoutes } from './http/tables.ts';
 import { voiceBrainRoutes } from './http/voice.ts';
 import { activeShare } from './modules/apps/apps.ts';
 import { framed, SHARE_CSP } from './modules/apps/render.ts';
@@ -96,6 +97,8 @@ export function createApp(deps: Deps) {
   app.route('/pair', pairRoutes(deps));
   app.route('/api', apiRoutes(deps));
   app.route('/public', publicRoutes(deps));
+  // A table's download link (signed, ten minutes): what a phone opens in its browser.
+  app.route('/', tableDownloadRoutes(deps));
   app.route('/hooks', hookRoutes(deps));
   // ElevenLabs reaches the brain behind voice here (it proves itself with its secret).
   app.route('/voice', voiceBrainRoutes(deps));

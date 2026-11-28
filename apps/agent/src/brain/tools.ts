@@ -40,6 +40,7 @@ import { driveTools } from './tools-drive.ts';
 import { jobTools } from './tools-jobs.ts';
 import { linkedTools } from './tools-linked.ts';
 import { researchTools } from './tools-research.ts';
+import { tableTools } from './tools-tables.ts';
 import { threadTools } from './tools-threads.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
@@ -878,6 +879,7 @@ export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
     ...threadTools(scope),
     ...driveTools(scope),
     ...jobTools(scope),
+    ...tableTools(scope),
     ...proposeTools(scope),
   };
 }

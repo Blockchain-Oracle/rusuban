@@ -65,12 +65,17 @@ export async function uploadFile(
   gw: GatewayClient,
   parent: string,
   name: string,
-  content: string,
+  /** Text, or the bytes of a file (an XLSX). */
+  content: string | Uint8Array,
   type = 'text/plain',
 ): Promise<string | null> {
   const form = new FormData();
   form.append('attributes', JSON.stringify({ name, parent: { id: parent } }));
-  form.append('file', new Blob([content], { type }), name);
+  form.append(
+    'file',
+    new Blob([typeof content === 'string' ? content : Buffer.from(content)], { type }),
+    name,
+  );
   // Plain fetch, not json(): FormData must set its own multipart content type and boundary.
   const res = await gw.fetch('box', '/upload/files/content', {
     method: 'POST',

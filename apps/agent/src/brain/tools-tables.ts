@@ -1,0 +1,118 @@
+import { tool } from 'ai';
+import { z } from 'zod';
+import { TABLE_SOURCE_NAMES, TABLE_SOURCES } from '../modules/tables/sources.ts';
+import {
+  createTable,
+  getTable,
+  listTables,
+  MAX_INLINE_ROWS,
+  readFromBox,
+  summaryOf,
+  totals,
+} from '../modules/tables/tables.ts';
+import type { RunScope } from './tools.ts';
+
+/** Rows a tool answer carries (the card shows 5; read_table gives more). */
+const PREVIEW = 5;
+const READ_ROWS = 200;
+
+const column = z.object({
+  key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/),
+  label: z.string().min(1).max(60),
+  type: z.enum(['text', 'number', 'money', 'date']),
+});
+
+/**
+ * Tables in the thread: the owner asks to see, compare or total things and gets a table they
+ * can open, sort, chart and keep. From their own records the rows are read by code; the agent
+ * only types rows for things it put together itself (research findings, a list it made).
+ */
+export function tableTools(s: RunScope) {
+  return {
+    show_table: tool({
+      description: `Show the owner a table (with an optional chart) they can open, sort and save to Drive or Box. Use it when they ask to see, list, compare, chart or total things, or for a sheet of something. For their own records give a source and the rows are read for you (never type those numbers yourself): ${TABLE_SOURCE_NAMES.map((n) => `${n} = ${TABLE_SOURCES[n].label}`).join('; ')}. For something you put together yourself (research findings, a comparison), give columns and rows (at most ${MAX_INLINE_ROWS}). After it, say one line about what stands out; the table shows itself.`,
+      inputSchema: z.object({
+        title: z.string().min(2).max(120),
+        source: z.enum(TABLE_SOURCE_NAMES).optional(),
+        filter: z
+          .object({
+            status: z.string().max(40).optional(),
+            days: z.number().int().min(1).max(3_650).optional().describe('Only the last N days'),
+          })
+          .optional(),
+        columns: z.array(column).max(12).optional(),
+        rows: z
+          .array(z.record(z.string(), z.union([z.string().max(500), z.number(), z.null()])))
+          .max(MAX_INLINE_ROWS)
+          .optional(),
+        chart: z
+          .object({ type: z.enum(['bar', 'line']), x: z.string(), y: z.string() })
+          .optional()
+          .describe('A chart: x is the label or date column, y the number or money column'),
+      }),
+      execute: async ({ title, source, filter, columns, rows, chart }) => {
+        if (!source && !columns?.length)
+          return { shown: false, note: 'Give a source, or columns and rows.' };
+        const t = createTable(s.db, {
+          title,
+          conversationId: s.conversationId,
+          source: source ?? null,
+          filter,
+          columns,
+          rows,
+          chart: chart ?? null,
+        });
+        return {
+          shown: true,
+          tableId: t.id,
+          title: t.title,
+          summary: summaryOf(t),
+          columns: t.columns,
+          preview: t.rows.slice(0, PREVIEW),
+          rowCount: t.rows.length,
+          totals: totals(t),
+          chart: t.chart,
+        };
+      },
+    }),
+
+    read_table: tool({
+      description:
+        "Read a table the owner kept (from list_tables or a card in this chat): its rows and totals. from 'box' reads the copy saved in their Box (use it when they ask what the saved file says).",
+      inputSchema: z.object({
+        id: z.string().min(1).max(60),
+        from: z.enum(['here', 'box']).default('here'),
+      }),
+      execute: async ({ id, from }) => {
+        const t = getTable(s.db, id);
+        if (!t) return { found: false };
+        const rows = from === 'box' ? await readFromBox(s.gw, t) : t.rows;
+        return {
+          found: true,
+          title: t.title,
+          from,
+          columns: t.columns,
+          rows: rows.slice(0, READ_ROWS).map(({ _href, ...r }) => r),
+          rowCount: rows.length,
+          totals: totals({ columns: t.columns, rows }),
+          savedTo: { drive: t.drive?.link ?? null, box: Boolean(t.box) },
+        };
+      },
+    }),
+
+    list_tables: tool({
+      description: 'The tables the owner has, newest first, with where each was saved.',
+      inputSchema: z.object({}),
+      execute: async () => ({
+        tables: listTables(s.db, 30).map((t) => ({
+          id: t.id,
+          title: t.title,
+          rows: t.rows.length,
+          madeAt: new Date(t.createdAt).toISOString(),
+          drive: Boolean(t.drive),
+          box: Boolean(t.box),
+        })),
+      }),
+    }),
+  };
+}

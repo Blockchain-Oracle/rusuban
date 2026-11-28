@@ -132,6 +132,11 @@ export function toMinor(value: number, currency: string): number {
   return Math.round(value * (ZERO_DECIMAL.has(currency) ? 1 : 100));
 }
 
+/** Minor units to the amount people read (1800 → 18; ¥1000 stays 1000). */
+export function toMajor(minor: number, currency: string): number {
+  return ZERO_DECIMAL.has(currency) ? minor : minor / 100;
+}
+
 export function formatMoney(m: Money): string {
   const zero = ZERO_DECIMAL.has(m.currency);
   try {
