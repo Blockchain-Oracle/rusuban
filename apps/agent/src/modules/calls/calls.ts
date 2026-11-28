@@ -81,7 +81,9 @@ export async function draftCall(
         ]),
       )
       .all();
-    if (used.length >= TRIAL_CALLS) return { status: 'trial_limit' as const };
+    // Calls deleted after they rang still count: deleting one can't buy another.
+    const deleted = getSetting<number>(db, 'calls.deletedCounted') ?? 0;
+    if (used.length + deleted >= TRIAL_CALLS) return { status: 'trial_limit' as const };
   }
   const spec = actionKind('call.place');
   const callId = randomUUID();
