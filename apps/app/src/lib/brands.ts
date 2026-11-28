@@ -66,7 +66,11 @@ export function brandOf(item: Item): Brand {
   const root = rootOf(host);
   const base = label(root);
   const name = item.source === 'watcher' ? root : companyName(item.sender, base);
-  return { key: root, name, slug: SLUG_FOR[base] ?? base };
+  // One chip per company even when it mails from several domains (VTpass sends its codes from
+  // another one; X bills through Stripe): mail is keyed by the company's name.
+  const key =
+    item.source === 'watcher' || PERSONAL_MAIL.has(base) ? root : `co:${name.toLowerCase()}`;
+  return { key, name, slug: SLUG_FOR[base] ?? base };
 }
 
 /** Mail services where the address is a person's own, not a company's. */
@@ -92,12 +96,14 @@ const PERSONAL_MAIL = new Set([
 export function companyName(sender: string | null | undefined, base: string): string {
   const who = (sender ?? '').trim();
   if (PERSONAL_MAIL.has(base)) return who || titleCase(base);
+  // Every word of the sender's name that is part of the domain, in order: "Product Hunt" on
+  // producthunt.com stays "Product Hunt", "Bella from Bolt" on bolt.eu is "Bolt".
   const own = who
     .split(/[\s,·|()-]+/)
-    .find(
+    .filter(
       (t) => t.length >= 3 && (base.includes(t.toLowerCase()) || t.toLowerCase().includes(base)),
     );
-  if (own) return own;
+  if (own.length) return own.join(' ');
   // A one-word sender is a brand name on a mail domain of its own ("VTpass" on rechargewebsite.net).
   if (who && !/\s/.test(who) && who.length <= 16) return who;
   return titleCase(base);
