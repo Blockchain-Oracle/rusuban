@@ -3,22 +3,31 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../../db/client.ts';
 import {
   activity,
+  approvals,
   calls,
   cases,
   codeTasks,
   conversations,
+  dataTables,
   errands,
   items,
   memories,
   messages,
   miniApps,
+  paperFolders,
+  papers,
+  payments,
+  research,
   routines,
+  rules,
   watchers,
 } from '../../db/schema.ts';
+import { formatMoney } from '../money/amount.ts';
 
 /**
  * Search ⌘K: one box over threads, items, jobs (cases, calls, errands, watchers,
- * code tasks, mini-apps), routines, memory and activity. Every word must appear (in any of a
+ * code tasks, mini-apps, research), cards waiting for you, payments, rules, tables, Papers,
+ * routines, memory and activity. Every word must appear (in any of a
  * row's fields), matched as a substring, so "spot" finds Spotify; the data is small, so a scan
  * with a cap per kind is fast and needs no index to keep in step.
  */
@@ -35,7 +44,14 @@ export interface SearchHit {
     | 'app'
     | 'routine'
     | 'memory'
-    | 'activity';
+    | 'activity'
+    | 'research'
+    | 'card'
+    | 'payment'
+    | 'rule'
+    | 'table'
+    | 'folder'
+    | 'paper';
   id: string;
   title: string;
   sub: string | null;
@@ -276,6 +292,121 @@ export function search(db: Db, q: string): SearchHit[] {
       sub: r.basis,
       at: r.at,
       href: `/you/activity?q=${encodeURIComponent(q.slice(0, 60))}`,
+    });
+
+  for (const r of db
+    .select()
+    .from(research)
+    .where(allWords(ws, [research.question, sql`${research.brief}`]))
+    .orderBy(desc(research.createdAt))
+    .limit(PER_KIND)
+    .all())
+    hits.push({
+      kind: 'research',
+      id: r.id,
+      title: r.question,
+      sub: (r.brief as { answer?: string } | null)?.answer?.slice(0, 120) ?? null,
+      at: r.createdAt,
+      href: `/research/${r.id}`,
+    });
+
+  // Cards still waiting for the owner (decided ones live in Activity).
+  for (const r of db
+    .select()
+    .from(approvals)
+    .where(and(eq(approvals.status, 'pending'), allWords(ws, [sql`${approvals.preview}`])))
+    .orderBy(desc(approvals.createdAt))
+    .limit(PER_KIND)
+    .all()) {
+    const p = r.preview as { title?: string; fields?: { value: string }[] };
+    hits.push({
+      kind: 'card',
+      id: r.id,
+      title: p.title ?? 'A card waiting for your OK',
+      sub: p.fields?.[0]?.value ?? null,
+      at: r.createdAt,
+      href: `/approval/${r.id}`,
+    });
+  }
+
+  for (const r of db
+    .select()
+    .from(payments)
+    .where(allWords(ws, [payments.merchant, payments.product]))
+    .orderBy(desc(payments.occurredAt))
+    .limit(PER_KIND)
+    .all())
+    hits.push({
+      kind: 'payment',
+      id: r.id,
+      title: r.product ? `${r.merchant} · ${r.product}` : r.merchant,
+      sub: formatMoney({ minor: r.amountMinor, currency: r.currency }, { narrow: true }),
+      at: r.occurredAt,
+      href: '/jobs/money',
+    });
+
+  for (const r of db
+    .select()
+    .from(rules)
+    .where(and(isNull(rules.revokedAt), allWords(ws, [rules.kind, rules.target, rules.note])))
+    .orderBy(desc(rules.createdAt))
+    .limit(PER_KIND)
+    .all())
+    hits.push({
+      kind: 'rule',
+      id: String(r.id),
+      title: `${r.effect === 'allow' ? 'Allowed' : r.effect === 'deny' ? 'Never' : 'Always asks'}: ${r.kind}${r.target === '*' ? '' : ` · ${r.target}`}`,
+      sub: r.note,
+      at: r.createdAt,
+      href: '/you/rules',
+    });
+
+  for (const r of db
+    .select()
+    .from(dataTables)
+    .where(allWords(ws, [dataTables.title]))
+    .orderBy(desc(dataTables.createdAt))
+    .limit(PER_KIND)
+    .all())
+    hits.push({
+      kind: 'table',
+      id: r.id,
+      title: r.title,
+      sub: `${r.rows.length} rows`,
+      at: r.createdAt,
+      href: `/table/${r.id}`,
+    });
+
+  for (const r of db
+    .select()
+    .from(paperFolders)
+    .where(allWords(ws, [paperFolders.name]))
+    .orderBy(desc(paperFolders.updatedAt))
+    .limit(PER_KIND)
+    .all())
+    hits.push({
+      kind: 'folder',
+      id: r.id,
+      title: r.name,
+      sub: 'Papers folder',
+      at: r.updatedAt,
+      href: `/papers/${r.id}`,
+    });
+
+  for (const r of db
+    .select()
+    .from(papers)
+    .where(allWords(ws, [papers.title, papers.authors, papers.doi]))
+    .orderBy(desc(papers.createdAt))
+    .limit(PER_KIND)
+    .all())
+    hits.push({
+      kind: 'paper',
+      id: r.id,
+      title: r.title,
+      sub: [r.year, r.authors].filter(Boolean).join(' · ') || null,
+      at: r.createdAt,
+      href: r.status === 'ready' ? `/paper/${r.id}` : `/papers/${r.folderId}`,
     });
 
   return hits;
