@@ -124,6 +124,31 @@ export function stop(id: string): void {
   running.delete(id);
 }
 
+/**
+ * The owner deletes their Cloud agent (trial or kept): it stops at once and can't start again,
+ * its folder goes, its email no longer signs in, codes waiting for it are void, and its connected
+ * apps are deleted at Composio by the sweep (retried until done). The record stays, emptied, so
+ * every device can learn it's gone.
+ */
+export function deleteWorkspace(cfg: HubConfig, store: Store, ws: Workspace): void {
+  const now = Date.now();
+  ws.deleting = ws.deleting ?? now;
+  ws.expiredAt = ws.expiredAt ?? now;
+  if (ws.appsForgotten === undefined || ws.appsForgotten === true) ws.appsForgotten = false;
+  // The agent asked for this mid-request (the app is waiting on its answer): it stops a moment
+  // later. From now the proxy refuses everything new; the sweep finishes it after a restart.
+  setTimeout(() => {
+    stop(ws.id);
+    rmSync(folderOf(cfg, ws.id), { recursive: true, force: true });
+  }, 3_000);
+  for (const [email, entry] of Object.entries(store.state.directory))
+    if (entry.kind === 'workspace' && entry.id === ws.id) delete store.state.directory[email];
+  for (const [key, code] of Object.entries(store.state.codes))
+    if (code.workspaceId === ws.id) delete store.state.codes[key];
+  ws.email = null;
+  store.save();
+}
+
 /** Restarts a workspace so it picks up new settings (a trial kept). */
 export async function restart(cfg: HubConfig, store: Store, ws: Workspace): Promise<number> {
   // A start still in progress settles first (a warm workspace may be mid-boot when claimed).
@@ -175,6 +200,15 @@ export function sweep(cfg: HubConfig, store: Store): void {
       ws.appsForgotten = false;
       changed = true;
       continue;
+    }
+    // A deletion is finished once its Composio accounts are gone too: then the app says "gone".
+    if (ws.deleting && now - ws.deleting > 10_000 && running.has(ws.id)) {
+      stop(ws.id);
+      rmSync(folderOf(cfg, ws.id), { recursive: true, force: true });
+    }
+    if (ws.deleting && ws.appsForgotten && !ws.deletedAt) {
+      ws.deletedAt = now;
+      changed = true;
     }
     // Its connected apps (Notion, Outlook…) are deleted at Composio too, retried until done.
     if (ws.expiredAt && ws.appsForgotten === false && !forgetting.has(ws.id)) {

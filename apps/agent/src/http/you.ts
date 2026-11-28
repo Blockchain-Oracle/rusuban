@@ -11,11 +11,13 @@ import { recordActivity } from '../core/activity.ts';
 import { clock } from '../core/clock.ts';
 import { gateway } from '../core/gateway.ts';
 import { localParts, ownerZone } from '../core/localtime.ts';
+import { isCloud } from '../core/mode.ts';
 import { quietHours, quietUntil, setQuietHours } from '../core/quiet.ts';
 import { checkpointNow, checkpoints, startRewind } from '../core/rewind.ts';
 import { getSetting, setSetting } from '../core/settings.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import { activity, calls, errands, usage } from '../db/schema.ts';
+import { eraseEverything } from '../modules/account/erase.ts';
 import {
   checkAgain,
   disconnectSource,
@@ -172,6 +174,53 @@ export function youRoutes({ db, config, log, worker }: Deps) {
   });
 
   // ── Settings ──────────────────────────────────────────────────────────────
+  /**
+   * Leave (You → Settings). On Rusuban Cloud: delete this agent and everything it kept — the hub
+   * stops it, deletes its folder, its sign-in and its connected apps (the app waits for "gone").
+   * On your own agent: erase all data; the Sprite, its connectors and this device stay, and the
+   * answer says so. Only the owner, with the word typed to confirm.
+   */
+  app.post('/account/delete', async (c) => {
+    if (c.get('device').role !== 'owner') return c.json({ error: 'owner_only' }, 403);
+    const body = z
+      .object({ confirm: z.literal('delete') })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'confirm' }, 400);
+    if (!isCloud() || !config.HUB_URL || !config.HUB_SECRET || !config.WORKSPACE_ID)
+      return c.json({ error: 'own_agent' }, 400);
+    const res = await fetch(
+      `${config.HUB_URL}/w/${encodeURIComponent(config.WORKSPACE_ID)}/_hub/delete`,
+      {
+        method: 'POST',
+        headers: { 'x-workspace-secret': config.HUB_SECRET },
+        signal: AbortSignal.timeout(15_000),
+      },
+    ).catch(() => null);
+    if (!res?.ok) return c.json({ error: 'hub_unreachable' }, 502);
+    return c.json({ deleting: true }, 202);
+  });
+
+  app.post('/account/erase', async (c) => {
+    if (c.get('device').role !== 'owner') return c.json({ error: 'owner_only' }, 403);
+    const body = z
+      .object({ confirm: z.literal('erase') })
+      .safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'confirm' }, 400);
+    if (isCloud()) return c.json({ error: 'cloud' }, 400);
+    const gw = await gateway(db, log).catch(() => null);
+    const erased = await eraseEverything(db, config, gw);
+    return c.json({
+      erased,
+      kept: [
+        'Your agent’s Sprite, its connectors and the accounts it is connected to',
+        'This device and your other paired devices',
+        'Settings like your time zone, and this month’s usage',
+        'The record of what was already sent, so nothing is ever sent twice',
+        'Copies outside the agent: the Box ledger, Rewind checkpoints, files saved to Drive or Box',
+      ],
+    });
+  });
+
   app.get('/settings', (c) => {
     const overrides =
       getSetting<Record<string, { brain?: string; fast?: string }>>(db, 'models') ?? {};

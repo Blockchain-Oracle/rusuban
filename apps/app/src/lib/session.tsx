@@ -80,7 +80,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await secure.set(KEY_ROLE, me.device.role);
       } catch (err) {
         // Revoked or unknown token: back to pairing. Offline or asleep: keep the cached session.
-        if (err instanceof ApiError && err.status === 401) await signOut();
+        // Revoked, or the Cloud agent was deleted (410 "deleted"): this device signs out too.
+        if (
+          err instanceof ApiError &&
+          (err.status === 401 || (err.status === 410 && err.code === 'deleted'))
+        )
+          await signOut();
       }
     })();
   }, [signOut]);

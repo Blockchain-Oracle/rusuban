@@ -30,6 +30,12 @@ export interface Workspace {
   expiredAt?: number;
   /** false once expired until its Composio accounts are deleted; true after. */
   appsForgotten?: boolean;
+  /**
+   * The owner asked to delete it (Settings): from this moment nothing runs and nobody signs in;
+   * `deletedAt` is set once everything is gone, its Composio accounts included.
+   */
+  deleting?: number;
+  deletedAt?: number;
 }
 
 /** Who an email signs in to: a Cloud workspace, or an agent on its own Sprite. */

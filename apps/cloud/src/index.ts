@@ -9,6 +9,7 @@ import { CLOUD, loadConfig } from './config.ts';
 import { ensureTryInbox, routeTryInbox, sendMail } from './mail.ts';
 import { normalEmail, Store, type Workspace } from './store.ts';
 import {
+  deleteWorkspace,
   ensureRunning,
   internal,
   isRunning,
@@ -84,6 +85,8 @@ const liveTrials = () =>
   Object.values(store.state.workspaces).filter((w) => w.kind === 'trial' && !w.expiredAt).length;
 const info = (ws: Workspace) => ({
   id: ws.id,
+  deleting: Boolean(ws.deleting) && !ws.deletedAt,
+  deleted: Boolean(ws.deletedAt),
   kind: ws.kind === 'kept' ? 'kept' : 'trial',
   endsAt: ws.kind === 'kept' ? null : ws.endsAt,
   ended: Boolean(ws.expiredAt) || Boolean(ws.endsAt && ws.endsAt < Date.now()),
@@ -396,10 +399,31 @@ const ended = (c: Context<Env>) =>
       : '',
   });
 
+/**
+ * The owner deleted their Cloud agent (You → Settings): asked by the agent itself with this
+ * workspace's own secret. Everything stops at once; "deleted" follows once Composio is done.
+ */
+app.post('/w/:id/_hub/delete', (c) => {
+  const ws = store.workspace(c.req.param('id'));
+  if (!ws || ws.kind === 'warm') return c.json({ error: 'not_found' }, 404);
+  if (!same(c.req.header('x-workspace-secret') ?? '', ws.secret))
+    return c.json({ error: 'forbidden' }, 403);
+  deleteWorkspace(cfg, store, ws);
+  log(`[delete] ${ws.id}: deleting`);
+  return c.json(info(ws), 202);
+});
+
 app.all('/w/:id/*', async (c) => {
   const id = c.req.param('id');
   const ws = store.workspace(id);
   if (!ws || ws.kind === 'warm') return c.json({ error: 'not_found' }, 404);
+  // Deleted (or being deleted): never woken again; every device signs out on this answer.
+  if (ws.deleting)
+    return c.json({ error: 'deleted' }, 410, {
+      'access-control-allow-origin': cfg.WEB_ORIGINS.includes(c.req.header('origin') ?? '')
+        ? (c.req.header('origin') as string)
+        : '',
+    });
   if (ws.expiredAt || (ws.endsAt && ws.endsAt < Date.now())) return ended(c);
   const url = new URL(c.req.url);
   const raw = url.pathname.slice(`/w/${id}`.length) || '/';

@@ -1,4 +1,4 @@
-import { type Href, router } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, Eye, QrCode, Terminal } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AuthFrame } from '@/components/auth-frame';
@@ -59,8 +59,17 @@ const DOORS: {
  * one up; and sign in with email to an agent you already have.
  */
 export default function Welcome() {
+  // Just deleted their Cloud agent (You → Settings → Leave): say so, once, plainly.
+  const { gone } = useLocalSearchParams<{ gone?: string }>();
   return (
     <AuthFrame>
+      {gone ? (
+        <View className="rounded-[16px] border border-line bg-surface px-4 py-3">
+          <Text className="text-[14px] leading-5 text-ink">
+            Your agent and everything it kept are gone.
+          </Text>
+        </View>
+      ) : null}
       <View className="gap-3">
         <Text className="font-sans-medium text-[34px] leading-[40px] text-muted">
           Your own agent,{'\n'}

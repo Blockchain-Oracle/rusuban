@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { LeaveSection } from '@/components/leave';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill, Segmented, SwitchRow } from '@/components/you-ui';
@@ -229,6 +230,7 @@ export default function SettingsScreen() {
               </View>
             ) : null}
           </Card>
+          <LeaveSection />
           <Text className="text-center text-[12px] text-muted">Rusuban {s.version}</Text>
         </>
       ) : null}

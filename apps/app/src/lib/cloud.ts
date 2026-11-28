@@ -26,6 +26,9 @@ export interface WorkspaceInfo {
   tryInbox: string | null;
   tryCode: string;
   email: string | null;
+  /** Deleted from Settings: being deleted, or gone (its apps at Composio too). */
+  deleting?: boolean;
+  deleted?: boolean;
 }
 
 export const startTrial = () =>
