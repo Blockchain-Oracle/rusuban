@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn';
 import { groupItems, type Item, useBulkItems } from '@/lib/items';
 import { useAgent } from '@/lib/session';
 
-type Bucket = 'needs_you' | 'can_wait' | 'ignore';
+type Bucket = 'needs_you' | 'waiting' | 'can_wait' | 'ignore';
 
 /** How long "Undo" stays after Clear all. */
 const UNDO_MS = 6_000;
@@ -26,6 +26,12 @@ const TABS: { bucket: Bucket; label: string; empty: string }[] = [
     bucket: 'needs_you',
     label: 'Needs you',
     empty: 'Nothing needs you right now. New things land here and in your thread.',
+  },
+  {
+    bucket: 'waiting',
+    label: 'Waiting',
+    empty:
+      'Nobody owes you an answer. Mail you sent that asked for something lands here when 3 days pass without a reply.',
   },
   {
     bucket: 'can_wait',
@@ -48,7 +54,7 @@ function useBucket(bucket: Bucket) {
 }
 
 /**
- * Everything the agent read, from every app: Needs you · Later · Filed, each row with the one
+ * Everything the agent read, from every app: Needs you · Waiting · Later · Filed, each row with the one
  * line on why it landed there. Nothing it reads is hidden.
  */
 export default function Inbox() {
@@ -57,6 +63,7 @@ export default function Inbox() {
   const [source, setSource] = useState<string | null>(null);
   const buckets = {
     needs_you: useBucket('needs_you'),
+    waiting: useBucket('waiting'),
     can_wait: useBucket('can_wait'),
     ignore: useBucket('ignore'),
   };

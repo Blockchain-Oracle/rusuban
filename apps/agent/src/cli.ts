@@ -146,6 +146,20 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`${open.length} needs-you items: ${stay} stay, ${open.length - stay} move.`);
     return 0;
   }
+  if (command === 'waiting-check') {
+    // One Awaiting-reply pass, printed. Writes items: run it on a copy (DATA_DIR=/tmp/copy).
+    const { checkWaiting } = await import('./modules/items/waiting.ts');
+    const { waitingItems } = await import('./modules/items/store.ts');
+    const gw = await gateway(db, console.log);
+    if (!gw?.has('composio')) {
+      console.error('no Composio connector');
+      return 1;
+    }
+    console.log(await checkWaiting(db, gw, config, console.log));
+    for (const w of waitingItems(db))
+      console.log(`WAITING  ${w.sender} <${w.senderAddress}> | ${w.title.slice(0, 60)} | ${w.why}`);
+    return 0;
+  }
   if (command === 'measure-writers') {
     const { measureWriters } = await import('./modules/notes/measure.ts');
     const models = flag('--models')

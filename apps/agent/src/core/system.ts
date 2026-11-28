@@ -12,6 +12,7 @@ import '../modules/items/prep.ts';
 import '../modules/items/slack.ts';
 import '../modules/items/sources.ts';
 import '../modules/items/triage.ts';
+import '../modules/items/waiting.ts';
 import '../modules/money/scan.ts';
 import '../modules/visitors/visitors.ts';
 import '../modules/watchers/watchers.ts';

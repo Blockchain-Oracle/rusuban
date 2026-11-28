@@ -17,6 +17,7 @@ import {
   pollStatuses,
   setItemState,
   upcomingEvents,
+  waitingItems,
 } from '../modules/items/store.ts';
 import { learnSender } from '../modules/items/triage.ts';
 import { preparing } from '../modules/notes/prep.ts';
@@ -47,8 +48,9 @@ export function itemRoutes({ db, config }: Deps) {
 
   app.get('/items', (c) => {
     const asked = c.req.query('bucket');
-    const bucket = asked === 'can_wait' || asked === 'ignore' ? asked : 'needs_you';
     const limit = Math.min(Number(c.req.query('limit')) || LIST_DEFAULT, INBOX_MAX);
+    if (asked === 'waiting') return c.json({ items: waitingItems(db, limit) });
+    const bucket = asked === 'can_wait' || asked === 'ignore' ? asked : 'needs_you';
     return c.json({ items: openItems(db, bucket, limit) });
   });
 

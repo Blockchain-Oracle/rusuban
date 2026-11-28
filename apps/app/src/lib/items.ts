@@ -267,7 +267,7 @@ export const summaryOf = (i: Item): string | null =>
  * the item attached and, for most, the request already sent (by key: the URL never carries free
  * text); call and watch leave the words in the composer to finish. The rest act on the item.
  */
-export type ChatKey = 'reply' | 'schedule' | 'research' | 'brief' | 'call' | 'watch';
+export type ChatKey = 'reply' | 'follow_up' | 'schedule' | 'research' | 'brief' | 'call' | 'watch';
 export type Suggestion =
   | { label: string; kind: 'chat'; key: ChatKey }
   | { label: string; kind: 'snooze' }
@@ -276,6 +276,11 @@ export type Suggestion =
 /** What each chat step says about the attached item, and whether it is sent at once. */
 export const CHAT_STEP: Record<ChatKey, { text: (i: Item) => string; send: boolean }> = {
   reply: { text: () => 'Write a reply to this for me.', send: true },
+  follow_up: {
+    text: (i) =>
+      `${i.sender ?? 'They'} hasn't answered this. Write a short, friendly follow-up in the same thread for me.`,
+    send: true,
+  },
   schedule: { text: () => 'Put this on my calendar.', send: true },
   research: { text: () => 'Look into this and tell me what matters.', send: true },
   brief: { text: (i) => startPrompt(i), send: true },
@@ -285,6 +290,8 @@ export const CHAT_STEP: Record<ChatKey, { text: (i: Item) => string; send: boole
 
 export function suggestionFor(i: Item): Suggestion {
   const next = typeof i.triage?.next === 'string' ? i.triage.next : null;
+  // Mail the owner sent that nobody answered: the one step is a follow-up.
+  if (i.detail.waiting) return { label: 'Write a follow-up', kind: 'chat', key: 'follow_up' };
   if (canReply(i) && (!next || next === 'reply' || next === 'ask'))
     return { label: 'Write a reply', kind: 'chat', key: 'reply' };
   if (next === 'schedule') return { label: 'Add it to my calendar', kind: 'chat', key: 'schedule' };

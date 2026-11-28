@@ -7,6 +7,7 @@ import {
   Check,
   Clock3,
   Eye,
+  Forward,
   MessageSquare,
   Phone,
   Reply,
@@ -37,6 +38,7 @@ export function StepIcon({ s, size }: { s: Suggestion; size: number }) {
         ? Check
         : {
             reply: Reply,
+            follow_up: Forward,
             schedule: CalendarPlus,
             research: Search,
             call: Phone,

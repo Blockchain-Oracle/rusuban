@@ -86,9 +86,27 @@ export function openItems(db: Db, bucket: Item['bucket'], limit = 50): Item[] {
           and(eq(items.status, 'snoozed'), lte(items.snoozedUntil, now)),
           and(eq(items.status, 'hidden'), lte(items.hiddenUntil, now)),
         ),
+        // Mail the owner is waiting on has its own tab.
+        sql`coalesce(json_extract(${items.detail}, '$.waiting'), 0) = 0`,
       ),
     )
     .orderBy(desc(items.urgency), desc(items.occurredAt))
+    .limit(limit)
+    .all();
+}
+
+/** Mail the owner sent that nobody answered yet, oldest first (Inbox → Waiting). */
+export function waitingItems(db: Db, limit = 50): Item[] {
+  return db
+    .select()
+    .from(items)
+    .where(
+      and(
+        eq(items.status, 'open'),
+        sql`coalesce(json_extract(${items.detail}, '$.waiting'), 0) = 1`,
+      ),
+    )
+    .orderBy(items.occurredAt)
     .limit(limit)
     .all();
 }

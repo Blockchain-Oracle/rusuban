@@ -12,7 +12,7 @@ import { briefs } from '../../db/schema.ts';
 import { formatMoney } from '../money/amount.ts';
 import { moneySummary } from '../money/cases.ts';
 import { reportJob, retractTodaysBriefNotes } from '../notes/notes.ts';
-import { getItem, openItems, pollStatuses, upcomingEvents } from './store.ts';
+import { getItem, openItems, pollStatuses, upcomingEvents, waitingItems } from './store.ts';
 
 /** "₦7,353 + $1 owed to you" for the brief push. */
 function moneyLine(open: Record<string, number>): string {
@@ -48,6 +48,8 @@ export interface BriefBody {
   couldntCheck: { source: string; reason: string }[];
   /** Open money-back cases and what they add up to, per currency (minor units). */
   money: { openCount: number; open: Record<string, number> };
+  /** Mail the owner sent that nobody answered, oldest first. */
+  waiting?: string[];
 }
 
 export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
@@ -80,6 +82,7 @@ export function buildBrief(db: Db, tz: string, now = clock.now()): BriefBody {
     today,
     couldntCheck,
     money: { openCount, open },
+    waiting: waitingItems(db, 20).map((i) => i.id),
   };
 }
 
@@ -142,6 +145,18 @@ onTimer('brief.daily', async (_t, { db, config }) => {
   return nextLocalTime(time, tz);
 });
 
+/** "2 people haven't answered you yet; the longest wait is Faith's (6 days)." */
+function waitingLine(db: Db, body: BriefBody): string {
+  const ids = body.waiting ?? [];
+  if (!ids.length) return '';
+  const oldest = getItem(db, ids[0] ?? '');
+  const days = oldest ? Math.floor((clock.now() - oldest.occurredAt) / MS.day) : 0;
+  const who = oldest?.sender ?? 'someone';
+  return ids.length === 1
+    ? `${who} hasn't answered you yet (${days} days).`
+    : `${ids.length} people haven't answered you yet; the longest wait is ${who}'s (${days} days).`;
+}
+
 /** The brief's note text: what needs the owner, by name (each once), then the day. */
 function briefLines(db: Db, body: BriefBody, lead = 'Good morning.'): string {
   const n = body.needsYou.length;
@@ -158,6 +173,7 @@ function briefLines(db: Db, body: BriefBody, lead = 'Good morning.'): string {
     n
       ? `${lead} ${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you${top.length ? `: ${top.join('; ')}` : ''}.`
       : `${lead} Nothing needs you right now.`,
+    waitingLine(db, body),
     body.today.length
       ? `${body.today.length} on your calendar today, first: ${body.today[0]?.title}.`
       : 'Your calendar is clear today.',

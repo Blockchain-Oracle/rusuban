@@ -376,6 +376,8 @@ const senderKey = (i: Pick<Item, 'source' | 'senderAddress'>) =>
     : null;
 
 export function learnSender(db: Db, item: Item, bucket: ItemBucket): void {
+  // A waiting item's "sender" is the person the owner wrote to: nothing to learn about them.
+  if ((item.detail as { waiting?: boolean }).waiting) return;
   const key = senderKey(item);
   if (!key) return;
   const all = { ...(getSetting<LearnedSenders>(db, SENDER_SETTING) ?? {}) };

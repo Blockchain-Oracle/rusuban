@@ -144,7 +144,10 @@ function Detail({ item }: { item: Item }) {
   const done = (a: Parameters<typeof act.mutate>[0]) => act.mutate(a, { onSuccess: close });
   const { suggestion, run } = useItemStep([item]);
   const summary = summaryOf(item);
-  const chip = BUCKET_CHIP[item.bucket];
+  const waiting = Boolean((item.detail as { waiting?: boolean }).waiting);
+  const chip = waiting
+    ? { label: 'Waiting on them', className: 'bg-tab-card' }
+    : BUCKET_CHIP[item.bucket];
   // Plain-text mail often carries runs of blank lines; keep at most one empty line between.
   const text = (item.source === 'calendar' ? d.description : (d.text ?? item.preview))
     ?.replace(/[ \t]+\n/g, '\n')
@@ -187,7 +190,7 @@ function Detail({ item }: { item: Item }) {
 
       <View className="gap-3">
         {item.sender ? (
-          <Row label={item.source === 'calendar' ? 'Organizer' : 'From'}>
+          <Row label={item.source === 'calendar' ? 'Organizer' : waiting ? 'To' : 'From'}>
             <Text className="text-[14px] text-ink" numberOfLines={1}>
               {item.sender}
               {item.senderAddress && item.senderAddress !== item.sender ? (
@@ -196,7 +199,7 @@ function Detail({ item }: { item: Item }) {
             </Text>
           </Row>
         ) : null}
-        <Row label={item.source === 'calendar' ? 'When' : 'Received'}>
+        <Row label={item.source === 'calendar' ? 'When' : waiting ? 'You wrote' : 'Received'}>
           <Text className="text-[14px] text-ink">
             {new Date(d.start ?? item.occurredAt).toLocaleString(undefined, {
               weekday: 'short',
