@@ -1,4 +1,4 @@
-import { Check, Inbox, MessageSquare, Plug, ShieldCheck, X } from 'lucide-react-native';
+import { AudioLines, Check, Inbox, MessageSquare, Plug, ShieldCheck, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -8,20 +8,29 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { cn } from '@/lib/cn';
 import { closeTour, openTour, useFirstRun } from '@/lib/first-run';
+import { voiceSupported } from '@/lib/voice-sdk';
 
 interface Step {
   icon: typeof Inbox;
   title: string;
   body: string;
+  /** Shown only where the voice button exists. */
+  voice?: boolean;
   /** A small picture of the thing the step talks about. */
   art?: 'approval' | 'accounts';
 }
 
-const STEPS: Step[] = [
+const ALL_STEPS: Step[] = [
   {
     icon: MessageSquare,
     title: 'Home is where you talk to your agent',
     body: 'Ask for anything in the box at the bottom. As things come in, it posts a short note here and gets the next step ready.',
+  },
+  {
+    icon: AudioLines,
+    title: 'Or just talk to it',
+    body: 'Tap the voice button beside the box and say what you need: "check my email, research green tea, and remind me at 8." It answers out loud and starts a thread for each job; you see each one pop up as it opens.',
+    voice: true,
   },
   {
     icon: Inbox,
@@ -42,8 +51,11 @@ const STEPS: Step[] = [
   },
 ];
 
+const STEPS = ALL_STEPS.filter((st) => !st.voice || voiceSupported());
+
 /**
- * The first-run tour: four short steps (Home, Inbox, Approvals, accounts) with Back, Next and
+ * The first-run tour: short steps (Home, talking to it where voice works, Inbox, Approvals,
+ * accounts) with Back, Next and
  * Skip, shown once on this device. The welcome note waits to type itself in until it closes.
  */
 export function Tour() {
