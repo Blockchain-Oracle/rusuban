@@ -350,10 +350,19 @@ export async function pollAgentmail(ctx: WorkerContext): Promise<void> {
         `/v0/inboxes/${box}/messages?labels=unread&limit=20&ascending=true`,
       );
       for (const m of list.messages ?? []) {
-        const full = await gw.json<AgentMailMessage>(
-          'agentmail',
-          `/v0/inboxes/${box}/messages/${encodeURIComponent(m.message_id)}`,
-        );
+        // One message that can't be opened (AgentMail answered 403 for an id full of <, > and =)
+        // must not stop the rest: the list entry already has the sender, subject and preview.
+        const full = await gw
+          .json<AgentMailMessage>(
+            'agentmail',
+            `/v0/inboxes/${box}/messages/${encodeURIComponent(m.message_id)}`,
+          )
+          .catch((err) => {
+            ctx.log(
+              `[poll] agentmail: kept the list entry for one message (${String(err).slice(0, 120)})`,
+            );
+            return m;
+          });
         const from = splitSender(full.from ?? m.from);
         upsertItem(db, {
           source: 'agentmail',
@@ -366,16 +375,14 @@ export async function pollAgentmail(ctx: WorkerContext): Promise<void> {
           occurredAt: toMs(m.timestamp ?? m.created_at),
           detail: { text: clip(full.extracted_text ?? full.text), inbox: inbox.email },
         });
-        await gw.fetch(
-          'agentmail',
-          `/v0/inboxes/${box}/messages/${encodeURIComponent(m.message_id)}`,
-          {
+        await gw
+          .fetch('agentmail', `/v0/inboxes/${box}/messages/${encodeURIComponent(m.message_id)}`, {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ remove_labels: ['unread'] }),
             retries: 0,
-          },
-        );
+          })
+          .catch(() => undefined);
       }
     },
   );

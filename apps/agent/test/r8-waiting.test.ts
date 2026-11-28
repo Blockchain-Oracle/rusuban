@@ -134,7 +134,7 @@ test('mail the owner sent that asked for something and got no answer waits under
   const w = getItem(env.db, waitingId('t1'));
   assert.ok(w);
   assert.equal(w.sender, 'Faith Idagu', 'the row names who owes the answer');
-  assert.match(w.why ?? '', /You wrote 5 days ago/);
+  assert.match(w.why ?? '', /haven't answered yet/);
   assert.deepEqual(
     waitingItems(env.db).map((i) => i.id),
     [waitingId('t1'), waitingId('t5')],

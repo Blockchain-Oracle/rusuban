@@ -205,7 +205,6 @@ export async function checkWaiting(
       continue;
     }
     explain(`WAITING (Jev: asks ${asks.toFixed(2)}) ${what}`);
-    const days = Math.max(WAIT_AFTER_DAYS, Math.floor((now - sentAt) / MS.day));
     const added = upsertItem(db, {
       source: 'gmail',
       externalId: `waiting:${threadId}`,
@@ -218,7 +217,8 @@ export async function checkWaiting(
       occurredAt: sentAt,
       bucket: 'can_wait',
       triagedAt: now,
-      why: `You wrote ${days} days ago and they haven't answered.`,
+      // The row shows when the owner wrote; a day count here would go stale.
+      why: "You asked for something and they haven't answered yet.",
       detail: {
         waiting: true,
         sentMessageId: m.messageId,

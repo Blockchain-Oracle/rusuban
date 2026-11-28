@@ -288,10 +288,24 @@ export const CHAT_STEP: Record<ChatKey, { text: (i: Item) => string; send: boole
   watch: { text: () => 'Watch this and tell me when it changes: ', send: false },
 };
 
+/** Kinds of mail that never ask the owner for anything (Jev names the kind; see the agent). */
+const QUIET_KINDS = new Set([
+  'account_notice',
+  'service_update',
+  'receipt',
+  'newsletter',
+  'marketing',
+  'cold_pitch',
+]);
+
 export function suggestionFor(i: Item): Suggestion {
   const next = typeof i.triage?.next === 'string' ? i.triage.next : null;
   // Mail the owner sent that nobody answered: the one step is a follow-up.
   if (i.detail.waiting) return { label: 'Write a follow-up', kind: 'chat', key: 'follow_up' };
+  // A code, the owner's own sign-in, a setup reminder or a receipt asks nothing of them.
+  const kind = (i.triage?.kind as { choice?: string } | undefined)?.choice;
+  if (i.bucket !== 'needs_you' && (i.triage?.rule || (kind && QUIET_KINDS.has(kind))))
+    return { label: 'Nothing to do: clear it', kind: 'done' };
   if (canReply(i) && (!next || next === 'reply' || next === 'ask'))
     return { label: 'Write a reply', kind: 'chat', key: 'reply' };
   if (next === 'schedule') return { label: 'Add it to my calendar', kind: 'chat', key: 'schedule' };
