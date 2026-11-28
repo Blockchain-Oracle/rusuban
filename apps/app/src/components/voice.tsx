@@ -62,6 +62,8 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
     },
   });
 
+  // One session per bar: it starts when the bar opens and ends when it closes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: start once, end on close
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -90,8 +92,6 @@ export function VoiceBar({ threadId, onEnd }: { threadId: string; onEnd: () => v
       ended.current = true;
       conv?.endSession();
     };
-    // One session per bar: it starts when the bar opens and ends when it closes.
-    // biome-ignore lint/correctness/useExhaustiveDependencies: start once
   }, []);
 
   const status = conv?.status ?? 'disconnected';
