@@ -15,6 +15,7 @@ import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Loading } from '@/components/you-ui';
 import { cn } from '@/lib/cn';
+import { useExportPdf } from '@/lib/exports';
 import { plainText, timeAgo } from '@/lib/format';
 import {
   boxFileUrl,
@@ -80,6 +81,7 @@ function ResearchDetail() {
 }
 
 function Detail({ r }: { r: Research }) {
+  const pdf = useExportPdf('research', r.id);
   const retry = useRetryResearch();
   const byId = new Map(r.sources.map((s) => [s.id, s]));
   const read = r.sources.filter((s) => s.read);
@@ -128,6 +130,15 @@ function Detail({ r }: { r: Research }) {
                 {r.brief.findings.length} quote{r.brief.findings.length === 1 ? '' : 's'} from{' '}
                 {read.length} source{read.length === 1 ? '' : 's'} · {timeAgo(r.updatedAt)}
               </Text>
+              <Pressable
+                onPress={() => pdf.mutate()}
+                accessibilityRole="button"
+                className="active:opacity-70"
+              >
+                <Text className="text-[13px] text-primary">
+                  {pdf.isPending ? 'Preparing…' : 'Download PDF'}
+                </Text>
+              </Pressable>
               {r.boxFileId ? (
                 <Pressable
                   onPress={() => void Linking.openURL(boxFileUrl(r.boxFileId as string))}

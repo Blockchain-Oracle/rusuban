@@ -17,6 +17,7 @@ import {
   useRecordingSource,
 } from '@/lib/calls';
 import { cn } from '@/lib/cn';
+import { useExportPdf } from '@/lib/exports';
 import { humanWhen } from '@/lib/format';
 import { RequirePaired } from '@/lib/session';
 import { useIcon } from '@/lib/theme';
@@ -419,12 +420,24 @@ function Transcript({
   at: number | null;
 }) {
   const lines = c.transcript ?? [];
+  const pdf = useExportPdf('calls', c.id);
   if (!lines.length) return null;
   return (
     <View className="gap-2">
-      <Text className="font-sans-medium text-[13px] text-muted">
-        Transcript{onSeek ? ' · tap a line to play from it' : ''}
-      </Text>
+      <View className="flex-row items-center justify-between gap-3">
+        <Text className="flex-1 font-sans-medium text-[13px] text-muted">
+          Transcript{onSeek ? ' · tap a line to play from it' : ''}
+        </Text>
+        <Pressable
+          onPress={() => pdf.mutate()}
+          accessibilityRole="button"
+          className="rounded-lg px-1 py-1 active:opacity-70"
+        >
+          <Text className="text-[13px] text-primary">
+            {pdf.isPending ? 'Preparing…' : 'Download PDF'}
+          </Text>
+        </Pressable>
+      </View>
       <View className="gap-2">
         {lines.map((t, i) => {
           const next = lines[i + 1]?.at;
