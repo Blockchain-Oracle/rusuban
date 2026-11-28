@@ -1,0 +1,49 @@
+---
+title: Papers
+description: 'A folder of papers you come back to. Add them by DOI, arXiv id, link or title, read each PDF in the app, and ask about only those papers, with every answer pointing at the page it came from.'
+icon: BookOpen
+---
+
+<Shot src="/shots/wide/papers.webp" width={760} height={900} alt="A Papers folder named Transformers reading: 5 papers, 1 needs its PDF. Buttons Ask about these papers, Methods & results, Summarise, Find more, Export PDF and Keep in Box; a box for a DOI, arXiv id, link or title with Add; Upload a PDF; then the papers: Attention Is All You Need (2017, 15 pages), Array programming with NumPy (2020, 19 pages), Deep learning (2015) with Upload the PDF, Deep Residual Learning for Image Recognition (2015, 12 pages) and Weighted Transformer Network for Machine Translation (2017, 10 pages)" caption="A folder on a trial agent. Deep learning has no free copy, so its row asks for the PDF." eager />
+
+[Research](/docs/research) answers one question from the web. A Papers folder is the opposite: a set of papers you chose, kept on your agent, that you read and ask about again and again.
+
+## Make a folder
+
+**Work → Papers → New folder**, and give it a name. A folder holds up to 60 papers. It stays on your agent until you keep it in Box.
+
+## Add papers
+
+- **Type a DOI, arXiv id, link or title** and press **Add**. The agent finds the paper in OpenAlex and arXiv, two free public indexes (by DOI first, then arXiv id, then a close match on the title), and downloads its free PDF when there is one.
+- **Upload a PDF** you already have, up to 15 MB. The agent reads its text and finds its record from the DOI, arXiv id or title inside it.
+- **No free copy?** The paper is still added with its record, and its row says **Upload the PDF**.
+- **Or ask in a thread**: "add Attention Is All You Need to my Transformers folder".
+
+## Read
+
+Tap a paper to open it in the reader: its PDF inside the app, on the web, the Mac and phones, with **Open PDF** and the **Publisher's page** above it.
+
+<Shot src="/shots/wide/paper-reader.webp" width={980} height={900} alt="The reader: Attention Is All You Need, 2017, 15 pages, Ashish Vaswani, Noam Shazeer, Niki Parmar et al., with Open PDF and Publisher's page, and the PDF open at page 3 of 15 on Figure 1, the Transformer model architecture" caption="A citation opens the reader at its page: here, page 3." />
+
+## Ask about these papers
+
+- **Ask about these papers** opens a thread with the folder attached. In any ask box you can also type **@** and pick a folder.
+- The agent answers **only from those papers**. It searches them for the passages closest to your question, and each passage comes back with its paper and page. A citation in the answer, like *(Attention Is All You Need, p. 3)*, opens the reader at that page.
+- **Methods & results** makes a [table](/docs/tables): one row per paper, and each row opens the paper at the page its result came from.
+- **Summarise** says what each paper finds, and where they agree or disagree.
+
+## Find more
+
+**Find more** asks OpenAlex which papers your papers are related to, ranks them by how many of yours point to each, and keeps only the ones with a free PDF. You tick the ones you want from the list; nothing is added before that, and no model picks them.
+
+## Keep it
+
+- **Keep in Box** copies the folder's PDFs to **Rusuban/Papers/&lt;folder&gt;** in your Box, and every paper you add later too. The button then reads **Open in Box**.
+- **Export PDF** makes one PDF of the folder: each paper's details and abstract, then the newest methods-and-results table made from them.
+- Deleting a paper or a folder removes its PDFs from your agent. A copy in Box stays in Box, and the app tells you so.
+
+## Limits
+
+- 60 papers a folder, 15 MB a PDF.
+- A scanned PDF has no text to read, so the upload is refused and the app says why.
+- A paywalled paper needs you to upload its PDF.
