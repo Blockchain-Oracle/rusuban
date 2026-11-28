@@ -762,7 +762,9 @@ export function youRoutes({ db, config, log, worker }: Deps) {
       .orderBy(desc(activity.id))
       .get();
     return c.json({
-      name: SPRITE.agentName,
+      // On Cloud this agent is a folder and a process on the shared Cloud Sprite, not a Sprite.
+      cloud: config.MODE === 'cloud',
+      name: config.MODE === 'cloud' ? 'Rusuban Cloud' : SPRITE.agentName,
       url: config.PUBLIC_URL ?? null,
       version: config.RUSUBAN_VERSION,
       insideSprite: insideSprite(),

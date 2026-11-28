@@ -19,7 +19,7 @@ export default function AgentScreen() {
   const a = q.data;
 
   return (
-    <Page muted="Your agent," title="on its own Fly Sprite">
+    <Page muted="Your agent," title={a?.cloud ? 'on Rusuban Cloud' : 'on its own Fly Sprite'}>
       {q.isLoading ? <Loading /> : null}
       {a ? (
         <View className="gap-4 rounded-card border border-white/10 bg-night p-5">
@@ -36,6 +36,7 @@ export default function AgentScreen() {
             <Stat label="Version" value={a.version} />
             <Stat label="Up since" value={a.startedAt ? timeAgo(a.startedAt) : '—'} />
             <Stat label="Sleeps" value="when idle" />
+            {a.cloud ? <Stat label="Runs" value="in its own folder" /> : null}
           </View>
         </View>
       ) : null}
@@ -50,7 +51,13 @@ export default function AgentScreen() {
         </Card>
       ) : null}
 
-      {a ? (
+      {a?.cloud ? (
+        <Card title="Checkpoints">
+          <Note>Checkpoints and Rewind come with your own agent on your own Sprite.</Note>
+        </Card>
+      ) : null}
+
+      {a && !a.cloud ? (
         <Card
           title="Checkpoints"
           right={

@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
-import { ChevronRight, Plug, RefreshCw, Sparkles } from 'lucide-react-native';
+import { ChevronRight, MessageSquare, Plug, RefreshCw } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CaseRow } from '@/components/case-row';
@@ -408,7 +408,7 @@ function SmartActions() {
             <LogoTile slug={a.logo.slug} name={a.logo.name} size={24} />
           ) : (
             <View className="h-6 w-6 items-center justify-center rounded-full bg-primary/10">
-              <Sparkles size={13} color="#097BFF" />
+              <MessageSquare size={13} color="#097BFF" />
             </View>
           )}
           <Text className="font-sans-medium text-[13px] text-ink">{a.label}</Text>

@@ -501,6 +501,8 @@ export function useDeviceCode(approvalId: string | null) {
 }
 
 export interface AgentInfo {
+  /** A Cloud workspace: a folder and a process on the shared Cloud Sprite (no checkpoints). */
+  cloud?: boolean;
   name: string;
   url: string | null;
   version: string;

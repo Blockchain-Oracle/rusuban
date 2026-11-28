@@ -4,7 +4,10 @@ import { Pressable, View } from 'react-native';
 import { LogoTile } from '@/components/logo-tile';
 import { Text } from '@/components/ui/text';
 import { Card, Field, Loading, Note, Page, Pill } from '@/components/you-ui';
+import { ApiError } from '@/lib/api';
+import { workspaceIdOf } from '@/lib/cloud';
 import { timeAgo } from '@/lib/format';
+import { useAgent } from '@/lib/session';
 import { usd, useSetLimit, useUsage } from '@/lib/you';
 
 const SERVICE: Record<string, { name: string; logo?: string }> = {
@@ -41,6 +44,7 @@ const UNIT: Record<string, (n: number) => string> = {
 export default function UsageScreen() {
   const u = useUsage();
   const setLimit = useSetLimit();
+  const cloud = Boolean(workspaceIdOf(useAgent()));
   const [limit, setLimitText] = useState('');
   const d = u.data;
   const spent = d?.spentMicros ?? 0;
@@ -97,8 +101,14 @@ export default function UsageScreen() {
             disabled={!Number(limit) || setLimit.isPending}
             onPress={() => setLimit.mutate(Number(limit), { onSuccess: () => setLimitText('') })}
           />
-          {d?.limitUsd ? <Pill label="Remove" onPress={() => setLimit.mutate(null)} /> : null}
+          {/* On Cloud the limit can go down, never off: Remove would only be refused. */}
+          {d?.limitUsd && !cloud ? (
+            <Pill label="Remove" onPress={() => setLimit.mutate(null)} />
+          ) : null}
         </View>
+        {setLimit.error instanceof ApiError && setLimit.error.code === 'cloud_cap' ? (
+          <Note tone="danger">On Rusuban Cloud the limit can go down, not up.</Note>
+        ) : null}
       </Card>
 
       {d ? (
