@@ -10,7 +10,7 @@ import { gateway } from '../core/gateway.ts';
 import { ownerZone } from '../core/localtime.ts';
 import { getSetting } from '../core/settings.ts';
 import type { Db } from '../db/client.ts';
-import { conversations } from '../db/schema.ts';
+import { conversations, runs } from '../db/schema.ts';
 import { spokenOutcome } from '../modules/voice/spoken.ts';
 import { speakable, voiceCaller, voiceSession, voiceTitle } from '../modules/voice/voice.ts';
 import type { AppEnv, Deps } from './context.ts';
@@ -63,6 +63,10 @@ const PROGRESS: Record<string, string> = {
   create_watcher: 'Setting up the watcher... ',
   schedule_routine: 'Setting up the routine... ',
 };
+/** A repeat this long after its answer ended is the owner going quiet, not a retry. */
+const SILENCE_AFTER_MS = 6_000;
+/** Check-ins said per silent turn: the second one hangs up. */
+const quiet = new Map<string, number>();
 /** Which run answered which spoken turn, so a repeat replays it (kept an hour). */
 const answeredBy = new Map<string, { runId: string; at: number }>();
 const ANSWERED_TTL_MS = 60 * 60_000;
@@ -194,7 +198,26 @@ export function voiceBrainRoutes({ db, worker }: Deps) {
         prune();
         const before = key ? answeredBy.get(key) : undefined;
         let runId: string | null = before?.runId ?? null;
+        const answered = runId ? db.select().from(runs).where(eq(runs.id, runId)).get() : undefined;
+        const quietFor =
+          answered?.endedAt && !['queued', 'running'].includes(answered.status)
+            ? Date.now() - answered.endedAt
+            : 0;
+        if (key && quietFor > SILENCE_AFTER_MS) {
+          // The same words long after they were answered: the owner went quiet (ElevenLabs takes
+          // a turn after its silence timeout). Check in, then hang up; never replay the answer.
+          clearTimeout(ack);
+          const nudges = (quiet.get(key) ?? 0) + 1;
+          quiet.set(key, nudges);
+          if (nudges >= 2) {
+            say("I'll hang up now. Everything we did is in your chat.");
+            return hangUp();
+          }
+          say("Are you still there? If there's nothing else, I can hang up.");
+          return close('stop');
+        }
         if (runId) {
+          // ElevenLabs asked again while the answer was still coming: the same answer, replayed.
           await followRun(runId, true, until);
         } else {
           const saidAt = clock.now();
@@ -279,7 +302,11 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0
 
 function prune() {
   const old = Date.now() - ANSWERED_TTL_MS;
-  for (const [k, v] of answeredBy) if (v.at < old) answeredBy.delete(k);
+  for (const [k, v] of answeredBy)
+    if (v.at < old) {
+      answeredBy.delete(k);
+      quiet.delete(k);
+    }
 }
 
 /** A voice thread named by when it started is renamed from the first thing said. */

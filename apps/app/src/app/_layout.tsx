@@ -281,6 +281,14 @@ function Shell() {
             }
           />
           <Stack.Screen
+            name="start/[kind]"
+            options={
+              Platform.OS === 'web'
+                ? { presentation: 'transparentModal', animation: 'fade' }
+                : NATIVE_SHEET
+            }
+          />
+          <Stack.Screen
             name="code/new"
             options={
               Platform.OS === 'web'
