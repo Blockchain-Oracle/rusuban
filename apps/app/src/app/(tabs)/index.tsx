@@ -133,8 +133,9 @@ function HomeHeader() {
               onPress={() => router.push('/approvals')}
               className="flex-row items-center gap-2 rounded-full bg-primary px-4 py-2 active:opacity-90"
             >
+              {/* The number is on the Approvals badge; this opens the cards. */}
               <Text className="font-sans-semibold text-[14px] text-primary-ink">
-                {waiting.length} waiting for your OK
+                {waiting.length === 1 ? 'A card waits for your OK' : 'Cards wait for your OK'}
               </Text>
               <ArrowRight size={15} color="#FFFFFF" />
             </Pressable>

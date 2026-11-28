@@ -939,8 +939,11 @@ async function notifyEnded(db: Db, config: Config, id: string) {
   if (!e) return;
   // The owner stopped it (the page, or "stop it" in chat): they know; no note says otherwise.
   if (!e.reason && e.steps.at(-1)?.text === 'You stopped the errand') return;
-  await notify(db, config, id, errandReason(e)?.text ?? 'It stopped before finishing');
+  await notify(db, config, id, errandReason(e)?.text ?? STOPPED_EARLY);
 }
+
+/** An errand that ended without a known reason (its page shows the last step it took). */
+const STOPPED_EARLY = 'It stopped before finishing';
 
 async function notify(db: Db, config: Config, id: string, title: string) {
   const e = getErrand(db, id);
@@ -953,7 +956,12 @@ async function notify(db: Db, config: Config, id: string, title: string) {
       kind: 'errand',
       source: 'web',
       title: shortGoal(e.plan.goal),
-      text: ended ? `Couldn't finish: ${said}.` : `${said}.${result}`,
+      // "Couldn't finish: it stopped before finishing" would say one thing twice.
+      text: ended
+        ? said === STOPPED_EARLY
+          ? `${said}. Open it to see the last step.`
+          : `Couldn't finish: ${said}.`
+        : `${said}.${result}`,
       href: `/errand/${id}`,
       tone: e.status === 'done' ? 'good' : ended ? 'bad' : 'needs',
       conversationId: e.conversationId,
