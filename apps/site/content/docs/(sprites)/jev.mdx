@@ -12,9 +12,11 @@ Rusuban asks **Jev** (`POST /v1/systemone`, model `jev-latest`) whenever it need
 
 | Where | Question | What the answer decides |
 |---|---|---|
-| [Needs you](/docs/brief) | Does this item need the owner? | at 0.7+ it goes to Needs you |
-| | Which bucket: needs you, can wait or ignore? And does that choice really fit? | ignore only when Jev chose it and the item doesn't need the owner; a poor fit falls back to can wait |
+| [Needs you](/docs/brief) | What kind of mail is this (a person asking, news from a person, a meeting, a money problem, a receipt, an account notice, a service update, a newsletter, marketing, a cold pitch)? | which tab it lands in; at 0.7+ the kind decides |
+| | Does a person or a deadline need the owner to act soon? | a person's ask stays in Needs you unless this is 0.3 or less; a meeting needs 0.7+ |
+| | Account notices: does anything suggest someone other than the owner did it? | only at 0.7+ does a sign-in or app-approval notice reach Needs you |
 | | How urgent: no deadline, this week, within 24 hours, right now? | the urgency on the row and the detail |
+| [Waiting](/docs/brief#waiting) | Does the owner's own message ask the recipient for something? | at 0.7+ an unanswered message waits under Waiting |
 | [Money back](/docs/money-back) | Is money at stake for the owner? | a case only at 0.7+ |
 | | Which kind: refund, price rise, trial, double charge, delay claim, warranty, or not money? | the case kind |
 | | Is it already settled? And does the kind fit? | settled at 0.7+ means no case |
@@ -26,7 +28,7 @@ The last two only ever see **your** words, never text the agent read from email 
 
 ## Many questions, one call
 
-Each item's questions go in one request and Jev answers them together; up to four items are sorted at once, six per wake. An item Jev can't answer after three tries is filed as **can wait**, never as needs you by default.
+Each item's questions go in one request and Jev answers them together; up to four items are sorted at once, six per wake. An item Jev can't answer after three tries goes to **Later**, never to Needs you by default. Jev also sees the owner's time zone, the apps they connected through Rusuban, and Gmail's signals (whether the owner has written to this sender, Gmail's tab and importance mark).
 
 ## Without Jev
 

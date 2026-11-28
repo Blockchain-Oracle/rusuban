@@ -7,7 +7,7 @@ import { newDelimiter, wrapUntrusted } from '../../brain/untrusted.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import type { Db } from '../../db/client.ts';
-import { conversations, items, messages } from '../../db/schema.ts';
+import { conversations, items, messages, runs } from '../../db/schema.ts';
 import type { Item } from '../items/store.ts';
 
 /**
@@ -73,27 +73,36 @@ export function retractItemNotes(db: Db, itemId: string): number {
       role: messages.role,
       metadata: messages.metadata,
       parts: messages.parts,
+      runId: messages.runId,
     })
     .from(messages)
     .where(eq(messages.conversationId, AGENT_THREAD.id))
     .orderBy(messages.createdAt)
     .all();
+  const prepRuns = new Set(
+    db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(and(eq(runs.conversationId, AGENT_THREAD.id), eq(runs.startedBy, 'item')))
+      .all()
+      .map((r) => r.id),
+  );
   const ids: string[] = [];
   thread.forEach((m, i) => {
-    const meta = (m.metadata ?? {}) as { kind?: string; itemId?: string };
+    const meta = (m.metadata ?? {}) as { kind?: string; itemId?: string; runId?: string };
     const parts = (m.parts ?? []) as { type?: string; data?: { itemId?: string } }[];
     if (parts.some((p) => p.type === 'data-note' && p.data?.itemId === itemId)) ids.push(m.id);
-    if (meta.kind === 'prep' && meta.itemId === itemId) {
-      ids.push(m.id);
-      // The run's reply: the next assistant message that isn't a note posted meanwhile.
-      const reply = thread
-        .slice(i + 1)
-        .find(
-          (r) =>
-            r.role === 'assistant' && (r.metadata as { kind?: string } | null)?.kind !== 'note',
-        );
-      if (reply) ids.push(reply.id);
+    if (meta.kind !== 'prep' || meta.itemId !== itemId) return;
+    ids.push(m.id);
+    if (meta.runId) {
+      // The prep's own run: exactly its reply, whatever was said around it.
+      for (const r of thread) if (r.role === 'assistant' && r.runId === meta.runId) ids.push(r.id);
+      return;
     }
+    // Older preps carry no run id: only the very next message counts, and only when it is the
+    // reply of a run the prep itself started (never an answer to something the owner asked).
+    const next = thread[i + 1];
+    if (next?.role === 'assistant' && next.runId && prepRuns.has(next.runId)) ids.push(next.id);
   });
   for (const id of ids)
     db.update(messages)

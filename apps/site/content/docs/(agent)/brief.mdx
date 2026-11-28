@@ -1,6 +1,6 @@
 ---
 title: Brief and Needs you
-description: Gmail, Calendar, Drive, Slack, Box and its own inbox, sorted by Jev into needs you and can wait, with a reason for each and a morning brief that admits what it couldn't check.
+description: Gmail, Calendar, Drive, Slack, Box and its own inbox, sorted by Jev the way good inbox tools sort mail. Only what a person or a deadline needs from you reaches Needs you; the rest is in Later or Filed, and mail nobody answered waits in its own tab.
 icon: Sunrise
 ---
 
@@ -21,15 +21,32 @@ Forward anything to Rusuban's own address and it shows up in Needs you within fi
 
 ## How each item is sorted
 
-A few things are settled by plain code (a one-time sign-in code can wait). Everything else goes to **TypeSafe Jev** with the questions below, asked together, several items at once:
+Rusuban sorts mail the way the inbox tools people rely on do (Inbox Zero, Fyxer, HEY, Gmail's own Priority Inbox): first **what kind of mail it is**, then where that kind belongs. A person waiting on you and a machine telling you something are different kinds, so a security alert about your own sign-in never reads as "needs you".
+
+**Plain code first**, for what is a fact rather than a judgement:
+- A one-time code is filed: it belongs to a sign-in you're doing right now.
+- A notice naming an app Rusuban itself connected for you (Google telling you Composio got access, Box reporting a login from "Sprites", GitHub reporting Ollama authorized) is your own setup, so it's filed.
+- A danger sign (a blocked sign-in, a password or recovery change, 2-step verification turned off) always reaches Needs you.
+
+**Then TypeSafe Jev**, with the questions below asked together. Jev also sees your time zone, the apps you connected through Rusuban, and what Gmail knows: whether you've ever written to this sender, Gmail's own tab and its importance mark.
 
 | Question | Kind of answer |
 |---|---|
-| Does this need the owner? | yes/no with confidence |
-| Which bucket: needs you, can wait, or ignore? | a choice, plus whether that choice really fits |
+| What kind of mail is this? A person asking you something, news from a person, a meeting, a money problem, a receipt, an account notice, a service update, a newsletter, marketing, or a cold pitch | a choice with confidence |
+| Does a person or a deadline need you to act soon? | yes/no |
+| If it's an account notice: does anything suggest someone other than you did it? | yes/no |
 | How urgent: no deadline, this week, within 24 hours, right now? | a score |
 
-Jev at 70% or more says it needs you; 30% or less with "ignore" drops it. Then a short reason is written for the row. The item's detail shows Jev's confidence ("Jev · 92% sure") and the urgency.
+| Kind | Goes to |
+|---|---|
+| A person asking you, a money problem | **Needs you** (unless Jev clearly says no) |
+| A meeting | **Needs you** when you must answer, else **Later** |
+| An account notice | **Needs you** only if someone else may be behind it, else **Filed** |
+| News from a person | **Later** |
+| Service updates and setup reminders, receipts, newsletters, marketing, cold pitches | **Filed** |
+| Unsure of the kind | **Needs you** on a clear yes; **Filed** if its best guess is a quiet kind; else **Later** |
+
+**You teach it per sender.** Move an item to another tab and the next mail from that sender lands there too (a danger sign still reaches you). A conversation shows as one row: an earlier unanswered question outranks a later "thanks". The item's page shows the kind and Jev's confidence ("Jev · 98% sure: an account notice") and, when it isn't in Needs you, why.
 
 ## What you can do with a row
 
@@ -43,6 +60,12 @@ Every day at your brief time (08:00 by default, in your time zone, set in Settin
 
 For each meeting with other people in the next 12 hours, the agent gathers the related Drive files and your last email thread with them and writes one line to prepare you. It shows under **Next on your calendar**, with **Prep me** to go deeper in chat and **Join** for a Meet link.
 
-## Can wait
+## Waiting
 
-Items Jev puts in **can wait** stay out of Home and out of your pushes, but they are kept, searchable, and counted in the brief. If Jev got one wrong, **This can wait** on an item's page moves it out of Needs you.
+Mail you sent that asked someone for something (a question, a document, a decision, a payment) and got no answer in 3 days lands in **Waiting**, the way Gmail nudges "Sent 3 days ago. Follow up?". Jev reads your message to decide whether it asked for anything (thanks and forwards don't count), and addresses nobody reads (no-reply) are skipped. Each row offers one step, **Write a follow-up**: a reply in the same thread, sent only after you approve its card. An answer in the thread closes the row. The brief says who owes you an answer; there's no note per item.
+
+## Later and Filed
+
+**Later** keeps news from people with nothing to answer. **Filed** keeps what asks nothing of you: codes, your own sign-ins and app approvals, service notices, receipts, newsletters and promotions. Neither reaches Home or your pushes, but both stay listed in the Inbox and searchable. If Jev got one wrong, move it: **This can wait** on an item's page, or a tab of your choice, and its sender follows.
+
+When the sorting rules change, Rusuban sorts your open items again once. Items only ever move down (Needs you to Later or Filed), its notes about anything moved are taken back, and a morning brief that stopped being true is replaced with an updated one.

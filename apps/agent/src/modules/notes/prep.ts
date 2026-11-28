@@ -92,9 +92,11 @@ export function preparing(db: Db): string[] {
 
 function startPrep(db: Db, item: Pick<Item, 'id'>): void {
   ensureAgentThread(db);
+  const id = randomUUID();
+  const at = clock.now();
   db.insert(messages)
     .values({
-      id: randomUUID(),
+      id,
       conversationId: AGENT_THREAD.id,
       role: 'user',
       parts: [
@@ -102,8 +104,15 @@ function startPrep(db: Db, item: Pick<Item, 'id'>): void {
         { type: 'data-item', data: { itemId: item.id } },
       ],
       metadata: { kind: 'prep', itemId: item.id },
-      createdAt: clock.now(),
+      createdAt: at,
     })
     .run();
-  queueRun(db, AGENT_THREAD.id, 'item');
+  // The run is recorded on the request, so taking the prep back later touches only its reply.
+  // A run already going (queueRun hands that one back) isn't the prep's: nothing is recorded.
+  const run = queueRun(db, AGENT_THREAD.id, 'item');
+  if (run.createdAt < at || run.startedBy !== 'item') return;
+  db.update(messages)
+    .set({ metadata: { kind: 'prep', itemId: item.id, runId: run.id } })
+    .where(eq(messages.id, id))
+    .run();
 }

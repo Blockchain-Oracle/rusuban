@@ -199,6 +199,17 @@ test('the recheck files self-caused notices and takes back their notes', async (
     actions: ['open'],
   });
   // A preparation the agent ran for the Coinbase item: its request and its reply.
+  const { runs: runsTable } = await import('../src/db/schema.ts');
+  env.db
+    .insert(runsTable)
+    .values({
+      id: 'r-prep',
+      conversationId: 'agent',
+      startedBy: 'item',
+      status: 'done',
+      createdAt: now,
+    })
+    .run();
   env.db
     .insert(messages)
     .values([
@@ -216,6 +227,7 @@ test('the recheck files self-caused notices and takes back their notes', async (
         role: 'assistant',
         parts: [{ type: 'text', text: 'Review your API keys now.' }],
         metadata: {},
+        runId: 'r-prep',
         createdAt: now + 2,
       },
     ])
@@ -293,14 +305,22 @@ test('moving an item teaches its sender, and the next mail from them lands there
   const next = getItem(env.db, 'gmail:okx2');
   assert.ok(next);
   assert.equal(learnedBucket(env.db, next), 'ignore');
+  learnSender(env.db, item, 'can_wait');
   const c = await classify(
+    env.db,
+    fakeJev({ 'Last chance to verify': { kind: 'service_update', needs: 0.1 } }),
+    env.config,
+    next,
+  );
+  assert.equal(c.bucket, 'can_wait', 'the owner’s choice beats Jev for machine mail');
+  assert.match(c.why ?? '', /moved mail from this sender/);
+  const ask = await classify(
     env.db,
     fakeJev({ 'Last chance to verify': { kind: 'person_asks', needs: 0.95 } }),
     env.config,
     next,
   );
-  assert.equal(c.bucket, 'ignore', 'the owner’s choice beats Jev');
-  assert.match(c.why ?? '', /moved mail from this sender/);
+  assert.equal(ask.bucket, 'needs_you', 'but never over a person asking');
 });
 
 test('a brief made stale by a re-sort is taken back and posted again with the true count', async () => {
@@ -390,4 +410,114 @@ test('Later is re-sorted too, items only ever move down, and a thread shows one 
   assert.equal(getItem(env.db, 'gmail:t-new')?.status, 'open');
   assert.equal(getItem(env.db, 'gmail:u-ask')?.status, 'open');
   assert.equal(getItem(env.db, 'gmail:u-thx')?.status, 'done');
+});
+
+test('logic review: codes, sign-ins, learning, folding, retraction and the brief', async () => {
+  const { codeSaysCanWait, foldThreads } = await import('../src/modules/items/triage.ts');
+  const { retractItemNotes } = await import('../src/modules/notes/notes.ts');
+  const { runs } = await import('../src/db/schema.ts');
+  // 1. Only a delivered code is a code; a danger sign never is.
+  assert.equal(
+    codeSaysCanWait({ title: 'Can you fix our OTP login before noon?', preview: '' }),
+    false,
+  );
+  assert.equal(
+    codeSaysCanWait({
+      title: 'Suspicious sign-in blocked',
+      preview: 'Do not share your verification code 482913.',
+    }),
+    false,
+  );
+  assert.equal(
+    codeSaysCanWait({ title: 'OTP for Login Attempt', preview: 'Your OTP is 482913' }),
+    true,
+  );
+  // 2. A sign-in naming a connected app is Jev's call (place and time); an app approval is a fact.
+  assert.equal(
+    ownConnectionNotice(
+      {
+        title: 'New sign-in from Sprites in Moscow',
+        senderAddress: 'no-reply@box.com',
+        preview: 'A new sign-in',
+        detail: {},
+      },
+      APPS,
+    ),
+    null,
+  );
+  assert.equal(ownConnectionNotice({ ...NOTICES.boxSprites, detail: {} }, APPS), 'Sprites');
+  // 3. A sender correction re-routes machine mail only.
+  const learned = { kindP: 0.9, needsOwner: 0.9, learned: 'ignore' as const };
+  assert.equal(decideBucket({ ...learned, kind: 'person_asks' }), 'needs_you');
+  assert.equal(decideBucket({ ...learned, kind: 'money_problem' }), 'needs_you');
+  assert.equal(decideBucket({ ...learned, kind: 'account_notice', someoneElse: 0.9 }), 'needs_you');
+  assert.equal(decideBucket({ ...learned, kind: 'marketing' }), 'ignore');
+
+  const env = setup();
+  const { ensureAgentThread } = await import('../src/modules/notes/notes.ts');
+  ensureAgentThread(env.db);
+  const now = clock.now();
+  const add = (id: string, bucket: 'needs_you' | 'can_wait' | 'ignore' | 'pending', ago: number) =>
+    upsertItem(env.db, {
+      source: 'gmail',
+      externalId: id,
+      title: id,
+      threadId: 'th',
+      occurredAt: now - ago,
+      bucket,
+    });
+  // 4. Two open asks in one thread both stay; an unsorted item is never folded.
+  add('ask1', 'needs_you', 5000);
+  add('ask2', 'needs_you', 4000);
+  add('fresh', 'pending', 3000);
+  add('receipt', 'ignore', 2000);
+  foldThreads(env.db);
+  assert.equal(getItem(env.db, 'gmail:ask1')?.status, 'open');
+  assert.equal(getItem(env.db, 'gmail:ask2')?.status, 'open');
+  assert.equal(getItem(env.db, 'gmail:fresh')?.status, 'open');
+  assert.equal(getItem(env.db, 'gmail:receipt')?.status, 'done');
+
+  // 5. A prep that never answered, then an unrelated question: the answer is never taken back.
+  env.db
+    .insert(runs)
+    .values({
+      id: 'r-you',
+      conversationId: 'agent',
+      startedBy: 'you',
+      status: 'done',
+      createdAt: now,
+    })
+    .run();
+  env.db
+    .insert(messages)
+    .values([
+      {
+        id: 'p1',
+        conversationId: 'agent',
+        role: 'user',
+        parts: [],
+        metadata: { kind: 'prep', itemId: 'gmail:x' },
+        createdAt: now + 1,
+      },
+      {
+        id: 'q1',
+        conversationId: 'agent',
+        role: 'user',
+        parts: [{ type: 'text', text: 'Weather?' }],
+        createdAt: now + 2,
+      },
+      {
+        id: 'a1',
+        conversationId: 'agent',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'Sunny.' }],
+        runId: 'r-you',
+        createdAt: now + 3,
+      },
+    ])
+    .run();
+  // The prep message is followed by the owner's own question, so its "reply" slot is not an answer.
+  retractItemNotes(env.db, 'gmail:x');
+  assert.ok(conversationMessages(env.db, 'agent').some((m) => m.id === 'a1'));
+  assert.ok(!conversationMessages(env.db, 'agent').some((m) => m.id === 'p1'));
 });

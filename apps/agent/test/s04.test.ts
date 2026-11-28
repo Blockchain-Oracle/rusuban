@@ -23,11 +23,13 @@ test('code maps the kind Jev names to a bucket', () => {
   for (const k of ['receipt', 'newsletter', 'marketing', 'cold_pitch'])
     assert.equal(d(k, 0.1), 'ignore');
   // An unclear kind hides nothing.
-  assert.equal(decideBucket({ kind: 'marketing', kindP: 0.5, needsOwner: 0.1 }), 'can_wait');
+  assert.equal(decideBucket({ kind: 'marketing', kindP: 0.5, needsOwner: 0.1 }), 'ignore');
+  assert.equal(decideBucket({ kind: 'meeting', kindP: 0.5, needsOwner: 0.1 }), 'can_wait');
+  assert.equal(decideBucket({ kind: 'marketing', kindP: 0.5, needsOwner: 0.9 }), 'needs_you');
   assert.equal(decideBucket({ kind: null, kindP: null, needsOwner: 0.9 }), 'needs_you');
   assert.equal(decideBucket({ kind: null, kindP: null, needsOwner: null }), 'can_wait');
-  // The owner's choice for a sender beats Jev; a danger sign beats everything.
-  assert.equal(d('person_asks', 0.9, { learned: 'can_wait' }), 'can_wait');
+  // The owner's choice for a sender re-routes machine mail, never a person's ask; danger beats all.
+  assert.equal(d('person_asks', 0.9, { learned: 'can_wait' }), 'needs_you');
   assert.equal(d('marketing', 0.1, { learned: 'needs_you' }), 'needs_you');
   assert.equal(d('account_notice', 0.1, { learned: 'ignore', danger: true }), 'needs_you');
 });
@@ -114,7 +116,7 @@ test('sender parsing keeps the name and lowercases the address', () => {
   });
 });
 
-test('one-time codes are a code rule for "can wait", never needs-you', async () => {
+test('one-time codes are a code rule that files them, never needs-you', async () => {
   const { codeSaysCanWait } = await import('../src/modules/items/triage.ts');
   assert.equal(
     codeSaysCanWait({
@@ -123,7 +125,12 @@ test('one-time codes are a code rule for "can wait", never needs-you', async () 
     }),
     true,
   );
-  assert.equal(codeSaysCanWait({ title: 'Your verification code', preview: '' }), true);
+  assert.equal(
+    codeSaysCanWait({ title: 'Your verification code', preview: 'Use 482913 to verify' }),
+    true,
+  );
+  // No code in it: a mail about codes, not a code. Jev sorts it.
+  assert.equal(codeSaysCanWait({ title: 'Your verification code', preview: '' }), false);
   assert.equal(codeSaysCanWait({ title: 'Can we move Thursday?', preview: 'Dana here' }), false);
 });
 

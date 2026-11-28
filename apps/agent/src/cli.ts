@@ -128,7 +128,8 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
       return 1;
     }
     const match = flag('--match')?.toLowerCase();
-    const open = openItems(db, 'needs_you', 200).filter(
+    const later = rest.includes('--later');
+    const open = openItems(db, later ? 'can_wait' : 'needs_you', 300).filter(
       (i) =>
         i.source !== 'watcher' &&
         (!match || `${i.sender} ${i.title}`.toLowerCase().includes(match)),
@@ -138,12 +139,15 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
       const c = await classify(db, gw, config, item);
       const kind = c.rule ? `rule: ${c.rule}` : `${c.kind ?? '?'}`;
       const p = c.kind ? c.answers.kind?.probabilities?.[c.kind] : undefined;
-      if (c.bucket === 'needs_you') stay++;
+      const down = later ? c.bucket === 'ignore' : c.bucket !== 'needs_you';
+      if (!down) stay++;
       console.log(
-        `${c.bucket === 'needs_you' ? 'STAYS ' : 'MOVES '} ${c.bucket.padEnd(9)} ${kind}${p ? ` ${Math.round(p * 100)}%` : ''} | ${item.sender ?? item.source}: ${item.title.slice(0, 60)}${c.signals ? ` | wrote-to:${c.signals.owner_has_written_to_sender} tab:${c.signals.gmail_tab}` : ''}${c.why ? ` | ${c.why}` : ''} | needs:${c.answers.needs_owner?.noul?.toFixed(2) ?? '-'} else:${c.answers.someone_else?.noul?.toFixed(2) ?? '-'} | ${(item.preview ?? '').slice(0, 90)}`,
+        `${down ? 'MOVES ' : 'STAYS '} ${(down ? c.bucket : item.bucket).padEnd(9)} ${kind}${p ? ` ${Math.round(p * 100)}%` : ''} | ${item.sender ?? item.source}: ${item.title.slice(0, 60)}${c.signals ? ` | wrote-to:${c.signals.owner_has_written_to_sender} tab:${c.signals.gmail_tab}` : ''}${c.why ? ` | ${c.why}` : ''} | needs:${c.answers.needs_owner?.noul?.toFixed(2) ?? '-'} else:${c.answers.someone_else?.noul?.toFixed(2) ?? '-'} | ${(item.preview ?? '').slice(0, 90)}`,
       );
     }
-    console.log(`${open.length} needs-you items: ${stay} stay, ${open.length - stay} move.`);
+    console.log(
+      `${open.length} ${later ? 'Later' : 'needs-you'} items: ${stay} stay, ${open.length - stay} move.`,
+    );
     return 0;
   }
   if (command === 'waiting-check') {

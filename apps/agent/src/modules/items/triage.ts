@@ -120,6 +120,17 @@ const QUESTIONS = {
   },
 };
 
+/** Kinds a sender correction may re-route: what machines send. */
+const LEARNABLE_KINDS = new Set<string>([
+  'account_notice',
+  'service_update',
+  'receipt',
+  'newsletter',
+  'marketing',
+  'cold_pitch',
+  'person_update',
+]);
+
 /** Kinds the agent never writes a note about unless they need the owner. */
 const QUIET_KINDS = new Set<string>([
   'account_notice',
@@ -139,7 +150,8 @@ const QUIET_KINDS = new Set<string>([
  *   how Fyxer, HEY's Paper Trail and Inbox Zero keep the inbox to what people wrote; Filed is
  *   still listed in the Inbox, so nothing is hidden.
  * The owner's own choice for a sender beats Jev; a danger sign beats everything. An unclear kind
- * goes to Needs you only on a clear yes, else Later.
+ * goes to Needs you only on a clear yes; else, when Jev's best guess is a quiet kind, to Filed,
+ * otherwise to Later.
  */
 export function decideBucket(a: {
   kind: string | null;
@@ -153,11 +165,18 @@ export function decideBucket(a: {
   learned?: ItemBucket | null;
 }): ItemBucket {
   if (a.danger) return 'needs_you';
-  if (a.learned) return a.learned;
   const needs = a.needsOwner;
   const yes = (p: number | null | undefined) => p != null && p >= JEV.noulYes;
   const no = (p: number | null | undefined) => p != null && p <= JEV.noulNo;
-  if (!a.kind || !yes(a.kindP)) return yes(needs) ? 'needs_you' : 'can_wait';
+  // The owner's choice for a sender applies to machine mail only (Inbox Zero learns its
+  // Newsletter, Marketing, Notification… rules, never To Reply): a person's ask, a money problem
+  // or a doubt about who signed in is still Jev's call.
+  if (a.learned && a.kind && LEARNABLE_KINDS.has(a.kind) && !yes(a.someoneElse)) return a.learned;
+  if (!a.kind || !yes(a.kindP)) {
+    if (yes(needs)) return 'needs_you';
+    // Jev's best guess is a kind that never asks anything (a promotion, a notice): filed.
+    return a.kind && QUIET_KINDS.has(a.kind) ? 'ignore' : 'can_wait';
+  }
   switch (a.kind as Kind) {
     case 'person_asks':
     case 'money_problem':
@@ -227,9 +246,17 @@ async function whyLine(
  * owner is doing right now and expire in minutes: they are filed, never Needs you or Later.
  */
 const ONE_TIME_CODE =
-  /\b(verification|registration|sign[- ]?in|login|one[- ]time|security|confirmation) code\b|\byour code is\b|\bOTP\b/i;
-export const codeSaysCanWait = (i: Pick<Item, 'title' | 'preview'>) =>
-  ONE_TIME_CODE.test(`${i.title} ${i.preview ?? ''}`) || /\b\d{4,8} is your\b/i.test(i.title);
+  /\b(verification|registration|sign[- ]?in|login|one[- ]time|security|confirmation|authentication) code\b|\byour code is\b|\bOTP\b/i;
+/** The code itself: 4 to 8 digits. A mail about codes ("can you fix our OTP login?") has none. */
+const CODE_DIGITS = /\b\d{4,8}\b/;
+export const codeSaysCanWait = (i: Pick<Item, 'title' | 'preview'>) => {
+  const text = `${i.title} ${i.preview ?? ''}`;
+  // A danger sign ("blocked", "password changed") is never filed by a rule, code or not.
+  if (ACCOUNT_DANGER.test(text)) return false;
+  return (
+    /\b\d{4,8} is your\b/i.test(i.title) || (ONE_TIME_CODE.test(text) && CODE_DIGITS.test(text))
+  );
+};
 
 /**
  * Account notices: a sign-in, a new device, an app given access, an API key made. They confirm
@@ -238,6 +265,10 @@ export const codeSaysCanWait = (i: Pick<Item, 'title' | 'preview'>) =>
  */
 export const ACCOUNT_NOTICE =
   /\b(new (sign[- ]?in|login|device|browser)|signed in|sign[- ]?in from|log[- ]?in from|granted access|allowed .{1,60} access|authori[sz]ed to access|(oauth|third[- ]party) (app|application)|application has been added|api key (was |has been )?created|new api key|personal access token|connected to your)/i;
+
+/** An app was given access to the account (not a sign-in): OAuth approvals and app logins. */
+const ACCESS_NOTICE =
+  /\b(granted access|allowed .{1,60} access|authori[sz]ed to access|(oauth|third[- ]party) (app|application)|application has (now )?been added|added to your login activity)/i;
 
 /** Signs someone else may be at it. An item showing one is never filed by a rule or Jev's own-action answer. */
 export const ACCOUNT_DANGER =
@@ -295,7 +326,9 @@ export function ownConnectionNotice(
   apps: string[],
 ): string | null {
   const text = itemText(i);
-  if (!ACCOUNT_NOTICE.test(text) || ACCOUNT_DANGER.test(text)) return null;
+  // Only a notice that an app was given access. A sign-in ("new sign-in from Sprites in
+  // Moscow") is a judgement about place and time: Jev decides it, with the owner's timezone.
+  if (!ACCESS_NOTICE.test(text) || ACCOUNT_DANGER.test(text)) return null;
   const brand = senderBrand(i.senderAddress);
   for (const app of apps) {
     const first = app.toLowerCase().split('.')[0] ?? '';
@@ -480,7 +513,7 @@ export async function classify(
   const why =
     bucket === 'needs_you'
       ? null
-      : learned && !danger
+      : learned && !danger && bucket === learned && kind && LEARNABLE_KINDS.has(kind)
         ? LEARNED_WHY
         : // Only a kind Jev is sure of explains itself; an unsure one just waits under Later.
           kindP !== null && kindP >= JEV.noulYes
@@ -551,9 +584,9 @@ export function sweepCodeRules(db: Db): number {
 
 /**
  * One conversation, one row (Inbox Zero and Fyxer sort threads, not messages): of a thread's open
- * items, the highest-ranked one stays (the newest on a tie) and the rest fold into it. An earlier
- * unanswered ask outranks a later "thanks", so it is never buried. Mail the owner is waiting on
- * keeps its own row.
+ * items, the highest-ranked one stays (the newest on a tie) and the Later and Filed ones fold into
+ * it. A Needs-you item is never folded (each open ask stays), nor one not sorted yet. Mail the
+ * owner is waiting on keeps its own row.
  */
 export function foldThreads(db: Db, only?: { source: string; threadId: string }): number {
   const open = db
@@ -580,7 +613,8 @@ export function foldThreads(db: Db, only?: { source: string; threadId: string })
       (a, b) => FOLD_RANK[b.bucket] - FOLD_RANK[a.bucket] || b.occurredAt - a.occurredAt,
     )[0];
     for (const i of list) {
-      if (i.id === keep?.id) continue;
+      // An open ask is never closed by folding, and an unsorted item waits for its sorting.
+      if (i.id === keep?.id || i.bucket === 'needs_you' || i.bucket === 'pending') continue;
       const row = db
         .update(items)
         .set({ status: 'done', why: 'Folded into the newer row for this conversation.' })

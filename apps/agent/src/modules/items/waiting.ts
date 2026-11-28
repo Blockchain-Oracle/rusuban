@@ -48,17 +48,58 @@ interface SentMessage {
   display_url?: string;
 }
 
-export const waitingId = (threadId: string) => `gmail:waiting:${threadId}`;
+/** One row per message the owner sent: a new ask in a thread that was answered before waits again. */
+export const waitingId = (threadId: string, messageId: string) =>
+  `gmail:waiting:${threadId}:${messageId}`;
 
-/** Did anyone but the owner write in this thread after `since`? Gmail's thread, else our items. */
+/** The people the owner wrote to: their addresses, and their companies' domains. */
+function recipientsOf(to: string | null | undefined): {
+  addresses: Set<string>;
+  domains: Set<string>;
+} {
+  const addresses = new Set<string>();
+  const domains = new Set<string>();
+  for (const part of String(to ?? '').split(',')) {
+    const a = splitSender(part).address;
+    if (!a.includes('@')) continue;
+    addresses.add(a);
+    const d = a.split('@')[1] ?? '';
+    // A reply from faith@vtpass.com answers mail to support@vtpass.com; on gmail.com it doesn't.
+    if (d && !PERSONAL_DOMAINS.has(d)) domains.add(d);
+  }
+  return { addresses, domains };
+}
+const PERSONAL_DOMAINS = new Set([
+  'gmail.com',
+  'googlemail.com',
+  'outlook.com',
+  'hotmail.com',
+  'yahoo.com',
+  'icloud.com',
+  'proton.me',
+  'protonmail.com',
+  'live.com',
+  'aol.com',
+]);
+
+/**
+ * Did someone the owner wrote to answer after `since`? In the Gmail thread, else in mail the agent
+ * already read. Only the recipients (or someone at their company) count: a "thanks" from a third
+ * person in a group thread doesn't answer what the owner asked.
+ */
 async function answered(
   db: Db,
   gw: GatewayClient,
   config: Config,
   threadId: string,
   since: number,
-  owner: string | null,
+  to: string | null | undefined,
 ): Promise<boolean> {
+  const { addresses, domains } = recipientsOf(to);
+  const fromThem = (sender: string | null | undefined) => {
+    const a = splitSender(sender).address;
+    return addresses.has(a) || domains.has(a.split('@')[1] ?? '');
+  };
   try {
     const data = await composioExecute<{ messages?: SentMessage[] }>(gw, config, {
       slug: 'GMAIL_FETCH_MESSAGE_BY_THREAD_ID',
@@ -67,29 +108,23 @@ async function answered(
       args: { thread_id: threadId },
     });
     if (Array.isArray(data?.messages))
-      return data.messages.some(
-        (m) =>
-          toMs(m.messageTimestamp) > since &&
-          splitSender(m.sender).address !== owner &&
-          Boolean(m.sender),
-      );
+      return data.messages.some((m) => toMs(m.messageTimestamp) > since && fromThem(m.sender));
   } catch {
     // Fall back to the inbox mail the agent already read.
   }
-  return Boolean(
-    db
-      .select({ id: items.id })
-      .from(items)
-      .where(
-        and(
-          eq(items.source, 'gmail'),
-          eq(items.threadId, threadId),
-          sql`${items.occurredAt} > ${since}`,
-          sql`coalesce(json_extract(${items.detail}, '$.waiting'), 0) = 0`,
-        ),
-      )
-      .get(),
-  );
+  return db
+    .select({ address: items.senderAddress })
+    .from(items)
+    .where(
+      and(
+        eq(items.source, 'gmail'),
+        eq(items.threadId, threadId),
+        sql`${items.occurredAt} > ${since}`,
+        sql`coalesce(json_extract(${items.detail}, '$.waiting'), 0) = 0`,
+      ),
+    )
+    .all()
+    .some((r) => fromThem(r.address));
 }
 
 /** Jev: does the owner's message ask the recipient for something they'd answer or deliver? */
@@ -149,7 +184,8 @@ export async function checkWaiting(
     .all() as Item[];
   for (const w of open) {
     if (!w.threadId) continue;
-    if (await answered(db, gw, config, w.threadId, w.occurredAt, owner)) {
+    const to = (w.detail as { to?: string | null }).to;
+    if (await answered(db, gw, config, w.threadId, w.occurredAt, to)) {
       const row = db
         .update(items)
         .set({ status: 'done', why: 'They answered.' })
@@ -182,7 +218,7 @@ export async function checkWaiting(
   result.sent = latest.size;
   const checked = { ...(getSetting<Checked>(db, CHECKED_SETTING) ?? {}) };
   for (const [threadId, m] of latest) {
-    if (getItem(db, waitingId(threadId))) continue;
+    if (getItem(db, waitingId(threadId, m.messageId))) continue;
     const to = splitSender(m.to?.split(',')[0]);
     const what = `${to.address || '?'} | ${(m.subject ?? '').slice(0, 50)}`;
     if (!to.address || to.address === owner || AUTOMATED_TO.test(to.address)) {
@@ -200,14 +236,14 @@ export async function checkWaiting(
       explain(`skip (Jev: asks ${asks?.toFixed(2) ?? '-'}) ${what}`);
       continue;
     }
-    if (await answered(db, gw, config, threadId, sentAt, owner)) {
+    if (await answered(db, gw, config, threadId, sentAt, m.to)) {
       explain(`skip (answered) ${what}`);
       continue;
     }
     explain(`WAITING (Jev: asks ${asks.toFixed(2)}) ${what}`);
     const added = upsertItem(db, {
       source: 'gmail',
-      externalId: `waiting:${threadId}`,
+      externalId: `waiting:${threadId}:${m.messageId}`,
       threadId,
       url: m.display_url ?? null,
       title: m.subject || m.preview?.subject || '(no subject)',
@@ -229,8 +265,23 @@ export async function checkWaiting(
     });
     if (added) {
       result.opened++;
-      const row = getItem(db, waitingId(threadId));
+      const row = getItem(db, waitingId(threadId, m.messageId));
       if (row) appendEvent(db, GLOBAL_STREAM, 'item', row);
+      // An older unanswered ask in the same thread is covered by this newer one.
+      for (const old of db
+        .update(items)
+        .set({ status: 'done', why: 'You wrote again in this conversation.' })
+        .where(
+          and(
+            eq(items.status, 'open'),
+            eq(items.threadId, threadId),
+            sql`coalesce(json_extract(${items.detail}, '$.waiting'), 0) = 1`,
+            sql`${items.id} != ${waitingId(threadId, m.messageId)}`,
+          ),
+        )
+        .returning()
+        .all())
+        appendEvent(db, GLOBAL_STREAM, 'item', old);
     }
   }
   const kept = Object.entries(checked)

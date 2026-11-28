@@ -131,13 +131,13 @@ test('mail the owner sent that asked for something and got no answer waits under
   const r = await checkWaiting(env.db, fakeGateway(state), config);
   assert.deepEqual(r, { sent: 5, opened: 2, closed: 0 });
 
-  const w = getItem(env.db, waitingId('t1'));
+  const w = getItem(env.db, waitingId('t1', 'm1'));
   assert.ok(w);
   assert.equal(w.sender, 'Faith Idagu', 'the row names who owes the answer');
   assert.match(w.why ?? '', /haven't answered yet/);
   assert.deepEqual(
     waitingItems(env.db).map((i) => i.id),
-    [waitingId('t1'), waitingId('t5')],
+    [waitingId('t1', 'm1'), waitingId('t5', 'm5')],
     'oldest first; noreply@ never counts, support@ does',
   );
   assert.ok(
@@ -161,9 +161,67 @@ test('mail the owner sent that asked for something and got no answer waits under
   ];
   const after = await checkWaiting(env.db, fakeGateway(state), config);
   assert.equal(after.closed, 1);
-  assert.equal(getItem(env.db, waitingId('t1'))?.status, 'done');
+  assert.equal(getItem(env.db, waitingId('t1', 'm1'))?.status, 'done');
   assert.deepEqual(
     waitingItems(env.db).map((i) => i.id),
-    [waitingId('t5')],
+    [waitingId('t5', 'm5')],
+  );
+});
+
+test('only the people written to can answer, and a new ask in an answered thread waits again', async () => {
+  const env = setup();
+  const config = { ...env.config, COMPOSIO_ACCOUNTS: { gmail: 'ca_g' } };
+  const state = {
+    sent: [
+      {
+        messageId: 'g1',
+        threadId: 'grp',
+        to: 'Bob <bob@acme.io>',
+        subject: 'Send the contract',
+        text: 'Bob, can you send the contract?',
+        ago: 4 * DAY,
+      },
+      {
+        messageId: 's1',
+        threadId: 'sup',
+        to: 'support@vtpass.com',
+        subject: 'Sandbox',
+        text: 'Can you enable sandbox?',
+        ago: 5 * DAY,
+      },
+    ],
+    threads: {
+      // Alice (cc'd) says thanks: that doesn't answer what Bob was asked.
+      grp: [
+        { sender: OWNER, ago: 4 * DAY },
+        { sender: 'Alice <alice@other.org>', ago: 3 * DAY },
+      ],
+      // Faith answers from her own address at the same company: answered.
+      sup: [
+        { sender: OWNER, ago: 5 * DAY },
+        { sender: 'Faith Idagu <faith@vtpass.com>', ago: 4 * DAY },
+      ],
+    } as Record<string, { sender: string; ago: number }[]>,
+    asks: { 'Send the contract': 0.95, Sandbox: 0.95, 'One more thing': 0.95 },
+  };
+  await checkWaiting(env.db, fakeGateway(state), config);
+  assert.deepEqual(
+    waitingItems(env.db).map((i) => i.id),
+    [waitingId('grp', 'g1')],
+  );
+  // Later the owner asks again in the answered VTpass thread, and nobody answers for 3 days.
+  state.sent.push({
+    messageId: 's2',
+    threadId: 'sup',
+    to: 'Faith Idagu <faith@vtpass.com>',
+    subject: 'One more thing',
+    text: 'Could you also raise our limit?',
+    ago: 3 * DAY + 1000,
+  });
+  state.threads.sup?.push({ sender: OWNER, ago: 3 * DAY + 1000 });
+  await checkWaiting(env.db, fakeGateway(state), config);
+  assert.ok(
+    waitingItems(env.db).some((i) => i.id === waitingId('sup', 's2')),
+    'the new ask waits, though the thread had an answer before',
   );
 });

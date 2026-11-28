@@ -206,7 +206,9 @@ export function refreshBriefAfterResort(db: Db, fallbackTz: string): boolean {
   const day = localParts(clock.now(), tz).day;
   const today = db.select().from(briefs).where(eq(briefs.day, day)).get();
   const named = ((today?.body as BriefBody | undefined)?.needsYou ?? []) as string[];
-  const gone = named.filter((id) => getItem(db, id)?.bucket !== 'needs_you').length;
+  // Gone = no longer listed under Needs you: moved, cleared, folded, hidden or snoozed.
+  const visible = new Set(openItems(db, 'needs_you', 500).map((i) => i.id));
+  const gone = named.filter((id) => !visible.has(id)).length;
   if (!today || !gone) return false;
   retractTodaysBriefNotes(db, clock.now() - localMinutes(clock.now(), tz) * MS.minute);
   const body = buildBrief(db, tz);
