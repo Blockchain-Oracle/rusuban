@@ -1,5 +1,6 @@
 import { tool } from 'ai';
 import { z } from 'zod';
+import { announce } from '../core/announce.ts';
 import { publicPage } from '../integrations/web.ts';
 import { startBrowse } from '../modules/errands/errands.ts';
 import { listResearch, startResearch } from '../modules/research/research.ts';
@@ -50,6 +51,7 @@ export function researchTools(s: RunScope, stableId: (runId: string, callId: str
           },
           s.log,
         );
+        announce(s.db, { kind: 'research', title: question, href: `/research/${id}` });
         return {
           started: true,
           link: `/research/${id}`,
@@ -80,6 +82,7 @@ export function researchTools(s: RunScope, stableId: (runId: string, callId: str
           },
           s.log,
         );
+        announce(s.db, { kind: 'browse', title: goal, href: `/errand/${id}` });
         return {
           started: true,
           link: `/errand/${id}`,

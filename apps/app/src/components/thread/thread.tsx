@@ -13,9 +13,11 @@ import {
   FileText,
   GitPullRequest,
   Globe,
+  Hash,
   Inbox,
   LayoutGrid,
   Mail,
+  MessageCircleQuestion,
   Paperclip,
   Phone,
   Plus,
@@ -25,7 +27,16 @@ import {
   UserRound,
   X,
 } from 'lucide-react-native';
-import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentRef,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -108,7 +119,7 @@ export const STARTERS: { key: string; label: string; text: string; icon: typeof 
 ];
 
 /** Rusuban Cloud has no workshop and no phone number: these need an agent of your own. */
-const OWN_AGENT_ONLY = new Set(['call', 'code', 'page']);
+const OWN_AGENT_ONLY = new Set(['code', 'page']);
 
 /** The starters this agent can actually do. */
 export function useStarters() {
@@ -142,6 +153,8 @@ const READ_LABEL: Record<string, string> = {
   start_research: 'Started research',
   browse: 'Started looking at the site',
   read_file: 'Read the file',
+  start_thread: 'Opened a thread',
+  ask_owner: 'Asked you',
 };
 
 /** A step whose tool answered "didn't start" says so, never "Started…". */
@@ -526,22 +539,26 @@ export function Thread({
       >
         {header}
         {visible.length === 0 && !suggest ? empty : null}
-        {visible.map((m) => {
-          const at = times[m.id] ?? now;
-          const day = dayLabel(at);
-          const sep = day !== lastDay;
-          lastDay = day;
-          return (
-            <View key={m.id} className="gap-5">
-              {sep ? (
-                <Text className="self-center font-sans-medium text-[12px] uppercase tracking-[1px] text-muted">
-                  {day}
-                </Text>
-              ) : null}
-              {noteOf(m) ? <NoteCard message={m} at={at} onAsk={ask} /> : <Message message={m} />}
-            </View>
-          );
-        })}
+        <ThreadSend.Provider
+          value={{ send: sendNow, lastId: chat.messages.at(-1)?.id ?? null, busy }}
+        >
+          {visible.map((m) => {
+            const at = times[m.id] ?? now;
+            const day = dayLabel(at);
+            const sep = day !== lastDay;
+            lastDay = day;
+            return (
+              <View key={m.id} className="gap-5">
+                {sep ? (
+                  <Text className="self-center font-sans-medium text-[12px] uppercase tracking-[1px] text-muted">
+                    {day}
+                  </Text>
+                ) : null}
+                {noteOf(m) ? <NoteCard message={m} at={at} onAsk={ask} /> : <Message message={m} />}
+              </View>
+            );
+          })}
+        </ThreadSend.Provider>
         {suggest ? <Suggestions onSend={sendNow} onFill={(t) => ask(t)} /> : null}
         {busy ? (
           <View className="flex-row items-center gap-2 self-start rounded-full bg-tab-card px-3 py-1.5">
@@ -762,6 +779,23 @@ function Message({ message: m }: { message: UIMessage }) {
       </View>
     );
   }
+  if (metaKind(m) === 'task') {
+    // The job this thread was started for, written by the agent from what the owner asked.
+    const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    return (
+      <View className="w-full gap-1.5 rounded-tile border border-line bg-surface p-4">
+        <View className="flex-row items-center gap-1.5">
+          <Hash size={13} color="#097BFF" />
+          <Text className="font-sans-medium text-[12px] uppercase tracking-[1px] text-muted">
+            The job
+          </Text>
+        </View>
+        <Text selectable className="text-[15px] leading-6 text-ink">
+          {text}
+        </Text>
+      </View>
+    );
+  }
   if (m.role === 'user') {
     const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
     // The item a message is about: on the server it is a data part, locally the send metadata.
@@ -819,6 +853,29 @@ function Message({ message: m }: { message: UIMessage }) {
     if (typeof connect === 'string' && /^[a-z0-9_]{2,60}$/.test(connect)) {
       flush(key);
       blocks.push(<ConnectChip key={key} slug={connect} />);
+      return;
+    }
+    // A thread the agent started: its own card with live status, one tap to follow it.
+    if (name === 'start_thread' && (part.output as { started?: unknown } | undefined)?.started) {
+      const o = part.output as { title?: string; threadId?: string };
+      if (o.threadId) {
+        flush(key);
+        blocks.push(<ThreadStartedCard key={key} id={o.threadId} title={o.title ?? 'A thread'} />);
+        return;
+      }
+    }
+    // A question back to the owner, with answers to tap.
+    if (name === 'ask_owner' && part.output) {
+      const o = part.output as { question?: string; choices?: string[] };
+      flush(key);
+      blocks.push(
+        <QuestionCard
+          key={key}
+          messageId={m.id}
+          question={o.question ?? ''}
+          choices={o.choices ?? []}
+        />,
+      );
       return;
     }
     const link = (part.output as { link?: unknown } | undefined)?.link;
@@ -913,6 +970,95 @@ const LINK_LABEL: Record<string, string> = {
   start_research: 'Open the research',
   browse: 'Watch it browse',
 };
+
+/** What a message needs from the thread it sits in: sending an answer, and whether it's the last. */
+const ThreadSend = createContext<{
+  send: (text: string) => void;
+  lastId: string | null;
+  busy: boolean;
+} | null>(null);
+
+/** A thread the agent opened for one job, with whether it is still working. */
+function ThreadStartedCard({ id, title }: { id: string; title: string }) {
+  const agent = useAgent();
+  const q = useQuery({
+    queryKey: ['conversations'],
+    queryFn: () =>
+      api<{ items: { id: string; title: string | null; working?: boolean }[] }>(
+        agent,
+        '/api/conversations',
+      ),
+  });
+  const row = q.data?.items.find((c) => c.id === id);
+  const working = row?.working ?? true;
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/chat/[id]', params: { id } })}
+      accessibilityRole="link"
+      className="w-[360px] max-w-full flex-row items-center gap-3 rounded-tile border border-line bg-surface p-3 active:opacity-80 web:hover:bg-tab-card"
+    >
+      <View className="h-9 w-9 items-center justify-center rounded-xl bg-primary">
+        <Hash size={16} color="#FFFFFF" strokeWidth={2.4} />
+      </View>
+      <View className="flex-1">
+        <Text className="font-sans-medium text-[14px] text-ink" numberOfLines={1}>
+          {title}
+        </Text>
+        <View className="flex-row items-center gap-1.5">
+          <View className={cn('h-1.5 w-1.5 rounded-full', working ? 'bg-cyan' : 'bg-success')} />
+          <Text className="text-[12.5px] text-muted">
+            {working ? 'Working in its own thread' : 'Done · open to read'}
+          </Text>
+        </View>
+      </View>
+      <ArrowUpRight size={15} color="#097BFF" />
+    </Pressable>
+  );
+}
+
+/** The agent's question back, with its ready answers; anything else can be typed below. */
+function QuestionCard({
+  messageId,
+  question,
+  choices,
+}: {
+  messageId: string;
+  question: string;
+  choices: string[];
+}) {
+  const ctx = useContext(ThreadSend);
+  const open = ctx?.lastId === messageId && !ctx.busy;
+  return (
+    <View className="w-[420px] max-w-full gap-3 rounded-tile border border-primary/30 bg-surface p-4">
+      <View className="flex-row items-start gap-2.5">
+        <MessageCircleQuestion size={17} color="#097BFF" />
+        <Text className="flex-1 font-sans-medium text-[15px] leading-[21px] text-ink">
+          {question}
+        </Text>
+      </View>
+      {choices.length ? (
+        <View className="flex-row flex-wrap gap-2">
+          {choices.map((c) => (
+            <Pressable
+              key={c}
+              disabled={!open}
+              onPress={() => ctx?.send(c)}
+              className={cn(
+                'rounded-full border px-3.5 py-1.5',
+                open
+                  ? 'border-primary bg-primary/10 active:opacity-70 web:hover:bg-primary/20'
+                  : 'border-line bg-tab-card',
+              )}
+            >
+              <Text className={cn('text-[13.5px]', open ? 'text-primary' : 'text-muted')}>{c}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {open ? <Text className="text-[12px] text-muted">Or type your own answer below.</Text> : null}
+    </View>
+  );
+}
 
 function LinkChip({ link, name }: { link: string; name: string }) {
   return (

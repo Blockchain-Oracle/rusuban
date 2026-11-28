@@ -48,6 +48,8 @@ const PROPOSE_NAMES = new Set<string>(Object.values(PROPOSE_TOOLS));
  */
 const proposalWaiting: StopCondition<ToolSet> = ({ steps }) =>
   (steps.at(-1)?.toolResults ?? []).some((r) => {
+    // A question for the owner waits for their answer, like a card.
+    if (r.toolName === 'ask_owner') return true;
     if (!PROPOSE_NAMES.has(r.toolName)) return false;
     const status = (r.output as { status?: string } | undefined)?.status;
     return status === 'pending_approval' || status === 'auto_approved';
@@ -136,6 +138,33 @@ export function addRoutineMessage(
   touch(db, conversationId);
 }
 
+/**
+ * A job the agent handed to a thread of its own (start_thread). The words are the agent's
+ * summary of what the owner asked elsewhere, never the owner speaking here: anything outward the
+ * thread proposes waits for a card.
+ */
+export function addTaskMessage(
+  db: Db,
+  conversationId: string,
+  msg: { text: string; from: string },
+): void {
+  db.insert(messages)
+    .values({
+      id: randomUUID(),
+      conversationId,
+      role: 'user',
+      parts: [{ type: 'text', text: msg.text }],
+      metadata: { kind: 'task', from: msg.from },
+      createdAt: clock.now(),
+    })
+    .run();
+  touch(db, conversationId);
+}
+const taskMeta = (m: MessageRow | undefined): { from?: string } | null => {
+  const meta = m?.metadata as { kind?: string; from?: string } | null | undefined;
+  return meta?.kind === 'task' ? meta : null;
+};
+
 interface RoutineMeta {
   kind: 'routine';
   routineId: string;
@@ -153,6 +182,9 @@ const prepMeta = (m: MessageRow | undefined): { itemId?: string } | null => {
 };
 const PREP_INSTRUCTIONS =
   '\nThis is background preparation: a new item needs the owner and they are not watching. Read what you need (the item, its thread, the calendar, the web, memory) and prepare the single most useful next step: a reply or draft, a calendar change, a money claim, a watcher, or the facts they will need. When it is an email that expects an answer, draft that answer as a reply card (propose_reply, or propose_mail_reply for mail that came through the try inbox) with the most sensible choice; if you had to pick between options, say which and why in the first line of your note to the owner, never wait for information the owner can fix on the card. Propose at most one action; it waits for their OK. Then write ONE short sentence for the owner saying what you prepared, or that nothing is needed and why. Never say anything was sent or done.';
+
+const TASK_INSTRUCTIONS =
+  "\nYou started this thread yourself for one job the owner gave you in another thread; the message above is that job. Do it now, fully, with your tools. Anything outward you propose waits for the owner's OK. If you can't go on without one answer from the owner, use ask_owner. End with two or three short sentences on what you did or found.";
 
 /** An outcome as a user-role event message with a structured data part. */
 export function addEventMessage(db: Db, conversationId: string, outcome: Record<string, unknown>) {
@@ -422,6 +454,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
     const trust = { untrustedSeen: historyTainted(rows) };
     const routine = routineMeta(owner);
     const prep = prepMeta(owner);
+    const task = taskMeta(owner);
     const tools = buildTools(
       {
         db,
@@ -430,7 +463,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
         runId: run.id,
         conversationId,
         // A routine's words were saved earlier; they never stand in for the owner asking now.
-        ownerText: owner && !routine && !prep ? textOf(owner) : null,
+        ownerText: owner && !routine && !prep && !task ? textOf(owner) : null,
+        inTask: Boolean(task),
         ownerMessageAt: owner?.createdAt ?? 0,
         delimiter,
         state: trust,
@@ -468,7 +502,8 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
           (routine
             ? `\nThis is one of the owner's scheduled routines; they are not watching. Do what it says, then answer in two or three short sentences they can read in a notification.${routine.does === 'tell' ? ' Only read and report: this routine may not propose any action.' : ' Anything outward you propose waits for their OK.'}`
             : '') +
-          (prep ? PREP_INSTRUCTIONS : ''),
+          (prep ? PREP_INSTRUCTIONS : '') +
+          (task ? TASK_INSTRUCTIONS : ''),
         tools,
         stopWhen: [proposalWaiting, isStepCount(MODEL.maxSteps)],
         maxRetries: MODEL.maxRetries,

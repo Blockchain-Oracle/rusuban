@@ -12,6 +12,7 @@ import { pickedRepos } from '../approvals/kinds-code.ts';
 import { type ProposeResult, propose } from '../approvals/store.ts';
 import type { Config } from '../config.ts';
 import { recordActivity } from '../core/activity.ts';
+import { announce } from '../core/announce.ts';
 import { gateway } from '../core/gateway.ts';
 import { ownerZone, wallToInstant } from '../core/localtime.ts';
 import { isCloud } from '../core/mode.ts';
@@ -24,7 +25,7 @@ import { publicPage, readPage, webSearch } from '../integrations/web.ts';
 import { workshopConfigured } from '../integrations/workshop.ts';
 import { buildApp, createApp } from '../modules/apps/apps.ts';
 import { DATASET_NAMES } from '../modules/apps/data.ts';
-import { draftCall } from '../modules/calls/calls.ts';
+import { draftCall, TRIAL_CALLS } from '../modules/calls/calls.ts';
 import { createTask, engineChoice, runTask } from '../modules/code/code.ts';
 import { draftErrand } from '../modules/errands/errands.ts';
 import { driveQuote } from '../modules/items/prep.ts';
@@ -37,6 +38,7 @@ import { scheduleSchema, scheduleText } from '../modules/routines/schedule.ts';
 import { createWatcher, listWatchers } from '../modules/watchers/watchers.ts';
 import { linkedTools } from './tools-linked.ts';
 import { researchTools } from './tools-research.ts';
+import { threadTools } from './tools-threads.ts';
 import { wrapUntrusted } from './untrusted.ts';
 
 /**
@@ -58,6 +60,8 @@ export interface RunScope {
   state: { untrustedSeen: boolean };
   kick?: (reason: string) => Promise<unknown>;
   log: (m: string) => void;
+  /** This thread was started by the agent for one job (start_thread can't nest). */
+  inTask?: boolean;
 }
 
 /** Read tools, by name: their output is untrusted, and history holding it taints a run. */
@@ -535,6 +539,11 @@ function proposeTools(s: RunScope) {
             status: 'not_possible',
             note: 'No phone number that can call out is set up in ElevenLabs.',
           };
+        if (r.status === 'trial_limit')
+          return {
+            status: 'not_possible',
+            note: `This trial has placed its ${TRIAL_CALLS} calls. Say so in one line and offer what you can do instead (draft an email, add a calendar hold). Keeping the agent (Keep it, top right) lifts the cap.`,
+          };
         if (r.status !== 'pending_approval') return { status: r.status };
         return {
           status: 'pending_approval',
@@ -580,6 +589,7 @@ function internalTools(s: RunScope) {
         try {
           const w = createWatcher(s.db, { url, want, kind, target, cadenceMinutes });
           void s.kick?.('watcher.new');
+          announce(s.db, { kind: 'watcher', title: want, href: `/watcher/${w.id}` });
           return {
             created: true,
             watcherId: w.id,
@@ -645,6 +655,7 @@ function internalTools(s: RunScope) {
           'you',
           s.ownerText.slice(0, 300),
         );
+        announce(s.db, { kind: 'routine', title, href: '/you/routines' });
         return {
           created: true,
           routineId: r.id,
@@ -760,6 +771,7 @@ function codeTools(s: RunScope) {
         });
         if (!r.ok) return { started: false, note: r.error };
         void gateway(s.db, s.log).then((gw) => runTask(s.db, s.config, gw, r.task.id, s.log));
+        announce(s.db, { kind: 'code', title: task, href: `/code/${r.task.id}` });
         return {
           started: true,
           taskId: r.task.id,
@@ -791,6 +803,7 @@ function codeTools(s: RunScope) {
         });
         if (!r.ok) return { started: false, note: r.error };
         void gateway(s.db, s.log).then((gw) => buildApp(s.db, s.config, gw, r.app.id, s.log));
+        announce(s.db, { kind: 'page', title, href: `/mini-app/${r.app.id}` });
         return {
           started: true,
           appId: r.app.id,
@@ -813,6 +826,7 @@ export function buildTools(scope: RunScope, mode: 'all' | 'read' = 'all') {
     ...internalTools(scope),
     ...codeTools(scope),
     ...researchTools(scope, stableId),
+    ...threadTools(scope),
     ...proposeTools(scope),
   };
 }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { MS } from '@rusuban/shared';
 import { acquireLease, type GatewayClient } from '@rusuban/sprites';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { gate } from '../../approvals/gate.ts';
 import { gateDeps } from '../../approvals/gate-deps.ts';
 import { actionKind, callError } from '../../approvals/kinds.ts';
@@ -57,11 +57,19 @@ export interface CallInput {
 }
 
 /** Drafts the call card. Nothing dials until the owner approves it. */
+/** Calls a Rusuban Cloud trial may place on Cloud's number (each still waits for its card). */
+export const TRIAL_CALLS = 3;
+
 export async function draftCall(
   deps: { db: Db; config: Config; gw: GatewayClient },
   input: CallInput,
 ) {
   const { db, config, gw } = deps;
+  // A trial borrows Rusuban Cloud's phone number: a few real calls, then it says so.
+  if (config.MODE === 'cloud' && config.WORKSPACE_KIND !== 'kept') {
+    const placed = db.select({ id: calls.id }).from(calls).where(isNotNull(calls.startedAt)).all();
+    if (placed.length >= TRIAL_CALLS) return { status: 'trial_limit' as const };
+  }
   const spec = actionKind('call.place');
   const callId = randomUUID();
   const ownerName = getSetting<string>(db, 'owner.name') ?? 'the owner';

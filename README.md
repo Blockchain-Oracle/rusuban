@@ -175,7 +175,7 @@ The developer's own agent has been running since 25 November 2026. On 27 Novembe
 | **Live pages** | Small dashboards built from your data, shown right in the thread, run in a sandbox with no network. [Live pages](https://rusuban.xyz/docs/mini-apps) |
 | **You** | Activity, usage and a monthly limit, routines, memory, connections, rules, devices, the agent and Rewind, settings. [Rules](https://rusuban.xyz/docs/rules) · [Rewind](https://rusuban.xyz/docs/rewind) |
 
-**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/uFrLUO28Vvp48Et3s7JiqNV7HW9g3pv3u088V2AKdRA.apk) · [Mac (Apple silicon)](https://rusuban.xyz/download) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
+**Get it:** [web app](https://app.rusuban.xyz) · [Android APK](https://expo.dev/artifacts/eas/34R8htp1mpdrm2AFbuj9tQfxqINiLCvRY3Zk3UJwOBo.apk) · [Mac (Apple silicon)](https://rusuban.xyz/download) · iPhone through TestFlight. [Mobile apps](https://rusuban.xyz/docs/mobile-apps).
 
 **Try it free.** [Rusuban Cloud](https://app.rusuban.xyz/try) starts an agent of your own in a few seconds, with no sign-up, for 24 hours: connect Gmail and the rest, and keep it with your email if you like it. Each trial is its own agent process with its own folder on the Cloud Sprite; the hub only starts it and passes it its requests, mail and ticks. Calls, code tasks and live pages need your own agent.
 

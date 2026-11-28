@@ -1,5 +1,5 @@
 import { AGENT_THREAD } from '@rusuban/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import {
@@ -99,11 +99,26 @@ export function chatRoutes({ db, worker }: Deps) {
     return runResponse(db, run.id);
   });
 
-  app.get('/conversations', (c) =>
-    c.json({
-      items: db.select().from(conversations).orderBy(desc(conversations.updatedAt)).limit(50).all(),
-    }),
-  );
+  app.get('/conversations', (c) => {
+    // Which threads are answering right now (a thread the agent started shows "Working").
+    const busy = new Set(
+      db
+        .select({ id: runs.conversationId })
+        .from(runs)
+        .where(inArray(runs.status, ['queued', 'running']))
+        .all()
+        .map((r) => r.id),
+    );
+    return c.json({
+      items: db
+        .select()
+        .from(conversations)
+        .orderBy(desc(conversations.updatedAt))
+        .limit(50)
+        .all()
+        .map((row) => ({ ...row, working: busy.has(row.id) })),
+    });
+  });
 
   /**
    * Delete a thread: its messages go; runs, cards and the activity log stay (they are the record

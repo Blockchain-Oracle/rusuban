@@ -21,6 +21,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, useColorScheme as useSystemScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Toaster } from '@/components/toaster';
 import { Text } from '@/components/ui/text';
 import { onWaking } from '@/lib/api';
 import { useAppearance } from '@/lib/appearance';
@@ -307,6 +308,7 @@ function Shell() {
         />
       </Stack>
       <WakingBar />
+      <Toaster />
       <PortalHost />
     </ThemeProvider>
   );

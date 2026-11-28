@@ -5,6 +5,7 @@ import { desktopEvent } from './desktop';
 import { queryClient } from './query';
 import { useSession } from './session';
 import { play } from './sounds';
+import { pushToast } from './toasts';
 
 /**
  * The global live feed: one SSE connection while the app is in the foreground,
@@ -109,6 +110,21 @@ function apply(event: string, payload: unknown) {
     case 'brief':
       invalidate(['home']);
       break;
+    case 'created': {
+      // Something the agent just started on its own: a pop-up the owner can open. Only fresh
+      // ones: a feed catching up after a long sleep doesn't replay old news as pop-ups.
+      const c = payload as { kind?: string; title?: string; href?: string; at?: number };
+      if (c.kind === 'thread') invalidate(['conversations']);
+      if (c.href && c.title && Date.now() - (c.at ?? 0) < 60_000)
+        pushToast({
+          id: `${c.href}-${c.at}`,
+          kind: c.kind ?? 'thread',
+          title: c.title,
+          href: c.href,
+          at: c.at ?? Date.now(),
+        });
+      break;
+    }
     case 'research':
       // The prefix covers the list and every open brief.
       invalidate(['research']);
