@@ -1,8 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import pdfmake from 'pdfmake';
-import { clock } from '../../core/clock.ts';
 import type { Db } from '../../db/client.ts';
+import { madeOn, renderPdf } from '../exports/pdf.ts';
 import { cellText } from '../tables/cells.ts';
 import { listTables } from '../tables/tables.ts';
 import { type Folder, folderPapers, paperLine } from './papers.ts';
@@ -14,26 +11,6 @@ import { type Folder, folderPapers, paperLine } from './papers.ts';
  * any language's letters and every currency sign.
  */
 
-const require = createRequire(import.meta.url);
-let ready = false;
-
-function setUp() {
-  if (ready) return;
-  const font = (f: string) => readFileSync(require.resolve(`dejavu-fonts-ttf/ttf/${f}`));
-  pdfmake.addFonts({
-    DejaVu: {
-      normal: font('DejaVuSans.ttf'),
-      bold: font('DejaVuSans-Bold.ttf'),
-      italics: font('DejaVuSans-Oblique.ttf'),
-      bolditalics: font('DejaVuSans-BoldOblique.ttf'),
-    },
-  });
-  // Nothing in a document fetches a file or a URL (titles and abstracts are other people's text).
-  pdfmake.setUrlAccessPolicy(() => false);
-  pdfmake.setLocalAccessPolicy(() => false);
-  ready = true;
-}
-
 /** The newest table made from this folder's papers (its rows carry a paperId). */
 function methodsTable(db: Db, ids: Set<string>) {
   return listTables(db, 50).find((t) =>
@@ -42,23 +19,10 @@ function methodsTable(db: Db, ids: Set<string>) {
 }
 
 export async function exportFolderPdf(db: Db, folder: Folder): Promise<Buffer> {
-  setUp();
   const list = folderPapers(db, folder.id);
   const table = methodsTable(db, new Set(list.map((p) => p.id)));
   const shown = table?.columns.filter((c) => !['paperId', 'page', 'currency'].includes(c.key));
-  const made = new Date(clock.now()).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-  const content: unknown[] = [
-    { text: folder.name, fontSize: 20, bold: true, margin: [0, 0, 0, 4] },
-    {
-      text: `${list.length} paper${list.length === 1 ? '' : 's'} · ${made}`,
-      color: '#6b6b6b',
-      margin: [0, 0, 0, 16],
-    },
-  ];
+  const content: unknown[] = [];
   list.forEach((p, i) => {
     content.push(
       { text: `${i + 1}. ${p.title}`, bold: true, fontSize: 12, margin: [0, 6, 0, 2] },
@@ -103,19 +67,9 @@ export async function exportFolderPdf(db: Db, folder: Folder): Promise<Buffer> {
       },
     );
   }
-  return pdfmake
-    .createPdf({
-      info: { title: folder.name, creator: 'Rusuban' },
-      defaultStyle: { font: 'DejaVu', fontSize: 10, lineHeight: 1.25 },
-      pageMargins: [44, 48, 44, 52],
-      content,
-      footer: (page: number, pages: number) => ({
-        text: `${folder.name} · ${page} of ${pages}`,
-        alignment: 'center',
-        fontSize: 8,
-        color: '#9a9a9a',
-        margin: [0, 18, 0, 0],
-      }),
-    } as never)
-    .getBuffer();
+  return renderPdf(
+    folder.name,
+    `${list.length} paper${list.length === 1 ? '' : 's'} · ${madeOn()}`,
+    content,
+  );
 }

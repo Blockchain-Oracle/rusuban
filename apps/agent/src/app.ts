@@ -7,6 +7,7 @@ import { clock } from './core/clock.ts';
 import { usage } from './db/schema.ts';
 import { apiRoutes } from './http/api.ts';
 import type { AppEnv, Deps } from './http/context.ts';
+import { exportLinkRoutes } from './http/exports.ts';
 import { hookRoutes } from './http/hooks.ts';
 import { internalRoutes } from './http/internal.ts';
 import { pairRoutes } from './http/pair.ts';
@@ -103,6 +104,8 @@ export function createApp(deps: Deps) {
   app.route('/', tableDownloadRoutes(deps));
   // A paper's PDF and its reader (signed, ten minutes): what the app frames and phones open.
   app.route('/', paperLinkRoutes(deps));
+  // A research brief or a call's transcript as a PDF (signed, ten minutes).
+  app.route('/', exportLinkRoutes(deps));
   app.route('/hooks', hookRoutes(deps));
   // ElevenLabs reaches the brain behind voice here (it proves itself with its secret).
   app.route('/voice', voiceBrainRoutes(deps));

@@ -18,6 +18,7 @@ import { chatRoutes } from './chat.ts';
 import { codeRoutes } from './code.ts';
 import { type AppEnv, clientIp, type Deps } from './context.ts';
 import { errandRoutes } from './errands.ts';
+import { exportRoutes } from './exports.ts';
 import { fileRoutes } from './files.ts';
 import { itemRoutes } from './items.ts';
 import { jobRoutes } from './jobs.ts';
@@ -236,6 +237,7 @@ export function apiRoutes(deps: Deps) {
   app.route('/', jobRoutes(deps));
   app.route('/', tableRoutes(deps));
   app.route('/', paperRoutes(deps));
+  app.route('/', exportRoutes(deps));
   app.route('/', codeRoutes(deps));
   app.route('/', youRoutes(deps));
   app.route('/', appsRoutes(deps));
