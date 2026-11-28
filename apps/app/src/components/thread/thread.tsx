@@ -167,7 +167,6 @@ const READ_LABEL: Record<string, string> = {
   list_jobs: 'Checked what it’s doing',
   stop_job: 'Stopped it',
   retry_job: 'Tried it again',
-  delete_job: 'Deleted it',
   forget: 'Forgot that',
 };
 

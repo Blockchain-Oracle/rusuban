@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, rmSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { forgetComposioUser } from './composio.ts';
 import { CLOUD, type HubConfig } from './config.ts';
@@ -74,6 +74,9 @@ async function waitReady(port: number, child: ChildProcess): Promise<void> {
 
 /** The port of the workspace's running process, starting it first when needed. */
 export async function ensureRunning(cfg: HubConfig, store: Store, ws: Workspace): Promise<number> {
+  // A deleted or ended workspace never starts again (a tick or a request already on its way
+  // when it was deleted can't bring it back).
+  if (ws.deleting || ws.expiredAt) throw new Error('workspace ended');
   const r = running.get(ws.id);
   if (r) {
     await r.ready;
@@ -201,17 +204,27 @@ export function sweep(cfg: HubConfig, store: Store): void {
       changed = true;
       continue;
     }
-    // A deletion is finished once its Composio accounts are gone too: then the app says "gone".
-    if (ws.deleting && now - ws.deleting > 10_000 && running.has(ws.id)) {
-      stop(ws.id);
-      rmSync(folderOf(cfg, ws.id), { recursive: true, force: true });
+    // A deletion is finished in order: the process has stopped, then its folder is gone, then
+    // its Composio accounts; only then does the app say "gone". Each step is checked again on
+    // every sweep, so a hub restart mid-way still finishes it.
+    if (ws.deleting && !ws.deletedAt) {
+      if (running.has(ws.id)) {
+        if (now - ws.deleting > 10_000) stop(ws.id);
+      } else if (existsSync(folderOf(cfg, ws.id))) {
+        rmSync(folderOf(cfg, ws.id), { recursive: true, force: true });
+      } else if (ws.appsForgotten) {
+        ws.deletedAt = now;
+        changed = true;
+      }
     }
-    if (ws.deleting && ws.appsForgotten && !ws.deletedAt) {
-      ws.deletedAt = now;
-      changed = true;
-    }
-    // Its connected apps (Notion, Outlook…) are deleted at Composio too, retried until done.
-    if (ws.expiredAt && ws.appsForgotten === false && !forgetting.has(ws.id)) {
+    // Its connected apps (Notion, Outlook…) are deleted at Composio too, retried until done,
+    // once its process has stopped (nothing can link a new one meanwhile).
+    if (
+      ws.expiredAt &&
+      ws.appsForgotten === false &&
+      !forgetting.has(ws.id) &&
+      !running.has(ws.id)
+    ) {
       forgetting.add(ws.id);
       void forgetComposioUser(`ws-${ws.id}`)
         .then((done) => {

@@ -104,10 +104,48 @@ test('memory on Pinecone that fails to delete is owed, said, and cleared on a re
   pineconeUp = true;
   assert.deepEqual(await retryRemoteErase(env.db, gw), [], 'cleared once Pinecone answers');
   assert.deepEqual(remotePending(env.db), []);
-  // Without the gateway it can't tell: kept, never dropped.
+  // Without the gateway it can't tell: kept, never dropped. Memory written after the two
+  // erases lives in that source's newest namespace, and that is what is owed.
+  const { namespaceOf } = await import('../src/modules/memory/memory.ts');
+  assert.equal(namespaceOf(env.db, 'gmail'), 'gmail~e2', 'each erase moves writes on');
   env.db
     .insert(memories)
     .values({ source: 'gmail', fact: 'x' } as never)
     .run();
-  assert.deepEqual((await eraseEverything(env.db, env.config, null)).remotePending, ['gmail']);
+  assert.deepEqual((await eraseEverything(env.db, env.config, null)).remotePending, ['gmail~e2']);
+  // A late clear of an old namespace never touches what is written now.
+  assert.equal(namespaceOf(env.db, 'gmail'), 'gmail~e3');
+});
+
+test('forgetting one fact deletes it here at once and owes Pinecone until it confirms', async () => {
+  const { createGatewayClient } = await import('@rusuban/sprites');
+  const { forgetMemory, owedRemote, payOwedRemote } = await import(
+    '../src/modules/memory/memory.ts'
+  );
+  const { memories } = await import('../src/db/schema.ts');
+  const env = setup();
+  const row = env.db
+    .insert(memories)
+    .values({ source: 'chat', fact: 'Dana is my accountant', pineconeId: 'm1' } as never)
+    .returning()
+    .get();
+  let up = false;
+  const gw = createGatewayClient(
+    {
+      connections: [
+        {
+          provider: 'pinecone',
+          display_name: 'pinecone',
+          gateway_base_url: 'https://gw.test/p',
+          scopes: [],
+        },
+      ],
+    },
+    async () => (up ? new Response('{}', { status: 200 }) : new Response('down', { status: 500 })),
+  );
+  assert.equal(await forgetMemory(env.db, gw, row.id), true);
+  assert.equal(env.db.select().from(memories).all().length, 0, 'gone here at once');
+  assert.deepEqual(owedRemote(env.db), [{ ns: 'chat', ids: ['m1'] }]);
+  up = true;
+  assert.deepEqual(await payOwedRemote(env.db, gw), []);
 });

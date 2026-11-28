@@ -1124,6 +1124,8 @@ export const dataTables = sqliteTable(
     columns: text('columns', { mode: 'json' }).$type<TableColumn[]>().notNull(),
     rows: text('rows', { mode: 'json' }).$type<TableRow[]>().notNull(),
     chart: text('chart', { mode: 'json' }).$type<TableChart | null>(),
+    /** The source's filter, kept so Refresh reads the same rows again. */
+    filter: text('filter', { mode: 'json' }).$type<{ status?: string; days?: number } | null>(),
     /** More rows existed than are kept (the newest are). */
     truncated: integer('truncated', { mode: 'boolean' }).notNull().default(false),
     drive: text('drive', { mode: 'json' }).$type<{
@@ -1136,10 +1138,60 @@ export const dataTables = sqliteTable(
       csvFileId: string;
       xlsxFileId: string | null;
       at: number;
+      /** The columns the CSV was written with (it is read back with these). */
+      columns?: TableColumn[];
     } | null>(),
     refreshedAt: integer('refreshed_at').notNull().default(nowMs),
     createdAt: createdAt(),
     updatedAt: integer('updated_at').notNull().default(nowMs),
   },
   (t) => [index('tables_conversation_idx').on(t.conversationId, t.createdAt)],
+);
+
+// ── R10: papers — folders of research papers you read, ask and keep ────────
+
+export const paperFolders = sqliteTable('paper_folders', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  /** Where the PDFs are also kept: null = only on the agent; 'box' = Rusuban/Papers/<name>. */
+  provider: text('provider').$type<'box' | null>(),
+  remoteFolderId: text('remote_folder_id'),
+  createdAt: createdAt(),
+  updatedAt: integer('updated_at').notNull().default(nowMs),
+});
+
+export type PaperStatus = 'ready' | 'needs_pdf' | 'failed';
+
+export const papers = sqliteTable(
+  'papers',
+  {
+    id: text('id').primaryKey(),
+    folderId: text('folder_id')
+      .notNull()
+      .references(() => paperFolders.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    authors: text('authors'),
+    year: integer('year'),
+    venue: text('venue'),
+    doi: text('doi'),
+    arxivId: text('arxiv_id'),
+    /** The page to cite (doi.org, arXiv abstract, or the link it was added from). */
+    url: text('url'),
+    abstract: text('abstract'),
+    /** ready = the PDF is kept and read; needs_pdf = no free copy found (upload it). */
+    status: text('status').$type<PaperStatus>().notNull(),
+    /** Why it needs a PDF or failed, in the owner's words. */
+    note: text('note'),
+    totalPages: integer('total_pages'),
+    /** The text of each page read (pdf.ts caps pages), so answers cite the page. */
+    pages: text('pages', { mode: 'json' }).$type<string[]>(),
+    bytes: integer('bytes'),
+    boxFileId: text('box_file_id'),
+    addedBy: text('added_by').$type<'you' | 'agent'>().notNull().default('you'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('papers_folder_idx').on(t.folderId, t.createdAt),
+    uniqueIndex('papers_folder_doi_idx').on(t.folderId, t.doi),
+  ],
 );

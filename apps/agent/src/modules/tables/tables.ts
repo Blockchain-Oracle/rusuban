@@ -35,8 +35,14 @@ export function listTables(db: Db, limit = 50): DataTable[] {
   return db.select().from(dataTables).orderBy(desc(dataTables.createdAt)).limit(limit).all();
 }
 
-function sourceRows(db: Db, source: TableSource, filter?: { status?: string; days?: number }) {
+function sourceRows(
+  db: Db,
+  source: TableSource,
+  filter?: { status?: string; days?: number } | null,
+) {
   const { columns, rows } = TABLE_SOURCES[source].read(db);
+  // The source reads its newest rows up to its cap: at the cap, older ones exist.
+  const capped = rows.length >= SOURCE_CAP;
   const dateKey = columns.find((c) => c.type === 'date')?.key;
   const since = filter?.days ? clock.now() - filter.days * 86_400_000 : null;
   const kept = rows.filter(
@@ -44,7 +50,36 @@ function sourceRows(db: Db, source: TableSource, filter?: { status?: string; day
       (!filter?.status || String(r.status ?? '').toLowerCase() === filter.status.toLowerCase()) &&
       (!since || !dateKey || (r[dateKey] && Date.parse(String(r[dateKey])) >= since)),
   );
-  return { columns, rows: kept };
+  return { columns, rows: kept, capped };
+}
+
+/** Rows a source reads at most (sources.ts). */
+const SOURCE_CAP = 2_000;
+
+/** A chart only over columns the table has, measuring a number. */
+function validChart(columns: TableColumn[], chart: TableChart | null | undefined) {
+  if (!chart) return null;
+  const keys = new Set(columns.map((c) => c.key));
+  const y = columns.find((c) => c.key === chart.y);
+  return keys.has(chart.x) && y && (y.type === 'number' || y.type === 'money') ? chart : null;
+}
+
+/**
+ * Rows the agent typed, made to fit their columns: amounts written as text ("£1,200.50")
+ * become numbers, so they sort, total and chart like the rest.
+ */
+function typedRows(columns: TableColumn[], rows: TableRow[]): TableRow[] {
+  const numeric = columns.filter((c) => c.type === 'money' || c.type === 'number');
+  return rows.map((r) => {
+    const out: TableRow = { ...r };
+    for (const c of numeric) {
+      const v = r[c.key];
+      if (typeof v !== 'string') continue;
+      const n = Number(v.replace(/[^\d.-]/g, ''));
+      out[c.key] = v.trim() && Number.isFinite(n) ? n : null;
+    }
+    return out;
+  });
 }
 
 export function createTable(
@@ -63,21 +98,17 @@ export function createTable(
 ): DataTable {
   const base = input.source
     ? sourceRows(db, input.source, input.filter)
-    : withCurrency(
-        { columns: input.columns ?? [], rows: (input.rows ?? []).slice(0, MAX_INLINE_ROWS) },
-        input.currency ?? null,
-      );
-  const keys = new Set(base.columns.map((c) => c.key));
-  // A chart only over columns the table has, measuring a number.
-  const chart =
-    input.chart &&
-    keys.has(input.chart.x) &&
-    keys.has(input.chart.y) &&
-    base.columns.find(
-      (c) => c.key === input.chart?.y && (c.type === 'number' || c.type === 'money'),
-    )
-      ? input.chart
-      : null;
+    : {
+        ...withCurrency(
+          {
+            columns: input.columns ?? [],
+            rows: typedRows(input.columns ?? [], (input.rows ?? []).slice(0, MAX_INLINE_ROWS)),
+          },
+          input.currency ?? null,
+        ),
+        capped: false,
+      };
+  const chart = validChart(base.columns, input.chart);
   const row = db
     .insert(dataTables)
     .values({
@@ -85,10 +116,11 @@ export function createTable(
       conversationId: input.conversationId,
       title: input.title.trim().slice(0, 120),
       source: input.source ?? null,
+      filter: input.source ? (input.filter ?? null) : null,
       columns: base.columns,
       rows: base.rows.slice(0, MAX_ROWS),
       chart,
-      truncated: base.rows.length > MAX_ROWS,
+      truncated: base.capped || base.rows.length > MAX_ROWS,
       refreshedAt: clock.now(),
     })
     .returning()
@@ -112,7 +144,11 @@ function withCurrency(
   const named = money
     .map((c) => CODE_IN_LABEL.exec(c.label)?.[1])
     .filter((c): c is string => Boolean(c && KNOWN_CURRENCIES.has(c)));
-  const currency = given ?? (new Set(named).size === 1 ? (named[0] ?? null) : null);
+  // From names only when every money column names the same one ("Price (USD)" next to a plain
+  // "Fee" says nothing about the fee).
+  const currency =
+    given ??
+    (named.length === money.length && new Set(named).size === 1 ? (named[0] ?? null) : null);
   if (!currency) return t;
   return {
     columns: [
@@ -135,13 +171,15 @@ const KNOWN_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 export function refreshTable(db: Db, id: string): DataTable | null {
   const t = getTable(db, id);
   if (!t?.source || !(t.source in TABLE_SOURCES)) return t ?? null;
-  const fresh = sourceRows(db, t.source as TableSource);
+  // The same filter as when it was made; a chart whose columns changed is dropped.
+  const fresh = sourceRows(db, t.source as TableSource, t.filter);
   const row = db
     .update(dataTables)
     .set({
       columns: fresh.columns,
       rows: fresh.rows.slice(0, MAX_ROWS),
-      truncated: fresh.rows.length > MAX_ROWS,
+      chart: validChart(fresh.columns, t.chart),
+      truncated: fresh.capped || fresh.rows.length > MAX_ROWS,
       refreshedAt: clock.now(),
       updatedAt: clock.now(),
     })
@@ -191,8 +229,15 @@ export function summaryOf(t: Pick<DataTable, 'columns' | 'rows' | 'truncated'>):
 
 // ── CSV out and back in ────────────────────────────────────────────────────
 
+/**
+ * A CSV cell. Text starting like a formula (= + - @, tab, CR) gets a leading ' so a spreadsheet
+ * shows it instead of running it (a merchant or a quote is someone else's text); fromCsv takes
+ * the ' off again. Numbers are written as they are.
+ */
+const FORMULA = /^[=+\-@\t\r]/;
 const cell = (v: unknown) => {
-  const s = v === null || v === undefined ? '' : String(v);
+  const raw = v === null || v === undefined ? '' : String(v);
+  const s = typeof v === 'string' && FORMULA.test(v) ? `'${raw}` : raw;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -236,7 +281,14 @@ export function fromCsv(csv: string, columns: TableColumn[]): TableRow[] {
     const row: TableRow = {};
     columns.forEach((c, i) => {
       const v = r[i] ?? '';
-      row[c.key] = v === '' ? null : c.type === 'number' || c.type === 'money' ? Number(v) : v;
+      row[c.key] =
+        v === ''
+          ? null
+          : c.type === 'number' || c.type === 'money'
+            ? Number(v)
+            : /^'[=+\-@\t\r]/.test(v)
+              ? v.slice(1)
+              : v;
     });
     return row;
   });
@@ -285,12 +337,12 @@ export async function saveToBox(
   gw: GatewayClient,
   t: DataTable,
   xlsx: Uint8Array | null,
-): Promise<string> {
+): Promise<{ link: string; partial: boolean }> {
   const folders = await rusubanFolders(db, gw);
   const tablesFolder = await ensureFolder(gw, folders.root, 'Tables');
   // Box keeps one version on the free plan: each save is new files, named by time.
-  const stamp = new Date(clock.now()).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const name = `${t.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)} ${stamp}`;
+  const stamp = new Date(clock.now()).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const name = `${t.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80)} ${stamp} ${randomUUID().slice(0, 4)}`;
   const csvFileId = await uploadFile(gw, tablesFolder, `${name}.csv`, toCsvTable(t), 'text/csv');
   if (!csvFileId) throw new Error('Box did not keep the file');
   const xlsxFileId = xlsx
@@ -303,19 +355,26 @@ export async function saveToBox(
       ).catch(() => null)
     : null;
   db.update(dataTables)
-    .set({ box: { csvFileId, xlsxFileId, at: clock.now() }, updatedAt: clock.now() })
+    .set({
+      box: { csvFileId, xlsxFileId, at: clock.now(), columns: t.columns },
+      updatedAt: clock.now(),
+    })
     .where(eq(dataTables.id, t.id))
     .run();
+  // The Excel copy didn't upload: said, not reported as a full save.
+  const partial = Boolean(xlsx) && !xlsxFileId;
   recordActivity(db, {
     kind: 'table_saved',
-    title: `Saved "${t.title}" to your Box`,
+    title: partial
+      ? `Saved "${t.title}" to your Box as CSV (the Excel copy didn't upload)`
+      : `Saved "${t.title}" to your Box`,
     startedBy: 'you',
-    outcome: 'done',
+    outcome: partial ? 'uncertain' : 'done',
     source: 'box',
     detail: { tableId: t.id, csvFileId, xlsxFileId },
   });
   appendEvent(db, GLOBAL_STREAM, 'table', { id: t.id });
-  return boxFileUrl(xlsxFileId ?? csvFileId);
+  return { link: boxFileUrl(xlsxFileId ?? csvFileId), partial };
 }
 
 /** The table as kept in Box, read back (what "save it and fetch it and read" means). */
@@ -324,5 +383,5 @@ export async function readFromBox(gw: GatewayClient, t: DataTable): Promise<Tabl
   const res = await gw.fetch('box', `/2.0/files/${encodeURIComponent(t.box.csvFileId)}/content`, {
     retries: 1,
   });
-  return fromCsv(await res.text(), t.columns);
+  return fromCsv(await res.text(), t.box.columns ?? t.columns);
 }

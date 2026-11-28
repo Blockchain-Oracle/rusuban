@@ -383,6 +383,8 @@ export async function saveRecording(
     }
     return;
   }
+  // Deleted (or erased) while the audio was on its way: nothing is written back.
+  if (!db.select({ id: calls.id }).from(calls).where(eq(calls.id, c.id)).get()) return;
   // Written whole or not at all: a crash or a full disk never leaves half a recording as "saved".
   mkdirSync(join(config.DATA_DIR, 'calls', c.id), { recursive: true });
   const part = `${file}.part`;

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { markAlive, openStream } from './api';
+import { markAlive, openStream, reportSignInGone } from './api';
 import { desktopEvent } from './desktop';
 import { queryClient } from './query';
 import { useSession } from './session';
@@ -276,6 +276,8 @@ export function useLiveFeed() {
           `/api/stream?after=${lastSeq || 'latest'}`,
           controller.signal,
         );
+        if (res.status === 401) reportSignInGone(agent.url, 'revoked');
+        if (res.status === 410) reportSignInGone(agent.url, 'deleted');
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
         attempt = 0;
         const reader = res.body.getReader();

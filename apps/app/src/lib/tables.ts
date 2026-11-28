@@ -91,10 +91,14 @@ export function useSaveTable(id: string) {
   const agent = useAgent();
   return useMutation({
     mutationFn: (to: 'drive' | 'box') =>
-      api<{ link: string }>(agent, `/api/tables/${encodeURIComponent(id)}/save`, {
-        method: 'POST',
-        body: { to },
-      }),
+      api<{ link: string; partial?: boolean }>(
+        agent,
+        `/api/tables/${encodeURIComponent(id)}/save`,
+        {
+          method: 'POST',
+          body: { to },
+        },
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['table', id] });
       void queryClient.invalidateQueries({ queryKey: ['tables'] });

@@ -73,6 +73,11 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array> {
 const MAX_REDIRECTS = 5;
 
 export async function readPdf(raw: string): Promise<PdfText> {
+  return pdfFromBytes(await fetchPdfBytes(raw));
+}
+
+/** A PDF's bytes from a public link (capped, each redirect checked, the %PDF header required). */
+export async function fetchPdfBytes(raw: string): Promise<Uint8Array> {
   let url = await publicPage(raw);
   if (!url) throw new Error('Only public http(s) PDFs can be read');
   const signal = AbortSignal.timeout(45_000);
@@ -100,10 +105,13 @@ export async function readPdf(raw: string): Promise<PdfText> {
   if (size > PDF_MAX_BYTES) throw new Error('The PDF is too large to read');
   const buf = await readCapped(res, PDF_MAX_BYTES);
   // Some "PDF" links answer with an HTML landing page: not a PDF, so not read as one.
-  if (!(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46))
-    throw new Error('That link is not a PDF');
-  return pdfFromBytes(buf);
+  if (!isPdf(buf)) throw new Error('That link is not a PDF');
+  return buf;
 }
+
+/** The %PDF magic: a login or error page is not the paper. */
+export const isPdf = (b: Uint8Array) =>
+  b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
 
 export const looksLikePdf = (url: string) =>
   /\.pdf($|[?#])/i.test(url) || /arxiv\.org\/pdf\//i.test(url);

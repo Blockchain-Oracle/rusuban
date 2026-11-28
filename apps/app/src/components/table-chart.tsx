@@ -23,6 +23,9 @@ interface Point {
 function pointsOf(chart: Chart, columns: TableColumn[], rows: TableRow[]): Point[] {
   const xCol = columns.find((c) => c.key === chart.x);
   if (!xCol) return [];
+  // Amounts in several currencies aren't added into one bar: no chart rather than a wrong one.
+  const yCol = columns.find((c) => c.key === chart.y);
+  if (yCol?.type === 'money' && new Set(rows.map((r) => r.currency ?? '')).size > 1) return [];
   if (chart.type === 'line') {
     return rows
       .filter((r) => typeof r[chart.y] === 'number' && r[chart.x] !== null)

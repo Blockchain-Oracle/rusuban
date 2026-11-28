@@ -17,7 +17,12 @@ import { checkpointNow, checkpoints, startRewind } from '../core/rewind.ts';
 import { getSetting, setSetting } from '../core/settings.ts';
 import { scheduleTimer } from '../core/timers.ts';
 import { activity, calls, errands, usage } from '../db/schema.ts';
-import { eraseEverything, retryRemoteErase } from '../modules/account/erase.ts';
+import {
+  EraseBusy,
+  eraseEverything,
+  remotePending,
+  retryRemoteErase,
+} from '../modules/account/erase.ts';
 import {
   checkAgain,
   disconnectSource,
@@ -200,6 +205,12 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     return c.json({ deleting: true }, 202);
   });
 
+  /** What an earlier erase still owes on Pinecone (the sheet shows it when opened again). */
+  app.get('/account/erase', (c) => {
+    if (c.get('device').role !== 'owner') return c.json({ error: 'owner_only' }, 403);
+    return c.json({ remotePending: remotePending(db) });
+  });
+
   /** Try the Pinecone part of an erase again now (it also retries on its own). */
   app.post('/account/erase/retry', async (c) => {
     if (c.get('device').role !== 'owner') return c.json({ error: 'owner_only' }, 403);
@@ -215,7 +226,13 @@ export function youRoutes({ db, config, log, worker }: Deps) {
     if (!body.success) return c.json({ error: 'confirm' }, 400);
     if (isCloud()) return c.json({ error: 'cloud' }, 400);
     const gw = await gateway(db, log).catch(() => null);
-    const erased = await eraseEverything(db, config, gw);
+    let erased: Awaited<ReturnType<typeof eraseEverything>>;
+    try {
+      erased = await eraseEverything(db, config, gw);
+    } catch (err) {
+      if (err instanceof EraseBusy) return c.json({ error: 'busy', message: err.message }, 409);
+      throw err;
+    }
     return c.json({
       erased,
       // Memory on Pinecone not cleared yet: said plainly, retried until it is.

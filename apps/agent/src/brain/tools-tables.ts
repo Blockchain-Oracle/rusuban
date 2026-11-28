@@ -78,6 +78,14 @@ export function tableTools(s: RunScope) {
       execute: async ({ title, source, filter, columns, rows, chart, currency }) => {
         if (!source && !columns?.length)
           return { shown: false, note: 'Give a source, or columns and rows.' };
+        const long = (rows ?? []).findIndex(
+          (r) => Array.isArray(r) && r.length > (columns?.length ?? 0),
+        );
+        if (long >= 0)
+          return {
+            shown: false,
+            note: `Row ${long + 1} has more values than there are columns. Give each row in the columns' order.`,
+          };
         const t = createTable(s.db, {
           title,
           conversationId: s.conversationId,

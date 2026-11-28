@@ -78,11 +78,8 @@ export function tableRoutes({ db, config, log }: Deps) {
         409,
       );
     try {
-      const link =
-        body.data.to === 'drive'
-          ? await saveToDrive(db, config, gw, t)
-          : await saveToBox(db, gw, t, await toXlsx(t));
-      return c.json({ link });
+      if (body.data.to === 'drive') return c.json({ link: await saveToDrive(db, config, gw, t) });
+      return c.json(await saveToBox(db, gw, t, await toXlsx(t)));
     } catch (err) {
       log(`[tables] save ${t.id} to ${body.data.to}: ${String(err)}`);
       return c.json({ error: 'save_failed' }, 502);
@@ -120,14 +117,19 @@ export function tableDownloadRoutes({ db }: Pick<Deps, 'db'>) {
         .replace(/[^\p{L}\p{N} _-]/gu, '')
         .trim()
         .slice(0, 80) || 'table';
+    // A header holds ASCII only: a plain fallback name, and the real one (東京, Ñandú) encoded.
+    const disposition = (ext: string) => {
+      const plain = name.replace(/[^\x20-\x7e]/g, '').trim() || 'table';
+      return `attachment; filename="${plain}.${ext}"; filename*=UTF-8''${encodeURIComponent(`${name}.${ext}`)}`;
+    };
     if (format === 'csv')
       return c.body(toCsvTable(t), 200, {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': `attachment; filename="${name}.csv"`,
+        'content-disposition': disposition('csv'),
       });
     return c.body(Buffer.from(await toXlsx(t)), 200, {
       'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'content-disposition': `attachment; filename="${name}.xlsx"`,
+      'content-disposition': disposition('xlsx'),
     });
   });
   return app;

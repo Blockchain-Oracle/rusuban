@@ -411,6 +411,8 @@ export const PROPOSE_TOOLS: Record<string, string> = {
   'agentmail.reply': 'propose_mail_reply',
   // Any connected app (built in tools-linked.ts, which fills what the card shows itself).
   'linked.action': 'propose_app_action',
+  // Deleting a job the owner names (get its id from list_jobs): a card, like every delete.
+  'job.delete': 'propose_delete_job',
 };
 
 export function proposeSummary(r: ProposeResult) {

@@ -1,11 +1,11 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Modal, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { api } from '@/lib/api';
+import { ApiError, api, holdDeletedSignOut } from '@/lib/api';
 import { type WorkspaceInfo, workspaceIdOf } from '@/lib/cloud';
 import { cn } from '@/lib/cn';
 import { queryClient } from '@/lib/query';
@@ -118,8 +118,18 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
   const agent = useAgent();
   const { signOut } = useSession();
   const [typed, setTyped] = useState('');
+  // Not "gone" until the hub says it's deleted; after two minutes the sheet says it's still
+  // finishing (it is stopped and unreachable already) instead of claiming it's done.
+  const [finishing, setFinishing] = useState(false);
+  const leave = async (gone: boolean) => {
+    holdDeletedSignOut(false);
+    queryClient.clear();
+    await signOut();
+    router.replace({ pathname: '/welcome', params: gone ? { gone: '1' } : {} });
+  };
   const del = useMutation({
     mutationFn: async () => {
+      holdDeletedSignOut(true);
       await api(agent, '/api/account/delete', { method: 'POST', body: { confirm: 'delete' } });
       const until = Date.now() + 2 * 60_000;
       for (;;) {
@@ -127,16 +137,26 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
           { url: agent.url, token: null },
           '/_hub',
         ).catch(() => null);
-        if (info?.deleted || Date.now() > until) return;
+        if (info?.deleted) return true;
+        if (Date.now() > until) return false;
         await new Promise((r) => setTimeout(r, 3_000));
       }
     },
-    onSuccess: async () => {
-      queryClient.clear();
-      await signOut();
-      router.replace({ pathname: '/welcome', params: { gone: '1' } });
-    },
+    onSuccess: (done) => (done ? void leave(true) : setFinishing(true)),
+    onError: () => holdDeletedSignOut(false),
   });
+  if (finishing)
+    return (
+      <Frame onClose={() => void leave(false)}>
+        <Head
+          title="Still finishing"
+          line="It's stopped and can't be used again. The rest finishes on its own."
+        />
+        <Button size="lg" onPress={() => void leave(false)}>
+          <Text>Done</Text>
+        </Button>
+      </Frame>
+    );
   return (
     <Frame onClose={onClose}>
       <Head
@@ -172,8 +192,13 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
 function EraseSheet({ onClose }: { onClose: () => void }) {
   const agent = useAgent();
   const [typed, setTyped] = useState('');
-  // Memory on Pinecone not cleared yet: said, never called erased (it retries on its own too).
+  // Memory on Pinecone not cleared yet: said, never called erased (it retries on its own too),
+  // and said again when the sheet is opened later.
   const [pending, setPending] = useState<string[]>([]);
+  const owed = useQuery({
+    queryKey: ['erase-owed'],
+    queryFn: () => api<{ remotePending: string[] }>(agent, '/api/account/erase'),
+  });
   const erase = useMutation({
     mutationFn: () =>
       api<{ remotePending: string[] }>(agent, '/api/account/erase', {
@@ -190,7 +215,9 @@ function EraseSheet({ onClose }: { onClose: () => void }) {
       api<{ remotePending: string[] }>(agent, '/api/account/erase/retry', { method: 'POST' }),
     onSuccess: (r) => setPending(r.remotePending ?? []),
   });
-  if (erase.isSuccess && pending.length)
+  const stillOwed =
+    pending.length > 0 || (!erase.isSuccess && (owed.data?.remotePending.length ?? 0) > 0);
+  if (stillOwed)
     return (
       <Frame onClose={onClose}>
         <Head
@@ -210,7 +237,10 @@ function EraseSheet({ onClose }: { onClose: () => void }) {
   if (erase.isSuccess)
     return (
       <Frame onClose={onClose}>
-        <Head title="Erased" line="Your agent starts fresh. This device is still paired." />
+        <Head
+          title="Erased"
+          line="Your agent starts fresh. Copies you saved to Box or Drive stay."
+        />
         <Button size="lg" onPress={onClose}>
           <Text>Done</Text>
         </Button>
@@ -224,7 +254,11 @@ function EraseSheet({ onClose }: { onClose: () => void }) {
       />
       <Word word="erase" value={typed} onChange={setTyped} />
       {erase.isError ? (
-        <Text className="text-[14px] text-danger">Couldn't erase it. Try again.</Text>
+        <Text className="text-[14px] text-danger">
+          {erase.error instanceof ApiError && erase.error.code === 'busy'
+            ? 'A call or research is still running. Erase when it ends.'
+            : 'Couldn’t erase it. Try again.'}
+        </Text>
       ) : null}
       <View className="gap-2">
         <Button

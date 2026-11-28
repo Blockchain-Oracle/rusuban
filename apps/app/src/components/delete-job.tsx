@@ -63,7 +63,11 @@ export function DeleteJobButton({ kind, id }: { kind: JobKind; id: string }) {
   return (
     <>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={() => {
+          // A refusal from before (it was running) isn't carried into a new try.
+          del.reset();
+          setOpen(true);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Delete this ${WORD[kind]}`}
         hitSlop={8}
@@ -94,9 +98,11 @@ export function DeleteJobButton({ kind, id }: { kind: JobKind; id: string }) {
                     <Text className="font-sans-semibold text-[20px] leading-7 text-ink">
                       Deleted
                     </Text>
-                    <Text selectable className="text-[15px] leading-6 text-muted">
-                      {del.data.kept[0]}
-                    </Text>
+                    {del.data.kept.map((k) => (
+                      <Text key={k} selectable className="text-[15px] leading-6 text-muted">
+                        {k}
+                      </Text>
+                    ))}
                   </View>
                   <Button size="lg" onPress={leave}>
                     <Text>Done</Text>

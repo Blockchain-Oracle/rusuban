@@ -1,13 +1,13 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { GatewayClient } from '@rusuban/sprites';
-import { inArray, ne, sql } from 'drizzle-orm';
+import { eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { gateway } from '../../core/gateway.ts';
-import { getSetting, setSetting } from '../../core/settings.ts';
+import { setSetting } from '../../core/settings.ts';
 import { onDrain } from '../../core/worker.ts';
 import type { Db } from '../../db/client.ts';
 import {
@@ -21,6 +21,7 @@ import {
   codeFiles,
   codeTasks,
   conversations,
+  dataTables,
   errands,
   events,
   inboxEvents,
@@ -31,6 +32,8 @@ import {
   moneyChecks,
   outbox,
   pairingCodes,
+  paperFolders,
+  papers,
   paymentChecks,
   payments,
   research,
@@ -39,11 +42,22 @@ import {
   rules,
   runs,
   shareLinks,
+  timers,
   uploads,
   watcherHits,
   watchers,
 } from '../../db/schema.ts';
-import { clearNamespace, knownSources } from '../memory/memory.ts';
+import { cancelTask } from '../code/code.ts';
+import {
+  drainOwedRemote,
+  knownSources,
+  markPineconeUsed,
+  namespaceOf,
+  nextMemoryEpoch,
+  owedRemote,
+  oweRemote,
+  payOwedRemote,
+} from '../memory/memory.ts';
 import { ensureAgentThread } from '../notes/notes.ts';
 
 /**
@@ -73,12 +87,67 @@ export interface Erased {
   remotePending: string[];
 }
 
+/** Work that can't be stopped halfway: erase waits for it (a few minutes at most). */
+export class EraseBusy extends Error {
+  readonly what: string;
+  constructor(what: string) {
+    super(`${what} is still running. Erase when it ends; it takes a few minutes at most.`);
+    this.what = what;
+  }
+}
+
+/** Timers about things the erase removes (the agent's own pollers and brief stay). */
+const PERSONAL_TIMERS = [
+  'watcher.check',
+  'approval.remind',
+  'approval.expire',
+  'case.chase',
+  'routine.run',
+  'prep',
+];
+
 export async function eraseEverything(
   db: Db,
   config: Config,
   gw: GatewayClient | null,
 ): Promise<Erased> {
+  // A call on the line or research halfway can't be stopped: erase says so instead of leaving
+  // them to write into what was just erased.
+  const ringing = db
+    .select({ n: sql<number>`count(*)` })
+    .from(calls)
+    .where(inArray(calls.status, ['dialing', 'in_progress', 'processing']))
+    .get()?.n;
+  if (ringing) throw new EraseBusy(ringing === 1 ? 'A call' : `${ringing} calls`);
+  const reading = db
+    .select({ n: sql<number>`count(*)` })
+    .from(research)
+    .where(eq(research.status, 'running'))
+    .get()?.n;
+  if (reading) throw new EraseBusy('Research');
+  // Errands stop (their browser closes) and code tasks are cancelled before their rows go.
+  db.update(errands)
+    .set({ status: 'stopped', endedAt: clock.now() })
+    .where(
+      inArray(errands.status, [
+        'awaiting_ok',
+        'running',
+        'waiting_card',
+        'owner_driving',
+        'needs_you',
+      ]),
+    )
+    .run();
+  for (const t of db
+    .select({ id: codeTasks.id })
+    .from(codeTasks)
+    .where(inArray(codeTasks.status, ['queued', 'fetching', 'running']))
+    .all())
+    await cancelTask(db, config, t.id).catch(() => undefined);
   const sources = knownSources(db);
+  // Rows that were on Pinecone: after this, "no Pinecone now" can't mean "nothing there".
+  if (db.select({ id: memories.id }).from(memories).where(isNotNull(memories.pineconeId)).get())
+    markPineconeUsed(db);
   const n = (table: typeof items | typeof conversations | typeof memories | typeof approvals) =>
     db.select({ n: sql<number>`count(*)` }).from(table).get()?.n ?? 0;
   const before = {
@@ -110,6 +179,12 @@ export async function eraseEverything(
     tx.delete(miniApps).run();
     tx.delete(routineRuns).run();
     tx.delete(routines).run();
+    tx.delete(papers).run();
+    tx.delete(paperFolders).run();
+    tx.delete(dataTables).run();
+    tx.delete(timers)
+      .where(or(isNotNull(timers.doneAt), inArray(timers.kind, PERSONAL_TIMERS)))
+      .run();
     for (const t of [
       items,
       briefs,
@@ -134,12 +209,19 @@ export async function eraseEverything(
     tx.delete(outbox)
       .where(inArray(outbox.status, ['queued']))
       .run();
+    // What was sent stays recorded (so Rewind never sends it twice), without its words.
+    tx.update(outbox).set({ payload: {}, result: null }).where(ne(outbox.status, 'sending')).run();
     for (const k of PERSONAL_SETTINGS) setSetting(tx as unknown as Db, k, null);
     // Owed in the same write as the local delete: what it remembered on Pinecone is cleared
     // below and retried until Pinecone confirms, so a failure is never lost or reported done.
-    owe(tx as unknown as Db, sources);
+    // From now on memory is written to new namespaces, which a late clear never touches.
+    oweRemote(
+      tx as unknown as Db,
+      sources.map((src) => ({ ns: namespaceOf(tx as unknown as Db, src) })),
+    );
+    nextMemoryEpoch(tx as unknown as Db);
   });
-  for (const dir of ['calls', 'errands', 'measure'])
+  for (const dir of ['calls', 'errands', 'measure', 'papers', 'uploads'])
     rmSync(join(config.DATA_DIR, dir), { recursive: true, force: true });
   const remotePending = await retryRemoteErase(db, gw);
   ensureAgentThread(db);
@@ -157,42 +239,28 @@ export async function eraseEverything(
 
 // ── Memory on Pinecone: owed until Pinecone confirms ───────────────────────
 
-const PENDING = 'erase.remotePending';
-
-/** Pinecone namespaces an erase still has to clear. */
+/** Pinecone namespaces (and records) still to clear, for the erase answer and the app. */
 export function remotePending(db: Db): string[] {
-  return getSetting<string[]>(db, PENDING) ?? [];
+  return [...new Set(owedRemote(db).map((o) => o.ns))];
 }
 
-function owe(db: Db, namespaces: string[]): void {
-  setSetting(db, PENDING, [...new Set([...remotePending(db), ...namespaces])]);
-}
-
-/**
- * Tries each namespace still owed; keeps any that failed (or that can't be checked without the
- * gateway) for the next try. Returns what is still owed.
- */
+/** Tries everything owed; returns what is still owed (kept for the next drain). */
 export async function retryRemoteErase(db: Db, gw: GatewayClient | null): Promise<string[]> {
-  const left: string[] = [];
-  for (const ns of remotePending(db)) {
-    const r = await clearNamespace(gw, ns).catch(() => 'failed' as const);
-    if (r === 'failed' || r === 'unknown') left.push(ns);
-  }
-  setSetting(db, PENDING, left);
-  return left;
+  await payOwedRemote(db, gw);
+  return remotePending(db);
 }
 
 // Every drain retries what's owed until it's gone.
 onDrain('erase.remote', async ({ db, log }) => {
-  if (!remotePending(db).length) return 0;
+  if (!owedRemote(db).length) return 0;
   const gw = await gateway(db, log).catch(() => null);
-  const left = await retryRemoteErase(db, gw);
-  if (!left.length)
+  const paid = await drainOwedRemote(db, gw);
+  if (paid && !owedRemote(db).length)
     recordActivity(db, {
       kind: 'account_erased_remote',
-      title: 'Finished erasing memory on Pinecone',
+      title: 'Finished clearing memory on Pinecone',
       startedBy: 'system',
       outcome: 'done',
     });
-  return 1;
+  return paid ? 1 : 0;
 });

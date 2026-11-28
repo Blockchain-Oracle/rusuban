@@ -418,12 +418,20 @@ app.all('/w/:id/*', async (c) => {
   const ws = store.workspace(id);
   if (!ws || ws.kind === 'warm') return c.json({ error: 'not_found' }, 404);
   // Deleted (or being deleted): never woken again; every device signs out on this answer.
-  if (ws.deleting)
-    return c.json({ error: 'deleted' }, 410, {
-      'access-control-allow-origin': cfg.WEB_ORIGINS.includes(c.req.header('origin') ?? '')
-        ? (c.req.header('origin') as string)
-        : '',
-    });
+  if (ws.deleting) {
+    const origin = cfg.WEB_ORIGINS.includes(c.req.header('origin') ?? '')
+      ? (c.req.header('origin') as string)
+      : '';
+    // A browser asks first (preflight); it must be let through, or the app never sees the 410.
+    if (c.req.method === 'OPTIONS')
+      return c.body(null, 204, {
+        'access-control-allow-origin': origin,
+        'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+        'access-control-allow-headers': 'authorization, content-type',
+        'access-control-max-age': '600',
+      });
+    return c.json({ error: 'deleted' }, 410, { 'access-control-allow-origin': origin });
+  }
   if (ws.expiredAt || (ws.endsAt && ws.endsAt < Date.now())) return ended(c);
   const url = new URL(c.req.url);
   const raw = url.pathname.slice(`/w/${id}`.length) || '/';

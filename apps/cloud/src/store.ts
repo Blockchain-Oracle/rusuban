@@ -100,11 +100,16 @@ export class Store {
     // Always letters and digits mixed, so no ordinary word in a subject line can be a code.
     do code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
     while (used.has(code) || !/\d/.test(code) || !/[A-Z]/.test(code));
-    const ws: Workspace = {
-      id: randomBytes(6)
+    // Never an id used before, deleted ones included (its URL and Composio user stay retired).
+    let id = '';
+    do
+      id = randomBytes(6)
         .toString('base64url')
         .toLowerCase()
-        .replace(/[^a-z0-9]/g, 'x'),
+        .replace(/[^a-z0-9]/g, 'x');
+    while (this.state.workspaces[id]);
+    const ws: Workspace = {
+      id,
       kind,
       createdAt: Date.now(),
       endsAt: null,

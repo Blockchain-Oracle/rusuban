@@ -86,14 +86,28 @@ function Body({
         )
       : t.rows;
     if (!sort) return kept;
+    // One comparison per column type; blanks always last, whichever way it's sorted.
+    const type = t.columns.find((c) => c.key === sort.key)?.type ?? 'text';
+    const sortKey = (v: unknown): number | string | null => {
+      if (v === null || v === undefined || v === '') return null;
+      if (type === 'number' || type === 'money') {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      }
+      if (type === 'date') {
+        const d = Date.parse(String(v));
+        return Number.isNaN(d) ? null : d;
+      }
+      return String(v);
+    };
     return [...kept].sort((a, b) => {
-      const x = a[sort.key];
-      const y = b[sort.key];
-      if (x === y) return 0;
-      if (x === null || x === undefined) return 1;
-      if (y === null || y === undefined) return -1;
+      const x = sortKey(a[sort.key]);
+      const y = sortKey(b[sort.key]);
+      if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
       const c =
-        typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+        typeof x === 'number' && typeof y === 'number'
+          ? x - y
+          : String(x).localeCompare(String(y), undefined, { numeric: true });
       return sort.up ? c : -c;
     });
   }, [t, query, sort]);
@@ -165,6 +179,11 @@ function Body({
         ) : null}
       </View>
       {refused ? <Text className="text-[13px] text-danger">{refused}</Text> : null}
+      {save.data?.partial ? (
+        <Text className="text-[13px] text-muted">
+          Saved the CSV to Box. The Excel copy didn’t upload; try again for it.
+        </Text>
+      ) : null}
 
       <View className="flex-row items-center gap-2 rounded-xl border border-line bg-surface px-3">
         <Search size={15} color={icon.muted} />
@@ -239,7 +258,12 @@ function Body({
             <View className="flex-row border-t border-line bg-tab-card">
               {columns.map((c, i) => (
                 <Cell key={c.key} column={c} strong>
-                  {shownTotals[c.key] ?? (i === 0 ? 'Total' : '')}
+                  {shownTotals[c.key] ??
+                    (i === 0
+                      ? rows.length > shown
+                        ? `Total of ${rows.length.toLocaleString('en')}`
+                        : 'Total'
+                      : '')}
                 </Cell>
               ))}
             </View>

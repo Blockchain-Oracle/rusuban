@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import {
   createContext,
   type ReactNode,
@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import { Platform, View } from 'react-native';
-import { type Agent, ApiError, api, normaliseAgentUrl } from './api';
+import { type Agent, ApiError, api, normaliseAgentUrl, onSignInGone } from './api';
 import { forgetCache } from './query';
 import { secure } from './storage';
 
@@ -60,6 +60,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setRole(null);
     setStatus('unpaired');
   }, []);
+
+  // Any request that meets a revoked device or a deleted Cloud agent signs this device out,
+  // not only the check on opening (a second device learns it the moment it asks anything).
+  useEffect(
+    () =>
+      onSignInGone((url, why) => {
+        if (agent?.url !== url) return;
+        void signOut().then(() =>
+          why === 'deleted'
+            ? router.replace({ pathname: '/welcome', params: { gone: '1' } })
+            : undefined,
+        );
+      }),
+    [agent?.url, signOut],
+  );
 
   useEffect(() => {
     void (async () => {

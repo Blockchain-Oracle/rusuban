@@ -58,6 +58,8 @@ export interface CallInput {
 /** Drafts the call card. Nothing dials until the owner approves it. */
 /** Calls a Rusuban Cloud trial may place on Cloud's number (each still waits for its card). */
 export const TRIAL_CALLS = 3;
+/** A call that rang (or may have): it counts toward a trial's few, deleted or not. */
+export const RANG = ['dialing', 'in_progress', 'processing', 'done', 'uncertain'] as const;
 
 export async function draftCall(
   deps: { db: Db; config: Config; gw: GatewayClient },
@@ -70,16 +72,7 @@ export async function draftCall(
     const used = db
       .select({ id: calls.id })
       .from(calls)
-      .where(
-        inArray(calls.status, [
-          'awaiting_ok',
-          'dialing',
-          'in_progress',
-          'processing',
-          'done',
-          'uncertain',
-        ]),
-      )
+      .where(inArray(calls.status, ['awaiting_ok', ...RANG]))
       .all();
     // Calls deleted after they rang still count: deleting one can't buy another.
     const deleted = getSetting<number>(db, 'calls.deletedCounted') ?? 0;

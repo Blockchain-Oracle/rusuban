@@ -1,5 +1,5 @@
 import type { GatewayClient } from '@rusuban/sprites';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { withdrawApproval } from '../../approvals/store.ts';
 import type { Config } from '../../config.ts';
 import { recordActivity } from '../../core/activity.ts';
@@ -15,15 +15,19 @@ import {
   codeTasks,
   memories,
   miniApps,
+  outbox,
   research,
   shareLinks,
   timers,
   watcherHits,
   watchers,
 } from '../../db/schema.ts';
+import { forgetJob } from '../../integrations/workshop.ts';
+import { RANG } from '../calls/calls.ts';
 import { deleteRecording } from '../calls/follow-up.ts';
 import { forgetMemory } from '../memory/memory.ts';
 import { deleteTable, getTable } from '../tables/tables.ts';
+import type { JobKind } from './job-kinds.ts';
 
 /**
  * Every job you can see you can delete (rule 7): research, calls, watchers, code tasks, live
@@ -32,8 +36,7 @@ import { deleteTable, getTable } from '../tables/tables.ts';
  * remove it, because the connectors don't delete there.
  */
 
-export const JOB_KINDS = ['research', 'call', 'watcher', 'code', 'page', 'case', 'table'] as const;
-export type JobKind = (typeof JOB_KINDS)[number];
+export { JOB_KINDS, type JobKind } from './job-kinds.ts';
 
 export type Deleted =
   | { deleted: true; title: string; kept: string[] }
@@ -63,97 +66,82 @@ export async function deleteJob(
   return r;
 }
 
-async function remove(
+/** A call about to ring: approved and waiting out its undo window, or being dialled. */
+function callQueued(db: Db, approvalId: string | null): boolean {
+  if (!approvalId) return false;
+  return Boolean(
+    db
+      .select({ id: outbox.id })
+      .from(outbox)
+      .where(and(eq(outbox.approvalId, approvalId), inArray(outbox.status, ['queued', 'sending'])))
+      .get(),
+  );
+}
+
+/**
+ * What deleting a job removes and what stays outside, and whether it is running now (then it
+ * isn't deleted). The delete card shows exactly this, and the delete reports it.
+ */
+export function describeJob(
   db: Db,
-  config: Config,
-  gw: GatewayClient | null,
   kind: JobKind,
   id: string,
-): Promise<Deleted> {
-  const gone = { deleted: false as const, error: 'not_found' as const };
-  const busy = { deleted: false as const, error: 'still_running' as const };
+): { title: string; kept: string[]; running: boolean } | null {
   switch (kind) {
     case 'research': {
       const r = db.select().from(research).where(eq(research.id, id)).get();
-      if (!r) return gone;
-      if (r.status === 'running') return busy;
-      // What it remembered from this research goes too (on Pinecone as well).
-      const facts = db
-        .select({ id: memories.id })
-        .from(memories)
-        .where(sql`json_extract(${memories.provenance}, '$.researchId') = ${id}`)
-        .all();
-      for (const f of facts) await forgetMemory(db, gw, f.id).catch(() => false);
-      db.delete(research).where(eq(research.id, id)).run();
+      if (!r) return null;
       return {
-        deleted: true,
         title: `the research "${r.question.slice(0, 80)}"`,
         kept: r.boxFileId
           ? [`Its copy in your Box stays: https://app.box.com/file/${r.boxFileId}`]
           : [],
+        running: r.status === 'running',
       };
     }
     case 'call': {
       const c = db.select().from(calls).where(eq(calls.id, id)).get();
-      if (!c) return gone;
-      if (['dialing', 'in_progress', 'processing'].includes(c.status)) return busy;
-      // A call card still waiting goes with it.
-      if (c.status === 'awaiting_ok' && c.approvalId)
-        withdrawApproval(db, c.approvalId, 'You deleted this call.');
-      // A trial's calls that rang still count toward its few (deleting can't buy more).
-      if (
-        config.WORKSPACE_KIND === 'trial' &&
-        c.status !== 'awaiting_ok' &&
-        c.status !== 'not_placed'
-      )
-        setSetting(db, DELETED_CALLS, (getSetting<number>(db, DELETED_CALLS) ?? 0) + 1);
-      deleteRecording(config, id);
-      db.delete(calls).where(eq(calls.id, id)).run();
-      return { deleted: true, title: `the call to ${c.business}`, kept: [] };
+      if (!c) return null;
+      return {
+        title: `the call to ${c.business}`,
+        kept: [],
+        // Ringing, or approved and about to (stopped from its card with Undo instead).
+        running:
+          ['dialing', 'in_progress', 'processing'].includes(c.status) ||
+          (c.status === 'awaiting_ok' && callQueued(db, c.approvalId)),
+      };
     }
     case 'watcher': {
       const w = db.select().from(watchers).where(eq(watchers.id, id)).get();
-      if (!w) return gone;
-      db.delete(watcherHits).where(eq(watcherHits.watcherId, id)).run();
-      db.delete(timers)
-        .where(and(eq(timers.kind, 'watcher.check'), eq(timers.ref, id)))
-        .run();
-      db.delete(watchers).where(eq(watchers.id, id)).run();
+      if (!w) return null;
       return {
-        deleted: true,
         title: `the watcher "${(w.title ?? w.want).slice(0, 80)}"`,
         kept: [],
+        running: false,
       };
     }
     case 'code': {
       const t = db.select().from(codeTasks).where(eq(codeTasks.id, id)).get();
-      if (!t) return gone;
-      if (['queued', 'fetching', 'running'].includes(t.status)) return busy;
-      if (t.approvalId) withdrawApproval(db, t.approvalId, 'You deleted this code task.');
-      db.delete(codeFiles).where(eq(codeFiles.taskId, id)).run();
-      db.delete(codeTasks).where(eq(codeTasks.id, id)).run();
+      if (!t) return null;
       return {
-        deleted: true,
         title: `the code task on ${t.repo}`,
         kept: t.prUrl ? [`The pull request on GitHub stays: ${t.prUrl}`] : [],
+        running: ['queued', 'fetching', 'running'].includes(t.status),
       };
     }
     case 'page': {
       const a = db.select().from(miniApps).where(eq(miniApps.id, id)).get();
-      if (!a) return gone;
-      if (a.status === 'building') return busy;
-      // Its share links stop working with it.
-      db.delete(shareLinks).where(eq(shareLinks.appId, id)).run();
-      db.delete(appVersions).where(eq(appVersions.appId, id)).run();
-      db.delete(miniApps).where(eq(miniApps.id, id)).run();
-      return { deleted: true, title: `the live page "${a.title.slice(0, 80)}"`, kept: [] };
+      if (!a) return null;
+      return {
+        title: `the live page "${a.title.slice(0, 80)}"`,
+        kept: [],
+        running: a.status === 'building',
+      };
     }
     case 'table': {
       const t = getTable(db, id);
-      if (!t) return gone;
-      deleteTable(db, id);
+      if (!t) return null;
       return {
-        deleted: true,
         title: `the table "${t.title.slice(0, 80)}"`,
         kept: [
           ...(t.drive ? [`Its Sheet in your Drive stays: ${t.drive.link}`] : []),
@@ -163,21 +151,101 @@ async function remove(
               ]
             : []),
         ],
+        running: false,
       };
     }
     case 'case': {
       const k = db.select().from(cases).where(eq(cases.id, id)).get();
-      if (!k) return gone;
-      if (k.approvalId) withdrawApproval(db, k.approvalId, 'You deleted this case.');
-      db.delete(caseEvents).where(eq(caseEvents.caseId, id)).run();
-      db.delete(cases).where(eq(cases.id, id)).run();
+      if (!k) return null;
       return {
-        deleted: true,
         title: `the money-back case with ${k.merchant}`,
         kept: k.boxFolderId
           ? [`Its evidence folder in your Box stays: https://app.box.com/folder/${k.boxFolderId}`]
           : [],
+        running: false,
       };
+    }
+  }
+}
+
+async function remove(
+  db: Db,
+  config: Config,
+  gw: GatewayClient | null,
+  kind: JobKind,
+  id: string,
+): Promise<Deleted> {
+  const d = describeJob(db, kind, id);
+  if (!d) return { deleted: false, error: 'not_found' };
+  if (d.running) return { deleted: false, error: 'still_running' };
+  const done = { deleted: true as const, title: d.title, kept: d.kept };
+  switch (kind) {
+    case 'research': {
+      // What it remembered from this research goes too: here at once, on Pinecone owed until
+      // it confirms (so a failure there is retried, never left behind).
+      const facts = db
+        .select({ id: memories.id })
+        .from(memories)
+        .where(sql`json_extract(${memories.provenance}, '$.researchId') = ${id}`)
+        .all();
+      for (const f of facts) await forgetMemory(db, gw, f.id);
+      db.delete(research).where(eq(research.id, id)).run();
+      return done;
+    }
+    case 'call': {
+      const c = db.select().from(calls).where(eq(calls.id, id)).get();
+      if (!c) return { deleted: false, error: 'not_found' };
+      // A call card still waiting goes with it.
+      if (c.status === 'awaiting_ok' && c.approvalId)
+        withdrawApproval(db, c.approvalId, 'You deleted this call.');
+      // The row and the trial's count change together: a call that rang still counts toward
+      // its few (deleting can't buy more), the same calls the limit counts.
+      deleteRecording(config, id);
+      db.transaction((tx) => {
+        if (config.WORKSPACE_KIND === 'trial' && (RANG as readonly string[]).includes(c.status))
+          setSetting(
+            tx as unknown as Db,
+            DELETED_CALLS,
+            (getSetting<number>(tx as unknown as Db, DELETED_CALLS) ?? 0) + 1,
+          );
+        tx.delete(calls).where(eq(calls.id, id)).run();
+      });
+      return done;
+    }
+    case 'watcher': {
+      db.delete(watcherHits).where(eq(watcherHits.watcherId, id)).run();
+      db.delete(timers)
+        .where(and(eq(timers.kind, 'watcher.check'), eq(timers.ref, id)))
+        .run();
+      db.delete(watchers).where(eq(watchers.id, id)).run();
+      return done;
+    }
+    case 'code': {
+      const t = db.select().from(codeTasks).where(eq(codeTasks.id, id)).get();
+      if (t?.approvalId) withdrawApproval(db, t.approvalId, 'You deleted this code task.');
+      // The workshop's copy of its result and log too (asked again: it may have failed before).
+      await forgetJob(config, id).catch(() => undefined);
+      db.delete(codeFiles).where(eq(codeFiles.taskId, id)).run();
+      db.delete(codeTasks).where(eq(codeTasks.id, id)).run();
+      return done;
+    }
+    case 'page': {
+      // Its share links stop working with it.
+      db.delete(shareLinks).where(eq(shareLinks.appId, id)).run();
+      db.delete(appVersions).where(eq(appVersions.appId, id)).run();
+      db.delete(miniApps).where(eq(miniApps.id, id)).run();
+      return done;
+    }
+    case 'table': {
+      deleteTable(db, id);
+      return done;
+    }
+    case 'case': {
+      const k = db.select().from(cases).where(eq(cases.id, id)).get();
+      if (k?.approvalId) withdrawApproval(db, k.approvalId, 'You deleted this case.');
+      db.delete(caseEvents).where(eq(caseEvents.caseId, id)).run();
+      db.delete(cases).where(eq(cases.id, id)).run();
+      return done;
     }
   }
 }

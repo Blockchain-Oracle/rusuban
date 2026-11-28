@@ -1,8 +1,10 @@
 import { APPROVAL } from '@rusuban/shared';
 import type { GatewayClient } from '@rusuban/sprites';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/client.ts';
+import { calls } from '../db/schema.ts';
 import { composioExecute } from '../integrations/composio.ts';
 import {
   agentIsIntact,
@@ -15,6 +17,7 @@ import {
 } from '../integrations/elevenlabs.ts';
 import { browsers } from '../modules/errands/browser.ts';
 import { appPublishKind, appShareKind, codePrKind } from './kinds-code.ts';
+import { jobDeleteKind } from './kinds-jobs.ts';
 import { linkedActionKind } from './kinds-linked.ts';
 import { agentmailReplyKind } from './kinds-visitor.ts';
 import { resolveEvent, resolveThread } from './targets.ts';
@@ -569,6 +572,16 @@ const placeCallKind: ActionKind<CallArgs> = {
   // Right before dialing: same number, the agent still says what the card says, and it is not
   // the middle of the night where the phone rings (the card may have waited for hours).
   async revalidate(p, ctx) {
+    // Deleted while the card waited: nothing rings for a call that no longer exists.
+    if (
+      ctx.db &&
+      !ctx.db
+        .select({ id: calls.id })
+        .from(calls)
+        .where(eq(calls.id, String(p.callId)))
+        .get()
+    )
+      return 'the call was deleted';
     const bound = p.binding as { phoneNumberId: string; agentId: string } | undefined;
     const number = await outboundNumber(ctx.gw);
     if (!bound || number?.phone_number_id !== bound.phoneNumberId)
@@ -761,6 +774,7 @@ export const ACTION_KINDS = new Map<string, ActionKind>(
     erase(appShareKind),
     erase(agentmailReplyKind),
     erase(linkedActionKind),
+    erase(jobDeleteKind),
   ].map((k) => [k.kind, k]),
 );
 

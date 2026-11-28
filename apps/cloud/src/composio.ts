@@ -1,3 +1,4 @@
+import { GatewayError } from '@rusuban/sprites';
 import { gateway } from './mail.ts';
 
 /**
@@ -9,25 +10,30 @@ import { gateway } from './mail.ts';
 export async function forgetComposioUser(userId: string): Promise<boolean> {
   const g = await gateway();
   if (!g?.has('composio')) return false;
-  const list = async () =>
-    (
-      await g.json<{ items?: { id: string }[] }>(
-        'composio',
-        `/api/v3.1/connected_accounts?user_ids=${encodeURIComponent(userId)}&limit=100`,
-      )
-    ).items ?? [];
+  const list = async () => {
+    const page = await g.json<{ items?: { id: string }[] }>(
+      'composio',
+      `/api/v3.1/connected_accounts?user_ids=${encodeURIComponent(userId)}&limit=100`,
+    );
+    // An answer without a list is not "none left".
+    if (!Array.isArray(page?.items)) throw new Error('Composio listed no accounts field');
+    return page.items;
+  };
   // Deleting shrinks the list, so the first page is read again until it comes back empty.
   for (let round = 0; round < 20; round++) {
     const items = await list();
     if (!items.length) return true;
     let progress = false;
     for (const a of items) {
-      const res = await g.fetch(
-        'composio',
-        `/api/v3.1/connected_accounts/${encodeURIComponent(a.id)}`,
-        { method: 'DELETE' },
-      );
-      if (res.ok || res.status === 404) progress = true;
+      try {
+        await g.fetch('composio', `/api/v3.1/connected_accounts/${encodeURIComponent(a.id)}`, {
+          method: 'DELETE',
+        });
+        progress = true;
+      } catch (err) {
+        // Gone already (deleted between the list and now): that is progress too.
+        if (err instanceof GatewayError && err.status === 404) progress = true;
+      }
     }
     if (!progress) return false;
   }

@@ -22,6 +22,28 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A sign-in that ended for good: the device was revoked (401) or its Cloud agent deleted (410
+ * "deleted"). Whatever request meets it first tells the session, which signs this device out.
+ */
+type GoneListener = (agentUrl: string, why: 'revoked' | 'deleted') => void;
+const goneListeners = new Set<GoneListener>();
+export function onSignInGone(l: GoneListener): () => void {
+  goneListeners.add(l);
+  return () => {
+    goneListeners.delete(l);
+  };
+}
+/** While this device deletes its own agent, its Delete sheet says "gone" itself, when it is. */
+let deletingHere = false;
+export function holdDeletedSignOut(on: boolean): void {
+  deletingHere = on;
+}
+export function reportSignInGone(agentUrl: string, why: 'revoked' | 'deleted'): void {
+  if (why === 'deleted' && deletingHere) return;
+  for (const l of goneListeners) l(agentUrl, why);
+}
+
 export interface Agent {
   url: string;
   token: string | null;
@@ -85,6 +107,9 @@ export async function api<T>(
         await new Promise((r) => setTimeout(r, BUSY_WAIT_MS));
         continue;
       }
+      if (agent.token && res.status === 401) reportSignInGone(agent.url, 'revoked');
+      if (agent.token && res.status === 410 && data.error === 'deleted')
+        reportSignInGone(agent.url, 'deleted');
       if (!res.ok) throw new ApiError(res.status, data.error ?? 'error');
       return data;
     }

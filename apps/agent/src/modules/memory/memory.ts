@@ -5,6 +5,7 @@ import { recordActivity } from '../../core/activity.ts';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
 import { isCloud } from '../../core/mode.ts';
+import { getSetting, setSetting } from '../../core/settings.ts';
 import { offNow } from '../../core/sources.ts';
 import type { Db } from '../../db/client.ts';
 import { memories } from '../../db/schema.ts';
@@ -21,6 +22,115 @@ const usePinecone = <T extends { has(p: string): boolean }>(gw: T | null | undef
 
 const HEADERS = { 'X-Pinecone-Api-Version': PINECONE.apiVersion };
 const base = `/indexes/${PINECONE.memoryIndex}`;
+
+// ── Namespaces, and what is still owed on Pinecone ─────────────────────────
+
+const EPOCH = 'memory.epoch';
+const OWED = 'memory.owed';
+/** Written before this list existed: namespaces an erase still had to clear. */
+const LEGACY_OWED = 'erase.remotePending';
+const USED = 'memory.pineconeUsed';
+
+/**
+ * The namespace a source writes to now. Each erase moves writes to a new set, so a clear of the
+ * old ones that lands late (it is retried until Pinecone confirms) never touches what was
+ * remembered since.
+ */
+export function namespaceOf(db: Db, source: string): string {
+  const e = getSetting<number>(db, EPOCH) ?? 0;
+  return e ? `${source}~e${e}` : source;
+}
+
+/** After an erase: new writes go to fresh namespaces. */
+export function nextMemoryEpoch(db: Db): void {
+  setSetting(db, EPOCH, (getSetting<number>(db, EPOCH) ?? 0) + 1);
+}
+
+/** Records on Pinecone still to delete: a whole namespace, or some records in one. */
+export interface Owed {
+  ns: string;
+  ids?: string[];
+}
+
+export function owedRemote(db: Db): Owed[] {
+  const legacy = getSetting<string[]>(db, LEGACY_OWED) ?? [];
+  return [
+    ...(getSetting<Owed[]>(db, OWED) ?? []),
+    ...legacy.filter((x) => typeof x === 'string').map((ns) => ({ ns })),
+  ];
+}
+
+/** Adds to what is owed (a whole namespace swallows record deletes in it). */
+export function oweRemote(db: Db, add: Owed[]): void {
+  const byNs = new Map<string, Owed>();
+  for (const o of [...owedRemote(db), ...add]) {
+    const cur = byNs.get(o.ns);
+    if (!cur) byNs.set(o.ns, o.ids ? { ns: o.ns, ids: [...o.ids] } : { ns: o.ns });
+    else if (cur.ids && o.ids) cur.ids = [...new Set([...cur.ids, ...o.ids])];
+    else byNs.set(o.ns, { ns: o.ns });
+  }
+  setSetting(db, OWED, [...byNs.values()]);
+  setSetting(db, LEGACY_OWED, null);
+}
+
+/** Whether this agent ever kept memory on Pinecone (so "no Pinecone now" can't mean "nothing there"). */
+function pineconeUsed(db: Db): boolean {
+  if (getSetting<boolean>(db, USED)) return true;
+  return Boolean(
+    db
+      .select({ id: memories.id })
+      .from(memories)
+      .where(sql`${memories.pineconeId} is not null`)
+      .get(),
+  );
+}
+
+export function markPineconeUsed(db: Db): void {
+  if (!getSetting<boolean>(db, USED)) setSetting(db, USED, true);
+}
+
+/**
+ * Tries everything owed. Only what Pinecone confirmed is crossed off, and only from the list as
+ * it is now (an erase or a forget that came in meanwhile keeps its own entries). Returns what is
+ * still owed.
+ */
+export async function payOwedRemote(db: Db, gw: GatewayClient | null): Promise<Owed[]> {
+  const paid = new Set<string>();
+  const keyOf = (o: Owed) => `${o.ns}|${o.ids?.join(',') ?? '*'}`;
+  for (const o of owedRemote(db)) {
+    if (!gw) break;
+    if (!usePinecone(gw)) {
+      // Cloud never keeps memory on Pinecone; an agent that never wrote there owes nothing.
+      // One that did, but can't reach Pinecone now, still owes it.
+      if (isCloud() || !pineconeUsed(db)) paid.add(keyOf(o));
+      continue;
+    }
+    try {
+      await deleteVectors(gw, o.ns, o.ids ?? 'all');
+      paid.add(keyOf(o));
+    } catch {
+      // Kept for the next try.
+    }
+  }
+  const left = owedRemote(db).filter((o) => !paid.has(keyOf(o)));
+  setSetting(db, OWED, left);
+  setSetting(db, LEGACY_OWED, null);
+  return left;
+}
+
+// Every drain pays what is owed until Pinecone confirms.
+let paying = false;
+export async function drainOwedRemote(db: Db, gw: GatewayClient | null): Promise<number> {
+  if (paying || !owedRemote(db).length) return 0;
+  paying = true;
+  try {
+    const before = owedRemote(db).length;
+    const left = await payOwedRemote(db, gw);
+    return before - left.length;
+  } finally {
+    paying = false;
+  }
+}
 
 /** Every device's Memory screen refreshes when facts change. */
 function announce(db: Db, source: string): void {
@@ -58,17 +168,21 @@ export async function remember(
   announce(db, input.source);
   if (usePinecone(gw)) {
     const pineconeId = `m${row.id}`;
+    const ns = namespaceOf(db, input.source);
     try {
-      await gw.fetch(
-        'pinecone',
-        `${base}/records/namespaces/${encodeURIComponent(input.source)}/upsert`,
-        {
-          method: 'POST',
-          headers: { ...HEADERS, 'content-type': 'application/x-ndjson' },
-          body: `${JSON.stringify({ _id: pineconeId, [PINECONE.textField]: fact, source: input.source })}\n`,
-          retries: 1,
-        },
-      );
+      await gw.fetch('pinecone', `${base}/records/namespaces/${encodeURIComponent(ns)}/upsert`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'content-type': 'application/x-ndjson' },
+        body: `${JSON.stringify({ _id: pineconeId, [PINECONE.textField]: fact, source: input.source })}\n`,
+        retries: 1,
+      });
+      markPineconeUsed(db);
+      // Erased while this was on its way: the record it just wrote is owed back.
+      if (namespaceOf(db, input.source) !== ns || !getMemory(db, row.id)) {
+        oweRemote(db, [{ ns, ids: [pineconeId] }]);
+        void payOwedRemote(db, gw).catch(() => undefined);
+        return { id: -1, source: input.source, fact: '' };
+      }
       db.update(memories).set({ pineconeId }).where(eq(memories.id, row.id)).run();
     } catch {
       // SQLite + FTS still hold it; the Memory screen shows it as local-only.
@@ -99,7 +213,7 @@ export async function recall(
         try {
           const res = await gw.json<{ result?: { hits?: SearchHit[] } }>(
             'pinecone',
-            `${base}/records/namespaces/${encodeURIComponent(ns)}/search`,
+            `${base}/records/namespaces/${encodeURIComponent(namespaceOf(db, ns))}/search`,
             {
               method: 'POST',
               headers: HEADERS,
@@ -214,8 +328,10 @@ export async function forgetSource(
   source: string,
   startedBy: 'you' | 'system' = 'you',
 ): Promise<number> {
-  await deleteVectors(gw, source, 'all');
+  // Here first, then Pinecone: owed until it confirms, so a failure is retried, never lost.
   const n = db.delete(memories).where(eq(memories.source, source)).run().changes;
+  oweRemote(db, [{ ns: namespaceOf(db, source) }]);
+  await payOwedRemote(db, gw).catch(() => undefined);
   announce(db, source);
   recordActivity(db, {
     kind: 'memory_forgotten',
@@ -297,7 +413,7 @@ export async function editMemory(
     try {
       await gw.fetch(
         'pinecone',
-        `${base}/records/namespaces/${encodeURIComponent(cur.source)}/upsert`,
+        `${base}/records/namespaces/${encodeURIComponent(namespaceOf(db, cur.source))}/upsert`,
         {
           method: 'POST',
           headers: { ...HEADERS, 'content-type': 'application/x-ndjson' },
@@ -330,8 +446,11 @@ export function setMemoryOff(db: Db, id: number, off: boolean): MemoryRow | null
 export async function forgetMemory(db: Db, gw: GatewayClient | null, id: number): Promise<boolean> {
   const cur = getMemory(db, id);
   if (!cur) return false;
-  if (cur.pineconeId) await deleteVectors(gw, cur.source, [cur.pineconeId]);
   db.delete(memories).where(eq(memories.id, id)).run();
+  if (cur.pineconeId) {
+    oweRemote(db, [{ ns: namespaceOf(db, cur.source), ids: [cur.pineconeId] }]);
+    await payOwedRemote(db, gw).catch(() => undefined);
+  }
   announce(db, cur.source);
   recordActivity(db, {
     kind: 'memory_forgotten',
