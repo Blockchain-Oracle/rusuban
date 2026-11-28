@@ -467,7 +467,7 @@ function EmailConfirm({ id }: { id: string }) {
       ? 'That code isn’t right, or it expired.'
       : send.isError
         ? send.error instanceof ApiError && send.error.code === 'no_email'
-          ? 'There’s no email for this agent to send it to.'
+          ? 'This agent has no email yet. On a trial, Keep it with your email first.'
           : 'Couldn’t send it. Try again.'
         : null;
   return (
