@@ -13,7 +13,14 @@ export type JevQuestion =
 
 export type JevAnswers = Record<
   string,
-  { type: string; noul?: number; choice?: string; score?: number; confidence?: number }
+  {
+    type: string;
+    noul?: number;
+    choice?: string;
+    score?: number;
+    confidence?: number;
+    probabilities?: Record<string, number>;
+  }
 >;
 
 export async function jevAsk(

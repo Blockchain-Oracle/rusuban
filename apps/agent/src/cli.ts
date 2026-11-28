@@ -117,6 +117,35 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     return 0;
   }
   // Ollama vs the brain provider's fast model, writing the same notes on real items.
+  if (command === 'triage-check') {
+    // Sorts every open needs-you item again with today's rules and prints before → after.
+    // Writes nothing to items; run it on a copy (DATA_DIR=/tmp/copy) to be sure.
+    const { classify } = await import('./modules/items/triage.ts');
+    const { openItems } = await import('./modules/items/store.ts');
+    const gw = await gateway(db, console.log);
+    if (!gw?.has('typesafe')) {
+      console.error('no Jev connector');
+      return 1;
+    }
+    const match = flag('--match')?.toLowerCase();
+    const open = openItems(db, 'needs_you', 200).filter(
+      (i) =>
+        i.source !== 'watcher' &&
+        (!match || `${i.sender} ${i.title}`.toLowerCase().includes(match)),
+    );
+    let stay = 0;
+    for (const item of open) {
+      const c = await classify(db, gw, config, item);
+      const kind = c.rule ? `rule: ${c.rule}` : `${c.kind ?? '?'}`;
+      const p = c.kind ? c.answers.kind?.probabilities?.[c.kind] : undefined;
+      if (c.bucket === 'needs_you') stay++;
+      console.log(
+        `${c.bucket === 'needs_you' ? 'STAYS ' : 'MOVES '} ${c.bucket.padEnd(9)} ${kind}${p ? ` ${Math.round(p * 100)}%` : ''} | ${item.sender ?? item.source}: ${item.title.slice(0, 60)}${c.signals ? ` | wrote-to:${c.signals.owner_has_written_to_sender} tab:${c.signals.gmail_tab}` : ''}${c.why ? ` | ${c.why}` : ''} | needs:${c.answers.needs_owner?.noul?.toFixed(2) ?? '-'} else:${c.answers.someone_else?.noul?.toFixed(2) ?? '-'} | ${(item.preview ?? '').slice(0, 90)}`,
+      );
+    }
+    console.log(`${open.length} needs-you items: ${stay} stay, ${open.length - stay} move.`);
+    return 0;
+  }
   if (command === 'measure-writers') {
     const { measureWriters } = await import('./modules/notes/measure.ts');
     const models = flag('--models')

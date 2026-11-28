@@ -61,6 +61,49 @@ export function hasNote(db: Db, itemId: string): boolean {
   );
 }
 
+/**
+ * Takes back what the agent said about an item that turned out not to need the owner: its note
+ * and any preparation (the prep request and the reply that answered it). Marked, never deleted:
+ * the thread and the model's history skip retracted messages, and the rows stay for the record.
+ */
+export function retractItemNotes(db: Db, itemId: string): number {
+  const thread = db
+    .select({
+      id: messages.id,
+      role: messages.role,
+      metadata: messages.metadata,
+      parts: messages.parts,
+    })
+    .from(messages)
+    .where(eq(messages.conversationId, AGENT_THREAD.id))
+    .orderBy(messages.createdAt)
+    .all();
+  const ids: string[] = [];
+  thread.forEach((m, i) => {
+    const meta = (m.metadata ?? {}) as { kind?: string; itemId?: string };
+    const parts = (m.parts ?? []) as { type?: string; data?: { itemId?: string } }[];
+    if (parts.some((p) => p.type === 'data-note' && p.data?.itemId === itemId)) ids.push(m.id);
+    if (meta.kind === 'prep' && meta.itemId === itemId) {
+      ids.push(m.id);
+      // The run's reply: the next assistant message that isn't a note posted meanwhile.
+      const reply = thread
+        .slice(i + 1)
+        .find(
+          (r) =>
+            r.role === 'assistant' && (r.metadata as { kind?: string } | null)?.kind !== 'note',
+        );
+      if (reply) ids.push(reply.id);
+    }
+  });
+  for (const id of ids)
+    db.update(messages)
+      .set({ metadata: sql`json_set(coalesce(${messages.metadata}, '{}'), '$.retracted', 1)` })
+      .where(eq(messages.id, id))
+      .run();
+  if (ids.length) appendEvent(db, GLOBAL_STREAM, 'message', { conversationId: AGENT_THREAD.id });
+  return ids.length;
+}
+
 export function ensureAgentThread(db: Db): void {
   db.insert(conversations)
     .values({ id: AGENT_THREAD.id, title: AGENT_THREAD.title })

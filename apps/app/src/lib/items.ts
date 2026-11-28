@@ -161,21 +161,37 @@ export function useItemAction() {
 
 const URGENCY = ['No deadline', 'This week', 'Within 24 hours', 'Right now'];
 
-/** What triage decided, for the detail panel: Jev's confidence and urgency, or the code rule. */
+/** The kind of mail Jev named, in the words the item page shows. */
+const KIND_WORDS: Record<string, string> = {
+  person_asks: 'someone is asking you',
+  person_update: 'news from a person',
+  meeting: 'a meeting',
+  money_problem: 'a money problem',
+  receipt: 'a receipt',
+  account_notice: 'an account notice',
+  service_update: 'an automatic update',
+  newsletter: 'a newsletter',
+  marketing: 'marketing',
+  cold_pitch: 'a cold pitch',
+};
+
+/** What triage decided, for the detail panel: Jev's kind, confidence and urgency, or the code rule. */
 export function jevVerdict(i: Item): {
   confidence: number | null;
   urgency: string | null;
   rule: string | null;
+  kind: string | null;
 } {
-  const t = (i.triage ?? {}) as {
-    rule?: string;
-    bucket?: { choice?: string; confidence?: number; probabilities?: Record<string, number> };
-  };
-  const chosen = t.bucket?.choice;
-  const p = chosen ? t.bucket?.probabilities?.[chosen] : undefined;
+  type Choice = { choice?: string; confidence?: number; probabilities?: Record<string, number> };
+  const t = (i.triage ?? {}) as { rule?: string; kind?: Choice; bucket?: Choice };
+  // Items sorted before kinds existed carry Jev's old bucket answer.
+  const answer = t.kind?.choice ? t.kind : t.bucket;
+  const chosen = answer?.choice;
+  const p = chosen ? answer?.probabilities?.[chosen] : undefined;
   return {
     rule: t.rule ?? null,
-    confidence: p ?? t.bucket?.confidence ?? null,
+    kind: t.kind?.choice ? (KIND_WORDS[t.kind.choice] ?? null) : null,
+    confidence: p ?? answer?.confidence ?? null,
     urgency:
       i.urgency === null
         ? null

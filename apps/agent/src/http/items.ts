@@ -18,6 +18,7 @@ import {
   setItemState,
   upcomingEvents,
 } from '../modules/items/store.ts';
+import { learnSender } from '../modules/items/triage.ts';
 import { preparing } from '../modules/notes/prep.ts';
 import type { AppEnv, Deps } from './context.ts';
 
@@ -115,6 +116,8 @@ export function itemRoutes({ db, config }: Deps) {
     if (!parsed.success) return c.json({ error: 'bad_request' }, 400);
     const row = setItemState(db, c.req.param('id'), { bucket: parsed.data.bucket, status: 'open' });
     if (!row) return c.json({ error: 'not_found' }, 404);
+    // The owner sorted it: that sender's next mail lands in the same place.
+    learnSender(db, row, parsed.data.bucket);
     recordActivity(db, {
       kind: 'item_moved',
       title: `Moved "${row.title.slice(0, 80)}" to ${BUCKET_WORDS[parsed.data.bucket]}`,

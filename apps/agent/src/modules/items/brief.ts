@@ -116,11 +116,15 @@ onTimer('brief.daily', async (_t, { db, config }) => {
   // The brief as a note in the agent thread: what needs the owner, by name, then the day.
   {
     const n = body.needsYou.length;
-    const top = body.needsYou
-      .slice(0, 3)
-      .map((id) => getItem(db, id))
-      .filter(Boolean)
-      .map((i) => `${i?.sender ?? i?.source}: ${i?.title}`);
+    // The three most urgent, each named once (three "Google: Security alert" read as one).
+    const top = [
+      ...new Set(
+        body.needsYou
+          .map((id) => getItem(db, id))
+          .filter(Boolean)
+          .map((i) => `${i?.sender ?? i?.source}: ${i?.title}`),
+      ),
+    ].slice(0, 3);
     const lines = [
       n
         ? `Good morning. ${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you${top.length ? `: ${top.join('; ')}` : ''}.`

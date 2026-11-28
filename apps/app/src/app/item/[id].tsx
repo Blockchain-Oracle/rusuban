@@ -224,7 +224,7 @@ function Detail({ item }: { item: Item }) {
             {jev.rule
               ? `Code rule: ${jev.rule}`
               : jev.confidence !== null
-                ? `Jev · ${Math.round(jev.confidence * 100)}% sure`
+                ? `Jev · ${Math.round(jev.confidence * 100)}% sure${jev.kind ? `: ${jev.kind}` : ''}`
                 : 'Waiting for Jev'}
           </Text>
         </Row>

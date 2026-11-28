@@ -11,7 +11,7 @@ import {
   type UIMessage,
   type UIMessageChunk,
 } from 'ai';
-import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { type Outcome, onOutcome } from '../approvals/executor.ts';
 import { settled } from '../approvals/settled.ts';
 import type { Approval } from '../approvals/store.ts';
@@ -211,7 +211,13 @@ export function conversationMessages(db: Db, conversationId: string): MessageRow
   return db
     .select()
     .from(messages)
-    .where(eq(messages.conversationId, conversationId))
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        // Notes the agent took back (an item that turned out not to need the owner).
+        sql`coalesce(json_extract(${messages.metadata}, '$.retracted'), 0) = 0`,
+      ),
+    )
     .orderBy(asc(messages.createdAt))
     .all();
 }

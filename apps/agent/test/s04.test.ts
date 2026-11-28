@@ -7,23 +7,29 @@ import { markPoll, openItems, setItemState, upsertItem } from '../src/modules/it
 import { decideBucket } from '../src/modules/items/triage.ts';
 import { freezeClock, setup } from './helpers.ts';
 
-test('code applies the thresholds to Jev answers', () => {
-  assert.equal(decideBucket({ needsOwner: 0.9, choice: 'can_wait', fits: 0.9 }), 'needs_you');
-  assert.equal(decideBucket({ needsOwner: 0.5, choice: 'needs_you', fits: 0.9 }), 'needs_you');
-  assert.equal(decideBucket({ needsOwner: 0.1, choice: 'ignore', fits: 0.9 }), 'ignore');
-  assert.equal(decideBucket({ needsOwner: 0.2, choice: 'needs_you', fits: 0.9 }), 'can_wait');
-  assert.equal(
-    decideBucket({ needsOwner: 0.95, choice: 'needs_you', fits: 0.1 }),
-    'can_wait',
-    'unclear fit is never pushed',
-  );
-  assert.equal(
-    decideBucket({ needsOwner: 0.69, choice: 'ignore', fits: 0.9 }),
-    'can_wait',
-    'uncertain is never hidden',
-  );
-  assert.equal(decideBucket({ needsOwner: null, choice: 'needs_you', fits: 0.9 }), 'can_wait');
-  assert.equal(decideBucket({ needsOwner: 0.9, choice: null, fits: null }), 'can_wait');
+test('code maps the kind Jev names to a bucket', () => {
+  const d = (kind: string | null, needs: number | null, extra = {}) =>
+    decideBucket({ kind, kindP: 0.9, needsOwner: needs, ...extra });
+  assert.equal(d('person_asks', 0.9), 'needs_you');
+  assert.equal(d('person_asks', null), 'needs_you', 'a person asking needs a clear no to wait');
+  assert.equal(d('person_asks', 0.1), 'can_wait');
+  assert.equal(d('money_problem', 0.6), 'needs_you');
+  assert.equal(d('meeting', 0.5), 'can_wait', 'a meeting needs a clear yes');
+  assert.equal(d('meeting', 0.8), 'needs_you');
+  assert.equal(d('person_update', 0.9), 'can_wait');
+  assert.equal(d('service_update', 0.95), 'can_wait', 'setup reminders never need you');
+  assert.equal(d('account_notice', 0.95), 'can_wait', 'the owner’s own sign-in');
+  assert.equal(d('account_notice', 0.95, { someoneElse: 0.8 }), 'needs_you');
+  for (const k of ['receipt', 'newsletter', 'marketing', 'cold_pitch'])
+    assert.equal(d(k, 0.1), 'ignore');
+  // An unclear kind hides nothing.
+  assert.equal(decideBucket({ kind: 'marketing', kindP: 0.5, needsOwner: 0.1 }), 'can_wait');
+  assert.equal(decideBucket({ kind: null, kindP: null, needsOwner: 0.9 }), 'needs_you');
+  assert.equal(decideBucket({ kind: null, kindP: null, needsOwner: null }), 'can_wait');
+  // The owner's choice for a sender beats Jev; a danger sign beats everything.
+  assert.equal(d('person_asks', 0.9, { learned: 'can_wait' }), 'can_wait');
+  assert.equal(d('marketing', 0.1, { learned: 'needs_you' }), 'needs_you');
+  assert.equal(d('account_notice', 0.1, { learned: 'ignore', danger: true }), 'needs_you');
 });
 
 test('the brief time follows the owner timezone', () => {
