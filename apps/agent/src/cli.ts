@@ -199,6 +199,57 @@ export async function runCli(db: Db, config: Config, args: string[]): Promise<nu
     console.log(`caller agent: ${agentName()} → ${agentId}`);
     return number ? 0 : 1;
   }
+  // Whether recordings reach us through the gateway: the newest ElevenLabs conversation's
+  // audio, and the newest Browserbase session's replay and downloads. Reads only; prints
+  // status, type and size, never content.
+  if (command === 'recordings-check') {
+    const gw = await gateway(db, (m) => console.error(m));
+    if (!gw) return 1;
+    if (gw.has('elevenlabs')) {
+      const list = await gw.json<{ conversations?: { conversation_id: string }[] }>(
+        'elevenlabs',
+        '/v1/convai/conversations?page_size=1',
+      );
+      const id = rest[0] ?? list.conversations?.[0]?.conversation_id;
+      if (!id) console.log('elevenlabs: no conversations');
+      else {
+        const conv = await gw.json<{ has_audio?: boolean; status?: string }>(
+          'elevenlabs',
+          `/v1/convai/conversations/${encodeURIComponent(id)}`,
+        );
+        const res = await gw.fetch(
+          'elevenlabs',
+          `/v1/convai/conversations/${encodeURIComponent(id)}/audio`,
+        );
+        const bytes = res.ok ? (await res.arrayBuffer()).byteLength : 0;
+        console.log(
+          `elevenlabs audio: has_audio=${conv.has_audio} status=${conv.status} → ${res.status} ${res.headers.get('content-type') ?? '?'} ${bytes} bytes`,
+        );
+      }
+    } else console.log('elevenlabs: not connected');
+    if (gw.has('browserbase')) {
+      const sessions = await gw.json<{ id: string; status?: string }[]>(
+        'browserbase',
+        '/v1/sessions?status=COMPLETED',
+      );
+      const s = sessions[0];
+      if (!s) console.log('browserbase: no completed sessions');
+      else
+        for (const path of ['replays', 'recording/downloads', 'recording', 'logs']) {
+          // A refused path throws with the connector's reason: report it and try the next.
+          const res = await gw
+            .fetch('browserbase', `/v1/sessions/${s.id}/${path}`)
+            .catch((e: { status?: number; bodySnippet?: string }) => e);
+          if (res instanceof Response) {
+            const body = await res.text();
+            console.log(
+              `browserbase ${path}: ${res.status} ${res.headers.get('content-type') ?? '?'} ${body.length} chars`,
+            );
+          } else console.log(`browserbase ${path}: ${res.status} ${res.bodySnippet ?? ''}`);
+        }
+    } else console.log('browserbase: not connected');
+    return 0;
+  }
   // The workshop: signed status, the coding agents it can run, and whether Codex is
   // signed in. No job is started.
   if (command === 'workshop-check') {
