@@ -71,3 +71,56 @@ export async function transcriptPdf(c: typeof calls.$inferSelect): Promise<Buffe
     content,
   );
 }
+
+/**
+ * Everything a trial holds, to keep before it ends: each thread's words (yours and the agent's),
+ * each research answer, and each table's first rows. One PDF; the files it made elsewhere (Box,
+ * Drive) stay where they are.
+ */
+export async function trialPdf(input: {
+  threads: { title: string; lines: { who: 'you' | 'agent'; text: string }[] }[];
+  research: { question: string; answer: string | null }[];
+  tables: { title: string; columns: string[]; rows: string[][] }[];
+}): Promise<Buffer> {
+  const content: unknown[] = [];
+  if (input.threads.length) {
+    content.push({ text: 'Threads', fontSize: 14, bold: true, margin: [0, 4, 0, 6] });
+    for (const t of input.threads) {
+      content.push({ text: t.title, bold: true, margin: [0, 8, 0, 3] });
+      for (const l of t.lines)
+        content.push({
+          text: [{ text: l.who === 'you' ? 'You: ' : 'Rusuban: ', bold: true }, { text: l.text }],
+          margin: [0, 0, 0, 3],
+        });
+    }
+  }
+  if (input.research.length) {
+    content.push({ text: 'Research', fontSize: 14, bold: true, margin: [0, 14, 0, 6] });
+    for (const r of input.research)
+      content.push(
+        { text: r.question, bold: true, margin: [0, 6, 0, 2] },
+        { text: r.answer ?? 'No answer yet.', margin: [0, 0, 0, 4] },
+      );
+  }
+  if (input.tables.length) {
+    content.push({ text: 'Tables', fontSize: 14, bold: true, margin: [0, 14, 0, 6] });
+    for (const t of input.tables)
+      content.push(
+        { text: t.title, bold: true, margin: [0, 6, 0, 4] },
+        {
+          table: {
+            headerRows: 1,
+            widths: t.columns.map(() => '*'),
+            body: [
+              t.columns.map((c) => ({ text: c, bold: true, fontSize: 9 })),
+              ...t.rows.map((r) => r.map((v) => ({ text: v, fontSize: 9 }))),
+            ],
+          },
+          layout: 'lightHorizontalLines',
+          margin: [0, 0, 0, 6],
+        },
+      );
+  }
+  if (!content.length) content.push({ text: 'Nothing here yet.', italics: true });
+  return renderPdf('Your Rusuban trial', `Kept on ${madeOn()}`, content);
+}

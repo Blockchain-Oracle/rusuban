@@ -106,16 +106,12 @@
       "indexes": {
         "activity_at_idx": {
           "name": "activity_at_idx",
-          "columns": [
-            "at"
-          ],
+          "columns": ["at"],
           "isUnique": false
         },
         "activity_ledger_idx": {
           "name": "activity_ledger_idx",
-          "columns": [
-            "ledger_batch_id"
-          ],
+          "columns": ["ledger_batch_id"],
           "isUnique": false
         }
       },
@@ -187,10 +183,7 @@
       "indexes": {
         "app_versions_app_version_idx": {
           "name": "app_versions_app_version_idx",
-          "columns": [
-            "app_id",
-            "version"
-          ],
+          "columns": ["app_id", "version"],
           "isUnique": true
         }
       },
@@ -390,40 +383,27 @@
       "indexes": {
         "approvals_run_call_uniq": {
           "name": "approvals_run_call_uniq",
-          "columns": [
-            "run_id",
-            "tool_call_id"
-          ],
+          "columns": ["run_id", "tool_call_id"],
           "isUnique": true
         },
         "approvals_status_idx": {
           "name": "approvals_status_idx",
-          "columns": [
-            "status",
-            "expires_at"
-          ],
+          "columns": ["status", "expires_at"],
           "isUnique": false
         },
         "approvals_equiv_idx": {
           "name": "approvals_equiv_idx",
-          "columns": [
-            "equivalence_hash",
-            "status"
-          ],
+          "columns": ["equivalence_hash", "status"],
           "isUnique": false
         },
         "approvals_conversation_idx": {
           "name": "approvals_conversation_idx",
-          "columns": [
-            "conversation_id"
-          ],
+          "columns": ["conversation_id"],
           "isUnique": false
         },
         "approvals_group_idx": {
           "name": "approvals_group_idx",
-          "columns": [
-            "group_id"
-          ],
+          "columns": ["group_id"],
           "isUnique": false
         }
       },
@@ -475,9 +455,7 @@
       "indexes": {
         "briefs_day_unique": {
           "name": "briefs_day_unique",
-          "columns": [
-            "day"
-          ],
+          "columns": ["day"],
           "isUnique": true
         }
       },
@@ -671,24 +649,17 @@
       "indexes": {
         "calls_status_idx": {
           "name": "calls_status_idx",
-          "columns": [
-            "status",
-            "updated_at"
-          ],
+          "columns": ["status", "updated_at"],
           "isUnique": false
         },
         "calls_follow_up_idx": {
           "name": "calls_follow_up_idx",
-          "columns": [
-            "follow_up"
-          ],
+          "columns": ["follow_up"],
           "isUnique": false
         },
         "calls_case_idx": {
           "name": "calls_case_idx",
-          "columns": [
-            "case_id"
-          ],
+          "columns": ["case_id"],
           "isUnique": false
         }
       },
@@ -748,10 +719,7 @@
       "indexes": {
         "case_events_case_idx": {
           "name": "case_events_case_idx",
-          "columns": [
-            "case_id",
-            "at"
-          ],
+          "columns": ["case_id", "at"],
           "isUnique": false
         }
       },
@@ -926,17 +894,12 @@
       "indexes": {
         "cases_thread_uniq": {
           "name": "cases_thread_uniq",
-          "columns": [
-            "thread_id"
-          ],
+          "columns": ["thread_id"],
           "isUnique": true
         },
         "cases_stage_idx": {
           "name": "cases_stage_idx",
-          "columns": [
-            "stage",
-            "updated_at"
-          ],
+          "columns": ["stage", "updated_at"],
           "isUnique": false
         }
       },
@@ -1003,10 +966,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "code_files_task_id_path_pk": {
-          "columns": [
-            "task_id",
-            "path"
-          ],
+          "columns": ["task_id", "path"],
           "name": "code_files_task_id_path_pk"
         }
       },
@@ -1216,10 +1176,7 @@
       "indexes": {
         "code_tasks_status_idx": {
           "name": "code_tasks_status_idx",
-          "columns": [
-            "status",
-            "updated_at"
-          ],
+          "columns": ["status", "updated_at"],
           "isUnique": false
         }
       },
@@ -1392,9 +1349,7 @@
       "indexes": {
         "devices_token_hash_unique": {
           "name": "devices_token_hash_unique",
-          "columns": [
-            "token_hash"
-          ],
+          "columns": ["token_hash"],
           "isUnique": true
         }
       },
@@ -1526,10 +1481,7 @@
       "indexes": {
         "errands_status_idx": {
           "name": "errands_status_idx",
-          "columns": [
-            "status",
-            "updated_at"
-          ],
+          "columns": ["status", "updated_at"],
           "isUnique": false
         }
       },
@@ -1581,17 +1533,12 @@
       "indexes": {
         "events_stream_seq_idx": {
           "name": "events_stream_seq_idx",
-          "columns": [
-            "stream",
-            "seq"
-          ],
+          "columns": ["stream", "seq"],
           "isUnique": false
         },
         "events_created_idx": {
           "name": "events_created_idx",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },
@@ -1688,19 +1635,12 @@
       "indexes": {
         "inbox_source_ext_uniq": {
           "name": "inbox_source_ext_uniq",
-          "columns": [
-            "source",
-            "external_id"
-          ],
+          "columns": ["source", "external_id"],
           "isUnique": true
         },
         "inbox_pending_idx": {
           "name": "inbox_pending_idx",
-          "columns": [
-            "processed_at",
-            "claimed_at",
-            "received_at"
-          ],
+          "columns": ["processed_at", "claimed_at", "received_at"],
           "isUnique": false
         }
       },
@@ -1868,26 +1808,17 @@
       "indexes": {
         "items_source_ext_uniq": {
           "name": "items_source_ext_uniq",
-          "columns": [
-            "source",
-            "external_id"
-          ],
+          "columns": ["source", "external_id"],
           "isUnique": true
         },
         "items_bucket_idx": {
           "name": "items_bucket_idx",
-          "columns": [
-            "bucket",
-            "status",
-            "occurred_at"
-          ],
+          "columns": ["bucket", "status", "occurred_at"],
           "isUnique": false
         },
         "items_occurred_idx": {
           "name": "items_occurred_idx",
-          "columns": [
-            "occurred_at"
-          ],
+          "columns": ["occurred_at"],
           "isUnique": false
         }
       },
@@ -2140,10 +2071,7 @@
       "indexes": {
         "memories_source_idx": {
           "name": "memories_source_idx",
-          "columns": [
-            "source",
-            "deleted_at"
-          ],
+          "columns": ["source", "deleted_at"],
           "isUnique": false
         }
       },
@@ -2209,10 +2137,7 @@
       "indexes": {
         "messages_conversation_idx": {
           "name": "messages_conversation_idx",
-          "columns": [
-            "conversation_id",
-            "created_at"
-          ],
+          "columns": ["conversation_id", "created_at"],
           "isUnique": false
         }
       },
@@ -2221,12 +2146,8 @@
           "name": "messages_conversation_id_conversations_id_fk",
           "tableFrom": "messages",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2408,10 +2329,7 @@
       "indexes": {
         "mini_apps_status_idx": {
           "name": "mini_apps_status_idx",
-          "columns": [
-            "status",
-            "updated_at"
-          ],
+          "columns": ["status", "updated_at"],
           "isUnique": false
         }
       },
@@ -2559,17 +2477,12 @@
       "indexes": {
         "outbox_idempotency_key_unique": {
           "name": "outbox_idempotency_key_unique",
-          "columns": [
-            "idempotency_key"
-          ],
+          "columns": ["idempotency_key"],
           "isUnique": true
         },
         "outbox_status_idx": {
           "name": "outbox_status_idx",
-          "columns": [
-            "status",
-            "not_before"
-          ],
+          "columns": ["status", "not_before"],
           "isUnique": false
         }
       },
@@ -2650,9 +2563,7 @@
       "indexes": {
         "pairing_codes_code_hash_unique": {
           "name": "pairing_codes_code_hash_unique",
-          "columns": [
-            "code_hash"
-          ],
+          "columns": ["code_hash"],
           "isUnique": true
         }
       },
@@ -2822,18 +2733,12 @@
       "indexes": {
         "payments_at_idx": {
           "name": "payments_at_idx",
-          "columns": [
-            "occurred_at"
-          ],
+          "columns": ["occurred_at"],
           "isUnique": false
         },
         "payments_amount_idx": {
           "name": "payments_amount_idx",
-          "columns": [
-            "currency",
-            "amount_minor",
-            "occurred_at"
-          ],
+          "columns": ["currency", "amount_minor", "occurred_at"],
           "isUnique": false
         }
       },
@@ -2900,17 +2805,12 @@
       "indexes": {
         "push_receipts_ticket_id_unique": {
           "name": "push_receipts_ticket_id_unique",
-          "columns": [
-            "ticket_id"
-          ],
+          "columns": ["ticket_id"],
           "isUnique": true
         },
         "push_receipts_due_idx": {
           "name": "push_receipts_due_idx",
-          "columns": [
-            "status",
-            "check_after"
-          ],
+          "columns": ["status", "check_after"],
           "isUnique": false
         }
       },
@@ -2919,12 +2819,8 @@
           "name": "push_receipts_push_token_id_push_tokens_id_fk",
           "tableFrom": "push_receipts",
           "tableTo": "push_tokens",
-          "columnsFrom": [
-            "push_token_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["push_token_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2990,16 +2886,12 @@
       "indexes": {
         "push_tokens_token_unique": {
           "name": "push_tokens_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "isUnique": true
         },
         "push_tokens_device_idx": {
           "name": "push_tokens_device_idx",
-          "columns": [
-            "device_id"
-          ],
+          "columns": ["device_id"],
           "isUnique": false
         }
       },
@@ -3008,12 +2900,8 @@
           "name": "push_tokens_device_id_devices_id_fk",
           "tableFrom": "push_tokens",
           "tableTo": "devices",
-          "columnsFrom": [
-            "device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["device_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3111,9 +2999,7 @@
       "indexes": {
         "research_updated_idx": {
           "name": "research_updated_idx",
-          "columns": [
-            "updated_at"
-          ],
+          "columns": ["updated_at"],
           "isUnique": false
         }
       },
@@ -3173,10 +3059,7 @@
       "indexes": {
         "routine_runs_key_at_idx": {
           "name": "routine_runs_key_at_idx",
-          "columns": [
-            "key",
-            "at"
-          ],
+          "columns": ["key", "at"],
           "isUnique": false
         }
       },
@@ -3333,10 +3216,7 @@
       "indexes": {
         "rules_kind_idx": {
           "name": "rules_kind_idx",
-          "columns": [
-            "kind",
-            "revoked_at"
-          ],
+          "columns": ["kind", "revoked_at"],
           "isUnique": false
         }
       },
@@ -3425,16 +3305,12 @@
       "indexes": {
         "runs_status_idx": {
           "name": "runs_status_idx",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         },
         "runs_conversation_idx": {
           "name": "runs_conversation_idx",
-          "columns": [
-            "conversation_id"
-          ],
+          "columns": ["conversation_id"],
           "isUnique": false
         }
       },
@@ -3443,12 +3319,8 @@
           "name": "runs_conversation_id_conversations_id_fk",
           "tableFrom": "runs",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3576,16 +3448,12 @@
       "indexes": {
         "share_links_token_unique": {
           "name": "share_links_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "isUnique": true
         },
         "share_links_app_idx": {
           "name": "share_links_app_idx",
-          "columns": [
-            "app_id"
-          ],
+          "columns": ["app_id"],
           "isUnique": false
         }
       },
@@ -3652,9 +3520,7 @@
       "indexes": {
         "side_effects_ledger_idx": {
           "name": "side_effects_ledger_idx",
-          "columns": [
-            "ledger_batch_id"
-          ],
+          "columns": ["ledger_batch_id"],
           "isUnique": false
         }
       },
@@ -3663,12 +3529,8 @@
           "name": "side_effects_outbox_id_outbox_id_fk",
           "tableFrom": "side_effects",
           "tableTo": "outbox",
-          "columnsFrom": [
-            "outbox_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["outbox_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3757,20 +3619,13 @@
       "indexes": {
         "timers_open_uniq": {
           "name": "timers_open_uniq",
-          "columns": [
-            "kind",
-            "ref"
-          ],
+          "columns": ["kind", "ref"],
           "isUnique": true,
           "where": "done_at is null"
         },
         "timers_due_idx": {
           "name": "timers_due_idx",
-          "columns": [
-            "done_at",
-            "claimed_at",
-            "due_at"
-          ],
+          "columns": ["done_at", "claimed_at", "due_at"],
           "isUnique": false
         }
       },
@@ -3911,10 +3766,7 @@
       "indexes": {
         "usage_service_at_idx": {
           "name": "usage_service_at_idx",
-          "columns": [
-            "service",
-            "at"
-          ],
+          "columns": ["service", "at"],
           "isUnique": false
         }
       },
@@ -3967,10 +3819,7 @@
       "indexes": {
         "watcher_hits_watcher_idx": {
           "name": "watcher_hits_watcher_idx",
-          "columns": [
-            "watcher_id",
-            "at"
-          ],
+          "columns": ["watcher_id", "at"],
           "isUnique": false
         }
       },
@@ -4109,9 +3958,7 @@
       "indexes": {
         "watchers_status_idx": {
           "name": "watchers_status_idx",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         }
       },

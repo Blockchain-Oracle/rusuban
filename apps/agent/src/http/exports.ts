@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { calls, research } from '../db/schema.ts';
-import { researchPdf, transcriptPdf } from '../modules/exports/documents.ts';
+import { researchPdf, transcriptPdf, trialPdf } from '../modules/exports/documents.ts';
+import { everything } from '../modules/exports/everything.ts';
 import { attachment } from '../modules/exports/pdf.ts';
 import type { AppEnv, Deps } from './context.ts';
 import { LINK_MS, sameSig, signLink } from './signed.ts';
@@ -10,6 +11,8 @@ import { LINK_MS, sameSig, signLink } from './signed.ts';
 const KINDS = {
   research: { file: 'brief.pdf' },
   call: { file: 'transcript.pdf' },
+  // Everything this agent holds (a trial, before it ends): one document.
+  all: { file: 'rusuban.pdf' },
 } as const;
 type Kind = keyof typeof KINDS;
 
@@ -27,6 +30,7 @@ export function exportRoutes({ db }: Deps) {
       .get();
     return r ? c.json({ path: link('research', r.id) }) : c.json({ error: 'not_found' }, 404);
   });
+  app.post('/export-link', (c) => c.json({ path: link('all', 'agent') }));
   app.post('/calls/:id/export-link', (c) => {
     const r = db
       .select({ id: calls.id })
@@ -55,6 +59,10 @@ export function exportLinkRoutes({ db }: Pick<Deps, 'db'>) {
       'content-disposition': attachment(name, 'pdf'),
       'cache-control': 'no-store',
     });
+    if (kind === 'all') {
+      const pdf = await trialPdf(everything(db));
+      return c.body(new Uint8Array(pdf), 200, headers('Your Rusuban trial'));
+    }
     if (kind === 'research') {
       const r = db.select().from(research).where(eq(research.id, id)).get();
       if (!r) return c.text('Not found', 404);
