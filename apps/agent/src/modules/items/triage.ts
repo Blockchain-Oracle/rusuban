@@ -40,6 +40,7 @@ import {
   writeItemNote,
 } from '../notes/notes.ts';
 import { queuePrep } from '../notes/prep.ts';
+import { refreshBriefAfterResort } from './brief.ts';
 import {
   bumpTriageAttempt,
   type Item,
@@ -721,7 +722,7 @@ async function eachLimited<T>(
  * (code rule first, then Jev's needs and own-action questions). Items that no longer need the
  * owner move to Can wait, and the agent's notes and preparations about them are taken back.
  */
-export const RECHECK_VERSION = 2;
+export const RECHECK_VERSION = 3;
 const RECHECK_SETTING = 'triage.recheckVersion';
 /** Moves one item out of Needs you and takes back what the agent said about it. */
 function moveOut(
@@ -775,6 +776,7 @@ onDrain('triage-recheck', async (ctx) => {
   setSetting(ctx.db, RECHECK_SETTING, RECHECK_VERSION);
   try {
     const r = await recheckNeedsYou(ctx, gw);
+    refreshBriefAfterResort(ctx.db, ctx.config.OWNER_TIMEZONE);
     if (r.moved)
       recordActivity(ctx.db, {
         kind: 'triage_recheck',

@@ -2,7 +2,7 @@ import { MS } from '@rusuban/shared';
 import { eq } from 'drizzle-orm';
 import { clock } from '../../core/clock.ts';
 import { appendEvent, GLOBAL_STREAM } from '../../core/events.ts';
-import { localDayEnd, localParts, nextLocalTime } from '../../core/localtime.ts';
+import { localDayEnd, localMinutes, localParts, nextLocalTime } from '../../core/localtime.ts';
 import { sendPush } from '../../core/push.ts';
 import { getSetting } from '../../core/settings.ts';
 import { ensureTimer } from '../../core/timers.ts';
@@ -11,7 +11,7 @@ import type { Db } from '../../db/client.ts';
 import { briefs } from '../../db/schema.ts';
 import { formatMoney } from '../money/amount.ts';
 import { moneySummary } from '../money/cases.ts';
-import { reportJob } from '../notes/notes.ts';
+import { reportJob, retractTodaysBriefNotes } from '../notes/notes.ts';
 import { getItem, openItems, pollStatuses, upcomingEvents } from './store.ts';
 
 /** "₦7,353 + $1 owed to you" for the brief push. */
@@ -114,38 +114,7 @@ onTimer('brief.daily', async (_t, { db, config }) => {
     .get();
   appendEvent(db, GLOBAL_STREAM, 'brief', row);
   // The brief as a note in the agent thread: what needs the owner, by name, then the day.
-  {
-    const n = body.needsYou.length;
-    // The three most urgent, each named once (three "Google: Security alert" read as one).
-    const top = [
-      ...new Set(
-        body.needsYou
-          .map((id) => getItem(db, id))
-          .filter(Boolean)
-          .map((i) => `${i?.sender ?? i?.source}: ${i?.title}`),
-      ),
-    ].slice(0, 3);
-    const lines = [
-      n
-        ? `Good morning. ${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you${top.length ? `: ${top.join('; ')}` : ''}.`
-        : 'Good morning. Nothing needs you right now.',
-      body.today.length
-        ? `${body.today.length} on your calendar today, first: ${body.today[0]?.title}.`
-        : 'Your calendar is clear today.',
-      body.money.openCount ? `${moneyLine(body.money.open)}.` : '',
-      body.couldntCheck.length
-        ? `I couldn't check ${body.couldntCheck.map((c) => c.source).join(', ')}.`
-        : '',
-    ].filter(Boolean);
-    reportJob(db, {
-      kind: 'brief',
-      title: 'Morning brief',
-      text: lines.join(' '),
-      href: '/inbox',
-      tone: n ? 'needs' : 'info',
-      actions: ['open'],
-    });
-  }
+  postBriefNote(db, body);
   if (config.PUBLIC_URL) {
     const n = body.needsYou.length;
     await sendPush(
@@ -172,3 +141,65 @@ onTimer('brief.daily', async (_t, { db, config }) => {
   }
   return nextLocalTime(time, tz);
 });
+
+/** The brief's note text: what needs the owner, by name (each once), then the day. */
+function briefLines(db: Db, body: BriefBody, lead = 'Good morning.'): string {
+  const n = body.needsYou.length;
+  // The three most urgent, each named once (three "Google: Security alert" read as one).
+  const top = [
+    ...new Set(
+      body.needsYou
+        .map((id) => getItem(db, id))
+        .filter(Boolean)
+        .map((i) => `${i?.sender ?? i?.source}: ${i?.title}`),
+    ),
+  ].slice(0, 3);
+  return [
+    n
+      ? `${lead} ${n} thing${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} you${top.length ? `: ${top.join('; ')}` : ''}.`
+      : `${lead} Nothing needs you right now.`,
+    body.today.length
+      ? `${body.today.length} on your calendar today, first: ${body.today[0]?.title}.`
+      : 'Your calendar is clear today.',
+    body.money.openCount ? `${moneyLine(body.money.open)}.` : '',
+    body.couldntCheck.length
+      ? `I couldn't check ${body.couldntCheck.map((c) => c.source).join(', ')}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function postBriefNote(db: Db, body: BriefBody, lead?: string): void {
+  reportJob(db, {
+    kind: 'brief',
+    title: 'Morning brief',
+    text: briefLines(db, body, lead),
+    href: '/inbox',
+    tone: body.needsYou.length ? 'needs' : 'info',
+    actions: ['open'],
+  });
+}
+
+/**
+ * After a re-sort: if today's brief named items that no longer need the owner, its note is taken
+ * back and an updated one posted, so Home never leads with a count that stopped being true.
+ */
+export function refreshBriefAfterResort(db: Db, fallbackTz: string): boolean {
+  const { tz } = briefTimeAndZone(db, fallbackTz);
+  const day = localParts(clock.now(), tz).day;
+  const today = db.select().from(briefs).where(eq(briefs.day, day)).get();
+  const named = ((today?.body as BriefBody | undefined)?.needsYou ?? []) as string[];
+  const gone = named.filter((id) => getItem(db, id)?.bucket !== 'needs_you').length;
+  if (!today || !gone) return false;
+  retractTodaysBriefNotes(db, clock.now() - localMinutes(clock.now(), tz) * MS.minute);
+  const body = buildBrief(db, tz);
+  db.update(briefs).set({ body }).where(eq(briefs.id, today.id)).run();
+  appendEvent(db, GLOBAL_STREAM, 'brief', { ...today, body });
+  postBriefNote(
+    db,
+    body,
+    `Updated brief: I re-sorted your inbox, and ${gone} of this morning's items moved to Later because they didn't need you.`,
+  );
+  return true;
+}

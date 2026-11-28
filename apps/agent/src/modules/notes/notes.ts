@@ -104,6 +104,23 @@ export function retractItemNotes(db: Db, itemId: string): number {
   return ids.length;
 }
 
+/** Takes back the brief notes posted since `since` (the brief is about to be posted again). */
+export function retractTodaysBriefNotes(db: Db, since: number): number {
+  const res = db
+    .update(messages)
+    .set({ metadata: sql`json_set(coalesce(${messages.metadata}, '{}'), '$.retracted', 1)` })
+    .where(
+      and(
+        eq(messages.conversationId, AGENT_THREAD.id),
+        gt(messages.createdAt, since),
+        sql`json_extract(${messages.metadata}, '$.note') = 'brief'`,
+      ),
+    )
+    .run();
+  if (res.changes) appendEvent(db, GLOBAL_STREAM, 'message', { conversationId: AGENT_THREAD.id });
+  return res.changes;
+}
+
 export function ensureAgentThread(db: Db): void {
   db.insert(conversations)
     .values({ id: AGENT_THREAD.id, title: AGENT_THREAD.title })

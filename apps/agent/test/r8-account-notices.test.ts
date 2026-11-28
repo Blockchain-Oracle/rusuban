@@ -302,3 +302,46 @@ test('moving an item teaches its sender, and the next mail from them lands there
   assert.equal(c.bucket, 'ignore', 'the owner’s choice beats Jev');
   assert.match(c.why ?? '', /moved mail from this sender/);
 });
+
+test('a brief made stale by a re-sort is taken back and posted again with the true count', async () => {
+  const { refreshBriefAfterResort } = await import('../src/modules/items/brief.ts');
+  const { briefs } = await import('../src/db/schema.ts');
+  const { localParts } = await import('../src/core/localtime.ts');
+  const env = setup();
+  const now = clock.now();
+  for (const [id, title] of [
+    ['a', 'Security alert'],
+    ['b', 'Re: invoice'],
+  ] as const)
+    upsertItem(env.db, {
+      source: 'gmail',
+      externalId: id,
+      sender: id === 'a' ? 'Google' : 'Dana',
+      title,
+      occurredAt: now - 1000,
+      bucket: 'needs_you',
+    });
+  const day = localParts(now, 'UTC').day;
+  env.db
+    .insert(briefs)
+    .values({
+      day,
+      body: { needsYou: ['gmail:a', 'gmail:b'], canWait: 0, today: [], couldntCheck: [] },
+    })
+    .run();
+  postNote(env.db, 'Good morning. 2 things need you: Google: Security alert; Dana: Re: invoice.', {
+    kind: 'brief',
+    actions: ['open'],
+  });
+  assert.equal(refreshBriefAfterResort(env.db, 'UTC'), false, 'nothing moved yet');
+  env.db.update(items).set({ bucket: 'can_wait' }).where(eq(items.id, 'gmail:a')).run();
+  assert.equal(refreshBriefAfterResort(env.db, 'UTC'), true);
+  const texts = conversationMessages(env.db, 'agent').map(
+    (m) =>
+      (m.parts as { type: string; text?: string }[]).find((p) => p.type === 'text')?.text ?? '',
+  );
+  assert.ok(!texts.some((t) => t.startsWith('Good morning. 2 things')), 'the stale brief is gone');
+  const updated = texts.find((t) => t.startsWith('Updated brief'));
+  assert.match(updated ?? '', /1 of this morning's items moved to Later/);
+  assert.match(updated ?? '', /1 thing needs you: Dana: Re: invoice/);
+});
