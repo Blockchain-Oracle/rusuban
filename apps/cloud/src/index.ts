@@ -384,6 +384,61 @@ app.post('/admin/register', async (c) => {
   return c.json({ registered: true });
 });
 
+// ── Confirming by email ──────────────────────────────────────────────────────
+/**
+ * A code that confirms something a stolen device token must not grant itself ("always allow"
+ * with no second device to confirm on). The agent makes the code and keeps only its hash; the
+ * hub sends it to the email it signs that agent in with, and to nowhere else.
+ */
+const confirmBody = z.object({
+  code: z.string().regex(/^\d{6}$/),
+  what: z.string().trim().min(3).max(160),
+});
+const confirmSent = new Map<string, number[]>();
+async function sendConfirm(
+  email: string,
+  code: string,
+  what: string,
+): Promise<'sent' | 'too_many' | 'mail_failed'> {
+  const sent = recent(confirmSent.get(email), 10 * 60_000);
+  if (sent.length >= CLOUD.codesPerEmailPer10Min) return 'too_many';
+  confirmSent.set(email, [...sent, Date.now()]);
+  const ok = await sendMail(
+    store,
+    email,
+    `${code} confirms a change to your Rusuban agent`,
+    `Your code is ${code}. It works once, for 10 minutes.\n\nEnter it in Rusuban to confirm: ${what}\n\nIf you didn't ask for this, ignore this email: nothing changes without the code.`,
+  ).catch(() => false);
+  return ok ? 'sent' : 'mail_failed';
+}
+
+app.post('/w/:id/_hub/confirm-mail', async (c) => {
+  const ws = store.workspace(c.req.param('id'));
+  if (!ws || ws.kind === 'warm' || ws.deleting) return c.json({ error: 'not_found' }, 404);
+  if (!same(c.req.header('x-workspace-secret') ?? '', ws.secret))
+    return c.json({ error: 'forbidden' }, 403);
+  const body = confirmBody.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: 'bad_request' }, 400);
+  if (!ws.email) return c.json({ error: 'no_email' }, 409);
+  const r = await sendConfirm(ws.email, body.data.code, body.data.what);
+  return r === 'sent' ? c.json({ sent: true }) : c.json({ error: r }, r === 'too_many' ? 429 : 502);
+});
+
+/** The owner's own agent (it holds the hub's owner secret): to the email it signs in with. */
+app.post('/owner/confirm-mail', async (c) => {
+  if (!same(c.req.header('x-hub-secret') ?? '', cfg.OWNER_SECRET))
+    return c.json({ error: 'not_found' }, 404);
+  const body = confirmBody.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return c.json({ error: 'bad_request' }, 400);
+  const own = cfg.OWNER_AGENT_URL?.replace(/\/+$/, '');
+  const email = Object.entries(store.state.directory).find(
+    ([, e]) => e.kind === 'agent' && own && e.url === own,
+  )?.[0];
+  if (!email) return c.json({ error: 'no_email' }, 409);
+  const r = await sendConfirm(email, body.data.code, body.data.what);
+  return r === 'sent' ? c.json({ sent: true }) : c.json({ error: r }, r === 'too_many' ? 429 : 502);
+});
+
 // ── Workspaces ────────────────────────────────────────────────────────────────
 /** Trial or kept, when it ends, its try-inbox address and code (the app's trial pill). */
 app.get('/w/:id/_hub', (c) => {

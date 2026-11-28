@@ -371,13 +371,16 @@ export type DecideResult =
 
 /**
  * Applies a decision with compare-and-set on `pending`. "Always" approves this action once and
- * opens a rule card that only a different paired device can confirm.
+ * opens a rule card that only a different paired device can confirm, or the code emailed to
+ * the owner when they have one device.
  */
 export function decide(
   db: Db,
   id: string,
   decision: Exclude<ApprovalDecision, 'auto' | 'handled'> | 'handled',
   deviceId: string,
+  /** The owner typed the code emailed for this card: it stands in for a second device. */
+  confirmedByEmail = false,
 ): DecideResult {
   const now = clock.now();
   return db.transaction(
@@ -390,7 +393,12 @@ export function decide(
       if (OTHER_DEVICE.has(current.kind)) {
         const requestedBy = (current.action as { requestedByDeviceId?: string })
           .requestedByDeviceId;
-        if (decision !== 'deny' && decision !== 'handled' && requestedBy === deviceId)
+        if (
+          decision !== 'deny' &&
+          decision !== 'handled' &&
+          requestedBy === deviceId &&
+          !confirmedByEmail
+        )
           return { ok: false, reason: 'same_device' };
       }
 

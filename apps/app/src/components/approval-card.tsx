@@ -22,6 +22,7 @@ import {
   STATUS_LABEL,
   useDecide,
   useEditApproval,
+  useEmailCode,
   useUndo,
   verbOf,
 } from '@/lib/approvals';
@@ -319,9 +320,12 @@ export function ApprovalCard({
                 <Text className="text-[13px] text-primary">Approve, and always allow</Text>
               </Pressable>
               <Text className="text-[12px] text-muted">
-                Always allow is confirmed on another device.
+                Always allow is confirmed on another device, or by a code we email you.
               </Text>
             </View>
+          ) : null}
+          {(a.kind === 'rule.add' || a.kind === 'device.add') && !compact ? (
+            <EmailConfirm id={a.id} />
           ) : null}
         </>
       ) : (
@@ -448,4 +452,57 @@ function shapeOf(
       (f) => !SHAPED.has(f.label) || (f.label === 'When' && Boolean(get('Moves to'))),
     ),
   };
+}
+
+/**
+ * A rule or a new device is confirmed on a second device; with only this one, by the code
+ * emailed to you: Email me a code, type it, Confirm.
+ */
+function EmailConfirm({ id }: { id: string }) {
+  const send = useEmailCode();
+  const decide = useDecide();
+  const [code, setCode] = useState('');
+  const failed =
+    decide.error instanceof ApiError && decide.error.code === 'wrong_code'
+      ? 'That code isn’t right, or it expired.'
+      : send.isError
+        ? send.error instanceof ApiError && send.error.code === 'no_email'
+          ? 'There’s no email for this agent to send it to.'
+          : 'Couldn’t send it. Try again.'
+        : null;
+  return (
+    <View className="gap-2">
+      {send.isSuccess ? (
+        <View className="flex-row items-center gap-2">
+          <TextInput
+            value={code}
+            onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+            keyboardType="number-pad"
+            placeholder="6-digit code"
+            placeholderTextColor="#A3A3A3"
+            accessibilityLabel="The code from your email"
+            className="w-36 rounded-xl border border-line bg-canvas px-3 py-2 font-sans text-[15px] text-ink"
+          />
+          <Button
+            disabled={code.length !== 6 || decide.isPending}
+            onPress={() => decide.mutate({ id, decision: 'once', emailCode: code })}
+          >
+            <Text>{decide.isPending ? 'Confirming…' : 'Confirm'}</Text>
+          </Button>
+        </View>
+      ) : (
+        <Pressable
+          disabled={send.isPending}
+          onPress={() => send.mutate(id)}
+          accessibilityRole="button"
+          className="self-start py-1 active:opacity-70"
+        >
+          <Text className="text-[13px] text-primary">
+            {send.isPending ? 'Sending…' : 'Only this device? Email me a code'}
+          </Text>
+        </Pressable>
+      )}
+      {failed ? <Text className="text-[13px] text-danger">{failed}</Text> : null}
+    </View>
+  );
 }

@@ -89,9 +89,17 @@ function store(a: Approval) {
 export function useDecide() {
   const agent = useAgent();
   return useMutation({
-    mutationFn: ({ id, decision }: { id: string; decision: Decision }) =>
+    mutationFn: ({
+      id,
+      decision,
+      emailCode,
+    }: {
+      id: string;
+      decision: Decision;
+      emailCode?: string;
+    }) =>
       api<{ approval: Approval; sendAt: number | null }>(agent, `/api/approvals/${id}/decide`, {
-        body: { decision },
+        body: { decision, ...(emailCode ? { emailCode } : {}) },
       }),
     onMutate: ({ id, decision }) => {
       haptic(decision === 'deny' ? 'warning' : 'success');
@@ -104,6 +112,17 @@ export function useDecide() {
     },
     onSuccess: (res) => store(res.approval),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['approvals'] }),
+  });
+}
+
+/** One device only: the code that confirms a rule or a new device, sent to the owner's email. */
+export function useEmailCode() {
+  const agent = useAgent();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ sent: true }>(agent, `/api/approvals/${encodeURIComponent(id)}/email-code`, {
+        method: 'POST',
+      }),
   });
 }
 
