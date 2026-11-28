@@ -11,7 +11,7 @@
     "@expo/ui": "~58.0.29",
     "@livekit/react-native": "2.12.0",
     "@livekit/react-native-expo-plugin": "1.0.2",
-    "@livekit/react-native-webrtc": "144.2.0",
+    "@livekit/react-native-webrtc": "144.1.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@rn-primitives/portal": "^1.5.3",
     "@rn-primitives/slot": "^1.5.2",
