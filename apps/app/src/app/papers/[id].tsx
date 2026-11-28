@@ -107,6 +107,10 @@ function FolderBody({ id }: { id: string }) {
           <Action label="Methods & results" onPress={() => ask(id, 'paper_methods')} />
           <Action label="Summarise" onPress={() => ask(id, 'paper_summary')} />
           <Action
+            label="Find more"
+            onPress={() => router.push({ pathname: '/papers/more', params: { id } })}
+          />
+          <Action
             label={exportPdf.isPending ? 'Preparing…' : 'Export PDF'}
             onPress={() =>
               exportPdf.mutate(undefined, { onSuccess: (url) => void openDownload(url) })
@@ -184,6 +188,18 @@ function FolderBody({ id }: { id: string }) {
   );
 }
 
+/** "2017 · 15 pages · Vaswani, Shazeer…": the short facts first, so a long author list can't hide them. */
+function paperFacts(p: Paper): string {
+  return [
+    p.year ? String(p.year) : null,
+    p.totalPages ? `${p.totalPages} pages` : null,
+    p.authors,
+    p.addedBy === 'agent' ? 'added by your agent' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function PaperRow({
   p,
   uploading,
@@ -195,16 +211,8 @@ function PaperRow({
 }) {
   const icon = useIcon();
   const ready = p.status === 'ready';
-  return (
-    <Pressable
-      disabled={!ready}
-      onPress={() => router.push({ pathname: '/paper/[id]', params: { id: p.id } })}
-      accessibilityRole={ready ? 'link' : undefined}
-      className={cn(
-        'flex-row items-center gap-3 rounded-tile px-3 py-3',
-        ready && 'active:opacity-70 web:hover:bg-tab-card',
-      )}
-    >
+  const body = (
+    <>
       <View
         className={cn(
           'h-10 w-10 items-center justify-center rounded-tile',
@@ -218,24 +226,37 @@ function PaperRow({
           {p.title}
         </Text>
         <Text className="text-[13px] text-muted" numberOfLines={1}>
-          {p.line || '—'}
-          {p.addedBy === 'agent' ? ' · added by your agent' : ''}
+          {paperFacts(p) || '—'}
         </Text>
       </View>
-      {ready ? (
+    </>
+  );
+  // A paper with its PDF opens in the reader; one without asks for it (its own button, not a
+  // row that can't be pressed).
+  if (ready)
+    return (
+      <Pressable
+        onPress={() => router.push({ pathname: '/paper/[id]', params: { id: p.id } })}
+        accessibilityRole="link"
+        className="flex-row items-center gap-3 rounded-tile px-3 py-3 active:opacity-70 web:hover:bg-tab-card"
+      >
+        {body}
         <ChevronRight size={16} color={icon.muted} />
-      ) : (
-        <Pressable
-          onPress={onUpload}
-          accessibilityRole="button"
-          accessibilityLabel={`Upload the PDF of ${p.title}`}
-          className="rounded-xl bg-tab-card px-3 py-2 active:opacity-80"
-        >
-          <Text className="font-sans-medium text-[13px] text-ink">
-            {uploading ? 'Reading…' : 'Upload the PDF'}
-          </Text>
-        </Pressable>
-      )}
-    </Pressable>
+      </Pressable>
+    );
+  return (
+    <View className="flex-row items-center gap-3 rounded-tile px-3 py-3">
+      {body}
+      <Pressable
+        onPress={onUpload}
+        accessibilityRole="button"
+        accessibilityLabel={`Upload the PDF of ${p.title}`}
+        className="rounded-xl bg-tab-card px-3 py-2 active:opacity-80"
+      >
+        <Text className="font-sans-medium text-[13px] text-ink">
+          {uploading ? 'Reading…' : 'Upload the PDF'}
+        </Text>
+      </Pressable>
+    </View>
   );
 }

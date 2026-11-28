@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { gateway } from '../core/gateway.ts';
 import { appCondition } from '../core/graph.ts';
+import { relatedOpenPapers } from '../integrations/scholar.ts';
 import { appAccess } from '../modules/apps/access.ts';
 import { exportFolderPdf } from '../modules/papers/export.ts';
 import {
@@ -139,6 +140,31 @@ export function paperRoutes({ db, config, log }: Deps) {
       if (err instanceof PaperError) return c.json({ error: err.code }, errorStatus(err));
       log(`[papers] box ${c.req.param('id')}: ${String(err)}`);
       return c.json({ error: 'save_failed' }, 502);
+    }
+  });
+
+  /** Find more like these: open-access papers OpenAlex relates to this folder's, to pick from. */
+  app.get('/papers/folders/:id/more', async (c) => {
+    const f = getFolder(db, c.req.param('id'));
+    if (!f) return c.json({ error: 'not_found' }, 404);
+    const list = folderPapers(db, f.id);
+    const dois = list.map((p) => p.doi).filter((d): d is string => Boolean(d));
+    if (!dois.length) return c.json({ items: [], note: 'needs_doi' });
+    try {
+      const found = await relatedOpenPapers(dois, new Set(dois.map((d) => d.toLowerCase())), 5);
+      return c.json({
+        items: found.map((p) => ({
+          title: p.title,
+          authors: p.authors,
+          year: p.year,
+          venue: p.venue,
+          doi: p.doi,
+          abstract: p.abstract?.slice(0, 280) ?? null,
+        })),
+      });
+    } catch (err) {
+      log(`[papers] more ${f.id}: ${String(err)}`);
+      return c.json({ error: 'search_failed' }, 502);
     }
   });
 

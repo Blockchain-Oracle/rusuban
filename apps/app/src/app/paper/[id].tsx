@@ -50,8 +50,9 @@ function PaperBody({ id }: { id: string }) {
           {paper.title}
         </Text>
         <Text className="text-[13px] text-muted" numberOfLines={1}>
-          {paper.line || '—'}
-          {page ? ` · from p. ${at}` : ''}
+          {[paper.year, paper.totalPages ? `${paper.totalPages} pages` : null, paper.authors]
+            .filter(Boolean)
+            .join(' · ') || '—'}
         </Text>
       </View>
       {ready ? (

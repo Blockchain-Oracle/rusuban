@@ -183,3 +183,26 @@ export function useExportFolder(folderId: string) {
     },
   });
 }
+
+export interface FoundPaper {
+  title: string;
+  authors: string | null;
+  year: number | null;
+  venue: string | null;
+  doi: string | null;
+  abstract: string | null;
+}
+
+/** Open-access papers OpenAlex relates to this folder's (nothing is added until picked). */
+export function useFindMore(folderId: string) {
+  const agent = useAgent();
+  return useQuery({
+    queryKey: ['papers', 'more', folderId],
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      api<{ items: FoundPaper[]; note?: 'needs_doi' }>(
+        agent,
+        `/api/papers/folders/${encodeURIComponent(folderId)}/more`,
+      ),
+  });
+}

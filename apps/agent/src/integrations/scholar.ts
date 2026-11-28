@@ -327,3 +327,48 @@ export async function searchOpenPapers(query: string, n = 8): Promise<PaperRecor
   );
   return (page?.results ?? []).map(fromWork).filter((p): p is PaperRecord => p !== null);
 }
+
+/**
+ * Papers like the ones given: OpenAlex's related works of each, ranked by how many of them point
+ * at it, kept only when it is open access (so it can be added with its PDF). Works already in
+ * the folder are left out. No model involved: what comes back is what OpenAlex links.
+ */
+export async function relatedOpenPapers(
+  dois: string[],
+  exclude: Set<string>,
+  n = 5,
+): Promise<PaperRecord[]> {
+  const seeds = await Promise.all(
+    dois
+      .slice(0, 8)
+      .map((d) =>
+        openAlexGet<{ id: string; related_works?: string[] }>(
+          `/works/doi:${encodeURIComponent(d.toLowerCase())}?select=id,related_works`,
+        ).catch(() => null),
+      ),
+  );
+  const own = new Set(
+    seeds.filter(Boolean).map((w) => (w as { id: string }).id.replace('https://openalex.org/', '')),
+  );
+  const votes = new Map<string, number>();
+  for (const w of seeds)
+    for (const r of w?.related_works ?? []) {
+      const id = r.replace('https://openalex.org/', '');
+      if (!own.has(id)) votes.set(id, (votes.get(id) ?? 0) + 1);
+    }
+  const ranked = [...votes]
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => id)
+    .slice(0, 40);
+  if (!ranked.length) return [];
+  const page = await openAlexGet<{ results: Work[] }>(
+    `/works?filter=openalex:${ranked.join('|')},open_access.is_oa:true&per-page=40&select=${RECORD_SELECT}`,
+  );
+  const order = new Map(ranked.map((id, i) => [id, i]));
+  return (page?.results ?? [])
+    .map(fromWork)
+    .filter((p): p is PaperRecord => p !== null)
+    .filter((p) => !(p.doi && exclude.has(p.doi.toLowerCase())))
+    .sort((a, b) => (order.get(a.openalexId ?? '') ?? 99) - (order.get(b.openalexId ?? '') ?? 99))
+    .slice(0, n);
+}
