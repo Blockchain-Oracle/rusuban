@@ -20,7 +20,7 @@ Rusuban
 
 ## 5. What does your agent do? A sentence or two is perfect.
 
-Rusuban is a personal agent that lives on its own Fly.io Sprite and handles what needs you: it sorts your mail, calendar and Slack with Jev, finds refunds you're owed, calls businesses, researches questions with quotes it checks word for word, runs web errands and watchers, and turns "fix this in my repo" into a pull request. Nothing leaves without your OK: each email, call, checkout or pull request waits on a card you can edit, approve or undo (calls, money and deletes always do), and every API key stays in a Sprites connector, never on the Sprite.
+Rusuban is a personal agent on its own Fly.io Sprite that does the jobs you keep putting off: it phones businesses from its own number, talks with you out loud, sorts your mail, calendar and Slack with Jev, chases refunds you're owed, runs web errands in a browser you can watch, keeps an eye on prices and pages, builds spreadsheets and mini apps from your data, researches with quotes it checks word for word, and turns "fix this in my repo" into a pull request. Nothing goes out without your OK, and no API key ever sits on the Sprite: they all stay in Sprites connectors.
 
 ## 6. Which Sprites connector (or connectors) did you use?
 
