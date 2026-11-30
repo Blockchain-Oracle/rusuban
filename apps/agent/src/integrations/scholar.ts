@@ -254,7 +254,6 @@ export function readPaperInput(raw: string): {
 /**
  * The published record of a paper: by its DOI, then its arXiv id, then its title. A title is
  * accepted only when it matches closely, so a wrong paper is never attached; no match is normal.
- * Ported from Konkyo's findMetadata.
  */
 export async function findRecord(input: {
   doi?: string | null;

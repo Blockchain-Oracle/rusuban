@@ -218,7 +218,7 @@ test('test money is not money, and a plan renews even on its first receipt', asy
   const facts = {
     is_payment: true,
     status: 'paid' as const,
-    merchant: 'tegata.testnet',
+    merchant: 'shop.testnet',
     product: 'One-off payment',
     amount: '$1.00',
     currency: 'USD',

@@ -714,7 +714,7 @@ async function executeRun(ctx: WorkerContext, run: RunRow): Promise<void> {
       .from(conversations)
       .where(eq(conversations.id, conversationId))
       .get()?.title;
-    // Hermes-style: the routine reports into the agent thread, where the owner can reply.
+    // The routine reports into the agent thread, where the owner can reply.
     reportJob(db, {
       kind: 'routine',
       title: title ?? 'Routine',

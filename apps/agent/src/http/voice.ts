@@ -27,7 +27,7 @@ const textOf = (content: unknown): string =>
 
 /**
  * The brain behind voice, for ElevenLabs only (it holds the secret). How a spoken turn goes, per
- * ElevenLabs' custom-LLM docs and what broke on 28 Nov (context/plan/r9-plan.md):
+ * ElevenLabs' custom-LLM docs:
  * - Something is said at once ("Okay... "), then short progress lines while tools run, then the
  *   answer: an empty or silent answer counts as a failure, ElevenLabs asks again, and after
  *   repeated failures it ends the call.

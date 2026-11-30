@@ -8,7 +8,7 @@ import { isCloud } from './mode.ts';
 
 /**
  * Why something can't happen, said once: each condition has one line of copy and the exact fix,
- * the same words on every surface (context/product-fidelity/capability-graph.yaml). The app
+ * the same words on every surface. The app
  * renders the active ones where they matter instead of hiding things silently.
  */
 

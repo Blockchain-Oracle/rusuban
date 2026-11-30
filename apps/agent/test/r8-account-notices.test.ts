@@ -382,7 +382,7 @@ test('Later is re-sorted too, items only ever move down, and a thread shows one 
       ...extra,
     });
   add('promo', 'Black Friday: 50% off', 'can_wait');
-  add('code', '301872 is your Mitome code', 'can_wait');
+  add('code', '301872 is your Acme code', 'can_wait');
   add('fyi', 'Notes from Tuesday', 'can_wait');
   add('ask', 'Can you sign this?', 'can_wait');
   const r = await recheckInbox(

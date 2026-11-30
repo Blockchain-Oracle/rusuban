@@ -17,8 +17,7 @@ import { getItem, type Item, upsertItem } from './store.ts';
 
 /**
  * Awaiting reply: mail the owner sent that asked someone for something and got no answer.
- * Gmail's nudges ("Sent 3 days ago. Follow up?") and Inbox Zero's and Fyxer's Awaiting Reply
- * label do the same (context/plan/triage-research.md). Each becomes an item under Waiting with
+ * Each becomes an item under Waiting with
  * one step, a follow-up the owner approves; an answer in the thread closes it. No note is
  * posted per item: the brief says how many people owe the owner an answer.
  */
