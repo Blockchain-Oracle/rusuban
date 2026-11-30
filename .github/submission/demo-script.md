@@ -1,105 +1,100 @@
 RUSUBAN — DEMO SCRIPT
-One story, in the order a new user meets it. [Brackets] = where you are in the app and what to type or say. Don't read them.
-About 691 spoken words: 3:44 at your pace (4:36 at a slow 150 a minute). No length limit is published; the X post wants it short, so keep it under 4:00.
+One story, in the order a new user meets it. [Brackets] = where you are and what to do or type. Don't read them.
+Each numbered part is one clip in Tella. About 692 spoken words: 3:44 at your pace (4:36 at a slow 150 a minute). No length limit is published.
 
-1 · OPENING · 0:00
-   [Hacksgiving page → repo README → the landing hero]
+1 · HELLO · 0:00
+   [Camera on you, your phone in your hand. The pharmacy test call card is open in the app.
+    Click Approve, look at the camera and start. When the phone rings, stop wherever you are.]
 
-Howdy to the Fly.io team, and to TypeSafe, Box, Ollama and Pinecone. It's Blockchain Oracle, and I bring to you Rusuban — everything that needs you, handled by your own agent.
+Howdy to the Fly.io team, and to TypeSafe, Box, Pinecone and Ollama. My name is Abu. People on chain call me Blockchain Oracle. And today I bring to you…
 
-2 · WHAT IT IS · 0:10
-   [landing hero, scroll to "Its own computer, asleep until it's needed"]
+   [The phone rings. Look at it, then back at the camera.]
 
-Rusuban is a personal agent on its own computer, a Fly.io Sprite. It reads your mail, calendar and Slack, works out what needs you, and does the work: replies, refunds, calls, research, errands, even code. And it never sends a thing without your OK.
+Hold on. That's my agent calling.
 
-3 · THE PARTNERS · 0:24
-   [landing "all through Sprites" logo row]
+   [Answer on speaker and hold the phone up. Let it say its first line. Answer it as the pharmacy:
+    "Yes, we have it. One pack is fifteen hundred naira." Let it finish and hang up. Then back to the camera.]
 
-The Sprite sleeps until it's needed. Sprites connectors hold every API key, so none of them sit on it. Jev is the judge: it decides what needs you, and whether you really asked. Pinecone is the memory. Box keeps the evidence, and a record of everything sent. And Ollama writes the drafts.
+It has its own phone number, and it makes my calls for me. That one was a test, so the pharmacy it called is my own phone.
 
-4 · THE PROBLEM · 0:41
-   [TechCrunch, 23 Feb 2026: a Meta AI security researcher said a personal agent "ran amok on her inbox"]
+So, as I was saying. I bring to you Rusuban — everything that needs you, handled by your own agent.
 
-Just a quick question. Would you let an agent loose on your real inbox? In February 2026, a Meta AI security researcher asked hers to suggest what to delete. It deleted everything, and ignored her when she said stop. So we still do it all by hand: the refund we never chase, the call we keep putting off.
+2 · THE QUESTION · 0:26
+   [To the camera. The TechCrunch page from 23 February 2026 is on screen beside you.]
 
-5 · THE SOLUTION · 1:00
-   [landing: "Nothing leaves without your OK."]
+Just a quick question. Would you let an AI agent loose on your real inbox? In February 2026, a Meta AI security researcher said she asked hers to suggest what to delete. It started deleting all her email, and it ignored her when she told it to stop. So most of us still do the boring things by hand: the refund we never chase, the call we keep putting off.
 
-So I built Rusuban. The AI can only suggest. Every email, call or pull request becomes a card showing exactly what will go out, and it waits for you. Your job becomes saying yes. Let me show you.
+3 · SO I BUILT RUSUBAN · 0:49
+   [To the camera. Each partner's logo comes in as you name it.]
 
-6 · GETTING IN · 1:12
-   [landing → Try it now → the app opens on a new agent → then /setup and the install command]
+So I built Rusuban. It's your own agent, on its own computer, a Fly.io Sprite. It reads your mail, your calendar and your Slack, and it gets the work ready. But the AI can only suggest. Anything that leaves becomes a card, and the card waits for your OK.
 
-Two ways in. Try it now gives you an agent of your own in a few seconds, free for a day, no sign-up. Or one command on a Mac sets it up in your own Fly.io account. This is mine.
+The partners each have a job. Jev, from TypeSafe, is the judge. It decides what needs you. Pinecone is the memory. Box keeps the evidence. Ollama writes the drafts. And every key stays in a Sprites connector, never on the Sprite. Let me show you.
 
-7 · THE FEATURES · 1:25
-   [Home, the agent's thread]
+4 · THE FEATURES · 1:19
+   [The app → Home, your own agent]
 
-Now I'll walk you through the features, in the order you'd use them: talking to it, the inbox, approvals, money back, research, calls, errands and watchers, code tasks and live pages.
+This is my agent. I'll walk you through it in the order you'd use it: talk, inbox and approvals, money back, calls, errands, research and tables, code, and live pages.
 
-8 · TALK · 1:35
-   [Home → the dark voice button → say: "Check my email, research whether green tea helps sleep, and remind me at eight to drink water." → the pop-ups and thread cards]
+5 · TALK · 1:29
+   [Home → the dark voice button → say: "Check my email, research whether green tea helps sleep, and remind me at eight to drink water." → let it answer out loud → the threads pop up]
 
-Talk. I can just say it. It answers out loud, opens a thread for each job, and they pop up as they start.
+Talk. I don't have to type. I can just say it.
 
-9 · INBOX · 1:43
-   [Inbox → Needs you → a row's "Write a reply" → the chat opens already asked → back → tick a row clear]
+   [after it answers]
 
-Inbox. Jev sorted everything it read from Gmail, Calendar, Slack and Box. Each thing that needs me is one sentence with one next step. Tap Write a reply, and the chat starts, already asked. Done with it? Tick it clear.
+It answers out loud, and it opens a thread for each job.
 
-10 · APPROVALS · 1:56
-   [second inbox: email the agent's address "Hi, is Rusuban free to chat on Friday?" → cut the wait → Approvals → the reply card → Edit one word → Approve → undo bar → second inbox]
+6 · INBOX AND APPROVALS · 1:36
+   [Inbox → Needs you → the email from your second address → Write a reply → Approvals → the reply card → Edit one word → Approve → the undo bar → your second inbox]
 
-Approvals. I'll email my agent from another address. Here's the drafted reply, word for word. I change one word and approve. It waits twenty seconds, so I can still undo. Let's confirm it. The reply just landed. It matches.
+Inbox. Jev sorted everything from my Gmail, my calendar, Slack and Box into what needs me and what can wait. This one needs me, so I tap Write a reply.
 
-11 · MONEY BACK · 2:08
-   [Work → Owed to you → Google Play case → Open the case folder in Box]
+Approvals. Here's the reply as a card, word for word. I change one word and approve. It waits twenty seconds, so I can still undo. Let's confirm it. It landed, and it matches.
 
-Money back. It searched ninety days of my mail and found a Google Play refund, a price rise, and a trial about to bill. The email is saved in Box. Google takes no replies, so it offers to call.
+7 · MONEY BACK · 1:57
+   [Work → Owed to you → the Google Play case → Open the case folder in Box]
 
-12 · RESEARCH · 2:21
-   [Work → Research → type "How does Fly.io bill a Sprite: what does it cost while it runs, and what does it cost while it sleeps?" → cut the wait → the brief → a finding's quote → Checked word for word → Saved in Box]
+Money back. It went through ninety days of my mail and found a refund Google Play owes me. The email is saved in Box. Google takes no replies, so it offers to call them.
 
-Research. How does Fly.io bill a Sprite? It searches the web and open papers and writes a short answer. Every quote was found word for word in its source, by code, not by trusting the AI. And it's saved in my Box.
+8 · CALLS · 2:08
+   [Work → Calls → the pharmacy call from the opening → its card → the recording → the transcript]
 
-13 · CALLS · 2:35
-   [Approvals → the pharmacy test call card → Approve → your second phone rings → answer as the pharmacy → call page]
+Calls. Remember the call at the start? This is its card: who it calls, the goal, what it may agree to, and an opening line nobody can change. I approved it just before I said howdy. And here's the recording, and the transcript.
 
-Calls. A call is a card too: the number, the goal, and a fixed opening line, I'm an AI assistant calling for Abu. Watch this. My phone's ringing. The transcript lands right here.
+9 · ERRANDS · 2:22
+   [Work → the web errand (₹500 cart, ₹600 budget) → its step pictures → Work → the A Light in the Attic watcher]
 
-14 · ERRANDS AND WATCHERS · 2:45
-   [Work → the web errand (₹500 cart, ₹600 budget) → Work → A Light in the Attic watcher (£51.77)]
+Errands. It drives a real browser that I can watch and take over. It filled this cart under my budget and stopped at checkout, because paying is mine. Every step has a picture. And this watcher caught a book when it dropped under sixty pounds.
 
-Errands and watchers. It drives a real browser I can take over. It filled this cart under my budget and stopped at checkout, because paying is mine. And this watcher caught a book under sixty pounds.
+10 · RESEARCH AND TABLES · 2:36
+   [Work → Research → the Fly.io billing brief → a quote → Checked word for word → Work → Tables → UK trip costs → the chart → Save to Drive]
 
-15 · CODE TASKS · 2:57
-   [Work → the /health code task → diff → Approve the pull request card → the draft PR on GitHub]
+Research. I asked how Fly.io bills a Sprite. Every quote in the answer was found word for word in its source, by code. Tables. Ask it to total something, and you get a table and a chart, saved as a Google Sheet.
 
-Code tasks. Add a health route to my test repo. A coding agent did it on a second Sprite that can't touch my GitHub or my mail. Tests passed. I approve, and there's the pull request.
+11 · CODE · 2:50
+   [Work → the /health code task → the diff → Approve the pull request card → the pull request on GitHub]
 
-16 · LIVE PAGES · 3:09
-   [Home: "make me a live page of money recovered this month" → cut the wait → the card in the thread → Full screen]
+Code. I said, add a health route to my repo. A coding agent wrote it on a second Sprite that can't touch my GitHub or my mail. The tests passed. I approve, and there's the pull request.
 
-Live pages. Ask for a dashboard, and it builds one from my data, right here in the thread, in a sandbox with no internet. Publishing waits for my OK.
+12 · LIVE PAGES · 3:02
+   [A thread → type: "Make me a live page of money recovered this month" → cut the wait → the card in the thread → Full screen]
 
-17 · THE REST · 3:18
-   [Home: + → attach a PDF → "what does page three say?" → You → Rules → Memory → Usage → Agent (Rewind)]
+Live pages. Ask for a dashboard, and it builds one from my data, right here in the thread.
 
-And the rest, quickly. Attach a PDF and ask about it. Add your own rules, though money and calls always ask. Edit its memory, set a spending limit, and rewind to a checkpoint without sending anything twice.
+13 · THE REST · 3:08
+   [Work → Papers → a folder → You → Rules → Memory → Usage → Agent (Rewind)]
 
-18 · DOCS AND X · 3:30
-   [the docs home]
+And the rest, quickly. Folders of papers, read page by page. Your own rules, though money and calls always ask. Disconnect an app, and it forgets it. A spending limit. Rewind, without sending anything twice. And it runs on the web, iPhone, Android and the Mac.
 
-It's all in the docs, linked right under this video. And follow us on X, at HANDLE.
+14 · CLOSE · 3:23
+   [To the camera. The QR code and the links are beside you.]
 
-19 · CLOSE · 3:36
-   [the landing → Try it now]
-
-It's live right now. Hit Try it now and get an agent of your own. Rusuban — everything that needs you, handled by your own agent.
+You can try it free with no sign-up, or set up your own with one command. It's all in the docs, at rusuban dot x y z, and you can follow me on X. Fly.io said, build an agent, then go have pie. Rusuban is the one that stays home. It's live right now. Rusuban — everything that needs you, handled by your own agent.
 
 ---
 Have ready
-- Logged in as the owner on the web app; a second inbox open in another tab; TechCrunch's 23 Feb 2026 article open; a short PDF on the desktop.
-- Run the call once before recording, so you know the pharmacy test card rings your second phone.
-- Cut the waits: the agent's inbox is checked every 5 minutes; research, the coding agent and a live page each take a minute or two.
-- Blur phone numbers and email addresses in the edit. Replace HANDLE.
+- The app in light mode, the browser at 125%, notifications off, signed in as the owner; your second inbox in another tab.
+- Cards expire, so make three fresh ones first: the pharmacy test call to your own phone, the reply (email the agent from your second address ten minutes before), and the pull request.
+- Run the test call once before part 1, so you know it rings. Keep the phone on speaker, close to the microphone.
+- Names, numbers and addresses get blurred in the edit. Waits get cut, so don't talk over them.
