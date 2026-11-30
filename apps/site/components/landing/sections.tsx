@@ -14,12 +14,6 @@ export function Nav() {
           <span className="text-[17px] font-semibold text-ink">Rusuban</span>
         </a>
         <div className="hidden items-center gap-6 text-[14px] text-muted md:flex">
-          <a href="/live" className="hover:text-ink">
-            Live
-          </a>
-          <a href="/#how" className="hover:text-ink">
-            How it works
-          </a>
           <a href="/docs" className="hover:text-ink">
             Docs
           </a>
@@ -28,6 +22,18 @@ export function Nav() {
           </a>
           <a href="/setup" className="hover:text-ink">
             Set up your own
+          </a>
+          <a
+            href="/demo"
+            className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1.5 font-medium text-primary transition hover:bg-primary/15"
+          >
+            <svg width="10" height="11" viewBox="0 0 10 11" aria-hidden>
+              <path
+                d="M1 1.2v8.6a.6.6 0 0 0 .9.5l7.3-4.3a.6.6 0 0 0 0-1L1.9.7a.6.6 0 0 0-.9.5z"
+                fill="currentColor"
+              />
+            </svg>
+            Demo
           </a>
         </div>
         <a
@@ -67,11 +73,10 @@ export function Nav() {
           </summary>
           <div className="absolute right-0 top-12 flex w-56 flex-col rounded-card border border-line bg-surface p-2 text-[15px] text-ink shadow-[0_20px_40px_-20px_rgba(0,0,0,0.25)]">
             {[
-              ['Live', '/live'],
-              ['How it works', '/#how'],
               ['Docs', '/docs'],
               ['Get the app', '/download'],
               ['Set up your own', '/setup'],
+              ['Demo', '/demo'],
               ['Open the app', APP_URL],
               ['Privacy', '/privacy'],
             ].map(([label, href]) => (
@@ -335,7 +340,7 @@ export function Bento() {
               <span className="text-primary">
                 Effect of intermittent compared to continuous energy restriction
               </span>
-                            <span className="text-success">✓ Checked word for word</span>
+              <span className="text-success">✓ Checked word for word</span>
             </div>
           </div>
         </BentoCard>
@@ -749,8 +754,9 @@ export function Footer() {
             <FooterCol
               title="Product"
               links={[
+                ['Demo', '/demo'],
                 ['Watch it live', '/live'],
-                ['Get the app', '/#app'],
+                ['Get the app', '/download'],
                 ['Set up your own', '/setup'],
               ]}
             />

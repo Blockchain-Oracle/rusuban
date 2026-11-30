@@ -15,9 +15,18 @@ export function baseOptions(): BaseLayoutProps {
       ),
     },
     links: [
-      { text: 'Live', url: '/live' },
-      { text: 'Set up your own', url: '/setup' },
-      { type: 'button', text: 'Open the app', url: APP_URL, external: true },
+      { text: <span className="whitespace-nowrap">Get the app</span>, url: '/download' },
+      { text: <span className="whitespace-nowrap">Set up your own</span>, url: '/setup' },
+      {
+        text: <span className="whitespace-nowrap font-medium text-fd-primary">Demo</span>,
+        url: '/demo',
+      },
+      {
+        type: 'button',
+        text: <span className="whitespace-nowrap">Open the app</span>,
+        url: APP_URL,
+        external: true,
+      },
     ],
   };
 }

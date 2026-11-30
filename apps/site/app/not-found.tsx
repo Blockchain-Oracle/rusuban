@@ -15,7 +15,7 @@ export default function NotFound() {
           className="mt-6 text-[40px] leading-[1.1] md:text-[52px]"
         />
         <p className="mt-4 text-[16px] leading-7 text-muted">
-          This page doesn’t exist. The docs, the live agent and the setup are one click away.
+          This page doesn’t exist. The docs, the demo and the setup are one click away.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <a
@@ -25,10 +25,10 @@ export default function NotFound() {
             Read the docs
           </a>
           <a
-            href="/live"
+            href="/demo"
             className="rounded-xl border border-line bg-surface px-5 py-3 text-[15px] font-medium text-ink"
           >
-            Watch it live
+            Watch the demo
           </a>
           <a
             href="/"

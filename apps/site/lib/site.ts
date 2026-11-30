@@ -16,5 +16,7 @@ export const APK_URL =
 export const MAC_DMG_URL = `${SITE_URL}/releases/Rusuban-mac-arm64.dmg`;
 /** iPhone: the public TestFlight link, once Apple's beta review passes (null until then). */
 export const TESTFLIGHT_URL: string | null = null;
+/** The code. */
+export const GITHUB_URL = 'https://github.com/Blockchain-Oracle/rusuban';
 export const INSTALL_COMMAND = `curl -fsSL ${SITE_URL}/install.sh | sh`;
 export const POLL_MS = 20_000;

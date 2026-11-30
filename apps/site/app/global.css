@@ -95,3 +95,22 @@ html > body[data-scroll-locked] {
 .dark .dots {
   background-image: radial-gradient(circle, rgb(255 255 255 / 0.07) 1px, transparent 1px);
 }
+
+/* The demo tour: the active stop's bar fills, then the next screen comes. */
+@keyframes tour-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.tour-bar {
+  animation: tour-bar 6s linear forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-bar {
+    animation: none;
+    transform: scaleX(0);
+  }
+}

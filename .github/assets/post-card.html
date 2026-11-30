@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rusuban post card</title>
+<!-- The image for social posts (post-card.png). Capture this page in Chrome at a 1600 x 900 viewport, device scale 2, after the fonts load: a 3200 x 1800 PNG. -->
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Noto+Sans+JP:wght@500&display=block');
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1600px;height:900px;overflow:hidden}
+body{font-family:Figtree,system-ui,sans-serif;color:#fff;background:#0C0C0D;position:relative;-webkit-font-smoothing:antialiased}
+.bg{position:absolute;inset:0;background:
+  radial-gradient(900px 520px at 4% 108%, rgba(9,123,255,.30), transparent 62%),
+  radial-gradient(760px 460px at 100% -8%, rgba(137,96,236,.26), transparent 60%),
+  radial-gradient(520px 320px at 58% 104%, rgba(30,199,250,.10), transparent 65%)}
+.dots{position:absolute;inset:0;background-image:radial-gradient(#27272B 1.3px, transparent 1.4px);background-size:22px 22px;opacity:.9;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,rgba(0,0,0,.55) 100%)}
+
+/* header */
+.brand{position:absolute;left:56px;top:38px;display:flex;align-items:center;gap:14px}
+.brand img{width:48px;height:48px}
+.brand b{font-size:31px;font-weight:600;letter-spacing:-.6px}
+.jp{font-family:'Noto Sans JP',sans-serif;font-size:15px;font-weight:500;padding:6px 12px;border-radius:999px;background:#1E1E21;border:1px solid #2C2C31;color:#E9E9EC;letter-spacing:1px}
+.event{position:absolute;right:56px;top:42px;display:flex;align-items:center;gap:10px;padding:9px 16px 9px 11px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font-size:16px;font-weight:500;color:#DCDCE2}
+.event img{height:22px}
+.event b{color:#fff;font-weight:600}
+
+/* left */
+.left{position:absolute;left:56px;top:124px;width:600px}
+h1{font-size:57px;line-height:1.04;font-weight:600;letter-spacing:-2.2px}
+h1 span{display:block;color:#85858E}
+h1 span.on{color:#fff}
+.sub{margin-top:22px;font-size:20.5px;line-height:1.46;color:#A3A3AC;width:560px;letter-spacing:-.1px}
+.sub b{color:#fff;font-weight:500}
+.kicker{margin-top:28px;display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;letter-spacing:2.2px;color:#1EC7FA}
+.kicker i{flex:1;height:1px;background:linear-gradient(90deg,rgba(30,199,250,.5),transparent)}
+.card{margin-top:14px;width:560px;border-radius:22px;background:#fff;color:#141416;padding:18px 20px 18px;box-shadow:0 28px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.card .who{display:flex;align-items:center;gap:12px;font-size:17px;color:#7B7B84}
+.card .who b{color:#141416;font-weight:600}
+.ic{width:38px;height:38px;border-radius:12px;background:#E8F2FF;display:grid;place-items:center;flex:none}
+.card .lab{margin-top:13px;font-size:12px;color:#8A8A93}
+.card .say{margin-top:6px;border-radius:12px;background:#F3F3F5;padding:11px 13px;font-size:15px;line-height:1.38;color:#1D1D21}
+.card .row{margin-top:14px;display:flex;align-items:center;gap:9px}
+.btn{font-size:14.5px;font-weight:600;padding:9px 18px;border-radius:11px;background:#F0F0F2;color:#1D1D21}
+.btn.go{background:#097BFF;color:#fff;box-shadow:0 6px 18px rgba(9,123,255,.38)}
+.card .note{margin-left:auto;font-size:13px;color:#8A8A93}
+
+/* bento */
+.grid{position:absolute;left:692px;top:118px;width:852px;height:602px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:13px}
+.t{--g:#097BFF;border-radius:20px;border:1px solid #2A2A2F;padding:15px 15px 13px;display:flex;flex-direction:column;gap:10px;overflow:hidden;
+  background:radial-gradient(130% 90% at 100% 0%, color-mix(in srgb,var(--g) 20%,transparent), transparent 62%),linear-gradient(180deg,#19191C,#131315)}
+.t h3{font-size:17px;font-weight:600;letter-spacing:-.3px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.t h3 em{font-style:normal;font-size:11px;font-weight:600;color:var(--g);border:1px solid color-mix(in srgb,var(--g) 55%,transparent);border-radius:999px;padding:2px 7px;letter-spacing:.2px}
+.v{flex:1;border-radius:13px;background:#fff;color:#18181B;padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:7px;font-size:12.5px;min-height:0}
+.v.dark{background:#0E0E10;border:1px solid #2A2A2F;color:#fff}
+.f{display:flex;align-items:center;gap:6px}
+.chip{height:26px;min-width:26px;border-radius:8px;background:#fff;display:grid;place-items:center;padding:0 4px;flex:none}
+.chip img{max-width:17px;max-height:17px;display:block}
+.chip.w img{max-width:38px;max-height:11px}
+.cap{font-size:12.5px;color:#94949D;margin-left:3px;white-space:nowrap}
+
+/* vignettes */
+.ln{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ln u{text-decoration:none;flex:1;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.tag{font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px}
+.tag.b{background:#E8F2FF;color:#0B63D1}.tag.g{background:#E6F7EC;color:#157F3C}.tag.n{background:#F0F0F2;color:#77777F}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.big{font-size:25px;font-weight:600;letter-spacing:-.8px;line-height:1}
+.mut{color:#8A8A93;font-size:11.5px}
+.wave{display:flex;align-items:center;gap:3px;height:26px}
+.wave s{width:3px;border-radius:2px;background:#22C55E;display:block}
+.wave.c s{background:#1EC7FA}
+.q{border-left:3px solid #D5D5DA;padding-left:9px;display:flex;flex-direction:column;gap:5px}
+.sk{height:6px;border-radius:3px;background:#E3E3E7}
+.ok{display:flex;align-items:center;gap:6px;color:#157F3C;font-weight:600;font-size:12px}
+.steps{display:flex;gap:7px}
+.step{flex:1;height:46px;border-radius:8px;background:#F3F3F5;border:1px solid #E5E5E9;position:relative;overflow:hidden}
+.step:before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:#E3E3E7}
+.step:after{content:"";position:absolute;left:7px;right:18px;top:17px;height:5px;border-radius:3px;background:#DADADF;box-shadow:0 10px 0 #DADADF}
+.step b{position:absolute;right:4px;bottom:4px;width:15px;height:15px;border-radius:50%;background:#22C55E;display:grid;place-items:center}
+.bars{display:flex;align-items:flex-end;gap:6px;height:44px;flex:1}
+.bars s{flex:1;border-radius:4px 4px 0 0;background:#097BFF;display:block}
+.file{font-size:11px;font-weight:600;padding:3px 8px;border-radius:7px;background:#E6F7EC;color:#157F3C;white-space:nowrap}
+.file.a{background:#EFEAFD;color:#5B3FD0}
+.diff{display:flex;flex-direction:column;gap:4px;font-family:ui-monospace,Menlo,monospace;font-size:10.5px}
+.diff p{display:flex;align-items:center;gap:6px;border-radius:4px;padding:2px 6px}
+.diff p i{height:5px;border-radius:3px;display:block}
+.diff .a{background:#E6F7EC;color:#157F3C}.diff .a i{background:#9BD9AF}
+.diff .d{background:#FDECEC;color:#C0362C}.diff .d i{background:#F2B1AB}
+.orb{width:34px;height:34px;border-radius:50%;flex:none;background:radial-gradient(circle at 32% 30%,#7FE3FF,#097BFF 58%,#0A3FA8);box-shadow:0 0 22px rgba(30,199,250,.55)}
+.mem{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.mem .chip{background:#F3F3F5;height:24px;min-width:24px}
+
+/* footer */
+.foot{position:absolute;left:56px;right:56px;top:744px;display:flex;align-items:center;gap:24px}
+.foot .say{flex:none;width:252px;font-size:19px;line-height:1.3;font-weight:600;letter-spacing:-.3px}
+.foot .say span{display:block;color:#94949D;font-weight:500;font-size:15.5px;margin-top:3px;letter-spacing:0}
+.pills{flex:1;display:flex;flex-direction:column;gap:11px}
+.prow{display:flex;gap:9px;align-items:center}
+.pill{height:44px;border-radius:13px;background:#fff;color:#141416;display:flex;align-items:center;gap:9px;padding:0 15px 0 11px;font-size:16.5px;font-weight:600;letter-spacing:-.2px;white-space:nowrap}
+.pill img{height:24px;max-width:30px}
+.pill small{font-weight:500;color:#7B7B84;font-size:13.5px;margin-left:-2px}
+.mini{height:36px;min-width:36px;border-radius:11px;background:#fff;display:grid;place-items:center;padding:0 7px}
+.mini img{max-height:21px;max-width:22px;display:block}
+.mini.w img{max-width:52px;max-height:15px}
+.mini.t{font-size:13px;font-weight:600;color:#141416;padding:0 11px}
+.plus{font-size:13.5px;color:#94949D;margin:0 3px;white-space:nowrap}
+.cta{flex:none;width:400px;border-radius:20px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.055);padding:15px 18px 16px;display:flex;flex-direction:column;gap:5px}
+.cta b{font-size:21px;font-weight:600;letter-spacing:-.4px}
+.cta span{font-size:14.5px;color:#A3A3AC}
+.cta .links{display:flex;gap:8px;margin-top:8px}
+.cta i{font-style:normal;font-size:15px;font-weight:600;padding:8px 13px;border-radius:11px;border:1px solid rgba(255,255,255,.2);color:#fff;white-space:nowrap}
+.cta i.go{background:#097BFF;border-color:#097BFF;box-shadow:0 6px 20px rgba(9,123,255,.4)}
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="dots"></div>
+
+<div class="brand"><img src="../../apps/site/public/mark.svg" alt=""><b>Rusuban</b><span class="jp">留守番</span></div>
+<div class="event"><img src="../../apps/site/public/logos/fly.svg" alt="">Built for <b>Fly.io Hacksgiving 2026</b></div>
+
+<div class="left">
+  <h1><span>Your own agent.</span><span>Its own computer.</span><span class="on">Its own phone number.</span></h1>
+  <p class="sub">Rusuban lives on a Fly.io Sprite and does the things that need you: mail, refunds, phone calls, research, errands, spreadsheets, code. <b>Nothing leaves without your OK.</b></p>
+  <div class="kicker">EVERY ACTION IS A CARD YOU APPROVE<i></i></div>
+  <div class="card">
+    <div class="who"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#097BFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></span><span>Rusuban wants to <b>call a business for you</b></span></div>
+    <div class="lab">Opens with</div>
+    <div class="say">Hi, I'm an AI assistant calling for the owner about Panadol Extra stock and price. This call may be recorded.</div>
+    <div class="row"><span class="btn go">Approve</span><span class="btn">Edit</span><span class="btn">No</span><span class="note">Nothing rings until you approve.</span></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="t" style="--g:#1EC7FA">
+    <h3>Sorts what needs you</h3>
+    <div class="v">
+      <div class="ln"><span class="dot" style="background:#097BFF"></span><u>Move Thursday's call?</u><span class="tag b">Needs you</span></div>
+      <div class="ln"><span class="dot" style="background:#22C55E"></span><u>Google Play receipt</u><span class="tag g">Money owed</span></div>
+      <div class="ln"><span class="dot" style="background:#C9C9CF"></span><u>Weekly newsletter</u><span class="tag n">Can wait</span></div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/typesafe.svg"></span><span class="chip"><img src="../../apps/site/public/logos/gmail.svg"></span><span class="chip"><img src="../../apps/site/public/logos/google-calendar.svg"></span><span class="chip"><img src="../../apps/site/public/logos/slack.svg"></span><span class="cap">Jev decides</span></div>
+  </div>
+
+  <div class="t" style="--g:#22C55E">
+    <h3>Gets your money back</h3>
+    <div class="v">
+      <div class="mut">Refund owed · Google Play</div>
+      <div class="big">₦253.33</div>
+      <div class="ln"><span class="tag g">Case opened</span><span class="mut">email saved as evidence</span></div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/box.svg"></span><span class="cap">Evidence and ledger in Box</span></div>
+  </div>
+
+  <div class="t" style="--g:#22C55E">
+    <h3>Phones businesses <em>own number</em></h3>
+    <div class="v dark">
+      <div class="ln"><span class="dot" style="background:#22C55E;box-shadow:0 0 10px #22C55E"></span><u>On a call with a pharmacy</u><span class="mut">0:42</span></div>
+      <div class="wave" id="w1"></div>
+      <div class="mut" style="color:#A3A3AC">Recorded, with a transcript you can seek</div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/elevenlabs.svg" style="max-width:22px;max-height:22px"></span><span class="chip"><img src="../../apps/site/public/logos/twilio.svg"></span><span class="cap">A real voice, live</span></div>
+  </div>
+
+  <div class="t" style="--g:#F59E0B">
+    <h3>Researches, quotes checked</h3>
+    <div class="v">
+      <div class="q"><div class="sk" style="width:96%"></div><div class="sk" style="width:88%"></div><div class="sk" style="width:54%"></div></div>
+      <div class="ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#157F3C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Quote checked, word for word</div>
+    </div>
+    <div class="f"><span class="chip w"><img src="../../apps/site/public/logos/exa.svg"></span><span class="chip"><img src="../../apps/site/public/logos/firecrawl.svg"></span><span class="cap">Papers and the web</span></div>
+  </div>
+
+  <div class="t" style="--g:#FF4500">
+    <h3>Web errands and watchers</h3>
+    <div class="v">
+      <div class="steps">
+        <div class="step"><b><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></b></div>
+        <div class="step"><b><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></b></div>
+        <div class="step"><b><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></b></div>
+      </div>
+      <div class="mut">A receipt: a picture of every step</div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/browserbase.svg"></span><span class="cap">A real browser, in the cloud</span></div>
+  </div>
+
+  <div class="t" style="--g:#097BFF">
+    <h3>Spreadsheets, charts, apps</h3>
+    <div class="v">
+      <div class="f" style="align-items:flex-end;gap:10px">
+        <div class="bars"><s style="height:38%"></s><s style="height:62%"></s><s style="height:48%"></s><s style="height:84%"></s><s style="height:70%"></s><s style="height:100%;background:#1EC7FA"></s></div>
+        <div style="display:flex;flex-direction:column;gap:5px"><span class="file">spending.xlsx</span><span class="file a">mini-app</span></div>
+      </div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/google-drive.svg"></span><span class="chip"><img src="../../apps/site/public/logos/box.svg"></span><span class="cap">Built when you ask</span></div>
+  </div>
+
+  <div class="t" style="--g:#A78BFA">
+    <h3>Turns "fix this" into a PR</h3>
+    <div class="v">
+      <div class="diff">
+        <p class="d">−<i style="width:58%"></i></p>
+        <p class="a">+<i style="width:74%"></i></p>
+        <p class="a">+<i style="width:46%"></i></p>
+      </div>
+      <div class="mut">Opened after you approve the diff</div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/github.svg"></span><span class="chip"><img src="../../apps/site/public/logos/fly.svg"></span><span class="cap">Code runs on a 2nd Sprite</span></div>
+  </div>
+
+  <div class="t" style="--g:#1EC7FA">
+    <h3>Talks, speech to speech</h3>
+    <div class="v dark">
+      <div class="f" style="gap:12px"><span class="orb"></span><div class="wave c" id="w2"></div></div>
+      <div class="mut" style="color:#A3A3AC">Says what it did, asks "anything else?"</div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/elevenlabs.svg" style="max-width:22px;max-height:22px"></span><span class="cap">A conversation, hands-free</span></div>
+  </div>
+
+  <div class="t" style="--g:#8960EC">
+    <h3>Remembers, and can forget</h3>
+    <div class="v">
+      <div class="mem"><span class="chip"><img src="../../apps/site/public/logos/pinecone.svg"></span><span><b style="font-weight:600">Memory by meaning</b><br><span class="mut">Disconnect a source, it's deleted</span></span></div>
+      <div class="mem"><span class="chip"><img src="../../apps/site/public/logos/ollama.svg"></span><span><b style="font-weight:600">Drafts by Ollama</b><br><span class="mut">and the fallback brain</span></span></div>
+    </div>
+    <div class="f"><span class="chip"><img src="../../apps/site/public/logos/openai.svg"></span><span class="chip"><img src="../../apps/site/public/logos/anthropic.svg"></span><span class="chip"><img src="../../apps/site/public/logos/gemini.svg"></span><span class="cap">Bring the model you like</span></div>
+  </div>
+</div>
+
+<div class="foot">
+  <div class="say">No API key on the Sprite.<span>Every account goes through a Sprites connector.</span></div>
+  <div class="pills">
+    <div class="prow">
+      <span class="pill"><img src="../../apps/site/public/logos/fly.svg">Fly.io Sprites</span>
+      <span class="pill"><img src="../../apps/site/public/logos/typesafe.svg">TypeSafe <small>Jev</small></span>
+      <span class="pill"><img src="../../apps/site/public/logos/pinecone.svg">Pinecone</span>
+      <span class="pill"><img src="../../apps/site/public/logos/box.svg">Box</span>
+      <span class="pill"><img src="../../apps/site/public/logos/ollama.svg">Ollama</span>
+    </div>
+    <div class="prow">
+      <span class="mini"><img src="../../apps/site/public/logos/openai.svg"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/github.svg"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/slack.svg"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/elevenlabs.svg" style="max-height:28px;max-width:28px"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/browserbase.svg"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/firecrawl.svg"></span>
+      <span class="mini w"><img src="../../apps/site/public/logos/exa.svg"></span>
+      <span class="mini t">AgentMail</span>
+      <span class="mini"><img src="../../apps/site/public/logos/composio.svg"></span>
+      <span class="plus">which brings</span>
+      <span class="mini"><img src="../../apps/site/public/logos/gmail.svg"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/google-calendar.svg"></span>
+      <span class="mini"><img src="../../apps/site/public/logos/google-drive.svg"></span>
+    </div>
+  </div>
+  <div class="cta">
+    <b>Try your own, free for a day</b>
+    <span>No sign-up. Web, iPhone, Android and Mac.</span>
+    <div class="links"><i class="go">rusuban.xyz/demo</i><i>app.rusuban.xyz/try</i></div>
+  </div>
+</div>
+
+<script>
+function wave(id,n,seed){const el=document.getElementById(id);let x=seed;for(let i=0;i<n;i++){x=(x*9301+49297)%233280;const r=x/233280;const env=Math.sin((i/n)*Math.PI*3)*.35+.65;const s=document.createElement('s');s.style.height=Math.max(12,Math.round((r*.75+.25)*env*100))+'%';el.appendChild(s);}}
+wave('w1',38,7);wave('w2',26,23);
+</script>
+</body>
+</html>

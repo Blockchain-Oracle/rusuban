@@ -48,6 +48,18 @@ export function Hero() {
           >
             Get the app
           </a>
+          <a
+            href="/demo"
+            className="inline-flex items-center gap-2 rounded-xl px-4 py-3 text-[15px] font-medium text-primary transition hover:bg-primary/10"
+          >
+            <svg width="11" height="12" viewBox="0 0 10 11" aria-hidden>
+              <path
+                d="M1 1.2v8.6a.6.6 0 0 0 .9.5l7.3-4.3a.6.6 0 0 0 0-1L1.9.7a.6.6 0 0 0-.9.5z"
+                fill="currentColor"
+              />
+            </svg>
+            Watch the demo
+          </a>
         </div>
       </motion.div>
 
