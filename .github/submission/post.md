@@ -12,7 +12,7 @@ Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", ta
 
 Reply 1, under your own post:
 
-> Memory in @pinecone, refund evidence and the record of everything sent in @Box, drafts by @ollama, voice and calls on @elevenlabsio. Every API key stays in a Sprites connector, never on the Sprite.
+> Memory in @pinecone, refund evidence and the record of everything sent in @Box, drafts by @ollama, voice and calls on @ElevenLabs. Every API key stays in a Sprites connector, never on the Sprite.
 >
 > Try your own free for a day, no sign-up: https://app.rusuban.xyz/try
 
@@ -22,7 +22,7 @@ Reply 2:
 > Docs: https://rusuban.xyz/docs
 > Watch mine work live: https://rusuban.xyz/live
 >
-> cc @crtr0 @mchiang0610
+> cc @scottcjohnston @crtr0 @mchiang0610
 
 Each part is under 280 characters (a link counts as 23).
 
