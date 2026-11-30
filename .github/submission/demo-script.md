@@ -3,16 +3,17 @@ One story, in the order a new user meets it. [Brackets] = where you are and what
 Each numbered part is one clip in Tella. About 692 spoken words: 3:44 at your pace (4:36 at a slow 150 a minute). No length limit is published.
 
 1 · HELLO · 0:00
-   [Camera on you, your phone in your hand. The pharmacy test call card is open in the app.
-    Click Approve, look at the camera and start. When the phone rings, stop wherever you are.]
+   [Camera on you, your phone beside you. The pharmacy test call card is open in the app, not yet placed.
+    Look at the camera and start.]
 
 Howdy to the Fly.io team, and to TypeSafe, Box, Pinecone and Ollama. My name is Abu. People on chain call me Blockchain Oracle. And today I bring to you…
 
-   [The phone rings. Look at it, then back at the camera.]
+   [Stop there. Click Place the call and keep looking at the camera. The phone rings about four seconds later.
+    Look at it, then back at the camera. The pause gets cut.]
 
 Hold on. That's my agent calling.
 
-   [Answer on speaker and hold the phone up. Let it say its first line. Answer it as the pharmacy:
+   [Answer on speaker and hold the phone up. Let it say its first line and ask its question. Answer as the pharmacy:
     "Yes, we have it. One pack is fifteen hundred naira." Let it finish and hang up. Then back to the camera.]
 
 It has its own phone number, and it makes my calls for me. That one was a test, so the pharmacy it called is my own phone.
@@ -95,6 +96,6 @@ You can try it free with no sign-up, or set up your own with one command. It's a
 ---
 Have ready
 - The app in light mode, the browser at 125%, notifications off, signed in as the owner; your second inbox in another tab.
-- Cards expire, so make three fresh ones first: the pharmacy test call to your own phone, the reply (email the agent from your second address ten minutes before), and the pull request.
-- Run the test call once before part 1, so you know it rings. Keep the phone on speaker, close to the microphone.
+- Cards expire, so make three fresh ones first: the pharmacy test call to your own phone (ask for it, but don't place it), the reply (email the agent from your second address ten minutes before), and the pull request.
+- The test call rang on 30 Nov, four seconds after Place the call. Keep the phone on speaker, close to the microphone, and answer with a stock and a price, or the call is filed as "They said no".
 - Names, numbers and addresses get blurred in the edit. Waits get cut, so don't talk over them.
