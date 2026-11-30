@@ -673,6 +673,7 @@ export type ErrandReason =
   | 'human_check'
   | 'time_up'
   | 'steps_used'
+  | 'stuck'
   | 'page_failed'
   | 'connection_dropped'
   | 'restarted'

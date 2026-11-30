@@ -69,6 +69,8 @@ export const browsers = new Map<string, LiveBrowser>();
 const ACTION_MS = 15_000;
 const NAV_MS = 30_000;
 const SNAPSHOT_CHARS = 14_000;
+/** The last line of a snapshot that was clipped: what came after it is not in the snapshot. */
+export const SNAPSHOT_CUT = '…(cut)';
 
 export class LiveBrowser {
   readonly errandId: string;
@@ -86,6 +88,16 @@ export class LiveBrowser {
   private allowed: (url: string) => boolean = () => true;
   /** Main-frame navigations the guard refused, for the agent's notes. */
   blocked: string[] = [];
+  /**
+   * Actions the agent itself has carried out on the page (never the owner's input). A step that
+   * leaves this as it was did nothing: code refused it, or the action failed.
+   */
+  acts = 0;
+  /**
+   * The last snapshot before it was clipped. The model reads the clipped one; the stuck check
+   * compares the whole page, so a change further down a long page (a cart pop-up) still counts.
+   */
+  whole = '';
 
   static async open(
     errandId: string,
@@ -261,16 +273,21 @@ export class LiveBrowser {
 
   async goto(url: string): Promise<void> {
     await this.page.goto(url, { timeout: NAV_MS, waitUntil: 'domcontentloaded' });
+    this.acts++;
   }
 
   /** The page for the model: roles, names and `[ref=eN]` handles, clipped. */
   async snapshot(): Promise<string> {
     const snap = await this.page.ariaSnapshot({ mode: 'ai', timeout: ACTION_MS });
-    return snap.length > SNAPSHOT_CHARS ? `${snap.slice(0, SNAPSHOT_CHARS)}\n…(cut)` : snap;
+    this.whole = snap;
+    return snap.length > SNAPSHOT_CHARS
+      ? `${snap.slice(0, SNAPSHOT_CHARS)}\n${SNAPSHOT_CUT}`
+      : snap;
   }
 
   async click(ref: string): Promise<void> {
     await this.page.getByRef(ref).click({ timeout: ACTION_MS });
+    this.acts++;
     await this.settle();
   }
 
@@ -278,16 +295,19 @@ export class LiveBrowser {
     const box = this.page.getByRef(ref);
     await box.fill(text, { timeout: ACTION_MS });
     if (submit) await box.press('Enter', { timeout: ACTION_MS });
+    this.acts++;
     await this.settle();
   }
 
   async select(ref: string, value: string): Promise<void> {
     await this.page.getByRef(ref).selectOption({ label: value }, { timeout: ACTION_MS });
+    this.acts++;
     await this.settle();
   }
 
   async scroll(dy: number): Promise<void> {
     await this.page.mouse.wheel(0, dy);
+    this.acts++;
     await this.page.waitForTimeout(400);
   }
 

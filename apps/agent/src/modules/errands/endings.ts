@@ -43,6 +43,10 @@ const REASONS: Record<ErrandReason, (site: string) => Omit<ReasonView, 'id'>> = 
     ...RETRY,
   }),
   steps_used: () => ({ text: 'It used all its steps without finishing', ...RETRY }),
+  stuck: (site) => ({
+    text: `It got stuck on ${site}, repeating steps that changed nothing`,
+    ...RETRY,
+  }),
   page_failed: (site) => ({ text: `${site} didn't load`, ...RETRY }),
   connection_dropped: () => ({ text: 'The connection to the browser dropped', ...RETRY }),
   restarted: () => ({

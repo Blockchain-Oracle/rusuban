@@ -39,6 +39,7 @@ import {
   LiveBrowser,
   ownerGeneration,
   ownerTouchedPage,
+  SNAPSHOT_CUT,
 } from './browser.ts';
 import { blockerOn, classifyErrandError, openEndReason, reasonView, siteOf } from './endings.ts';
 
@@ -50,13 +51,17 @@ import { blockerOn, classifyErrandError, openEndReason, reasonView, siteOf } fro
  * - it never types into card, password or code fields (it asks the owner to take over);
  * - a button that buys, pays, sends, posts, deletes or confirms becomes its own card;
  * - shopping stops at checkout with a total checked against the page and the budget, and the
- *   owner pays in the live view.
+ *   owner pays in the live view;
+ * - a run that keeps taking steps which change nothing stops as stuck, long before its steps
+ *   run out.
  * The browser session is always released, and a run never outlives the 15-minute session.
  */
 
 export type Errand = typeof errands.$inferSelect;
 const OPEN: ErrandStatus[] = ['running', 'waiting_card', 'owner_driving', 'needs_you'];
 const MAX_STEPS = 30;
+/** Steps in a row that may get nowhere before the errand stops as stuck. */
+export const STALL_LIMIT = 4;
 const POLL_MS = 2 * MS.second;
 /** Stop a minute before Browserbase would cut the session. */
 export const RUN_LIMIT_MS = (SESSION_SECONDS - 60) * MS.second;
@@ -101,6 +106,39 @@ export function domainAllowed(url: string, domains: string[]): boolean {
   return domains.some(
     (d) => h === d.replace(/^www\./, '') || h.endsWith(`.${d.replace(/^www\./, '')}`),
   );
+}
+
+/** How far a snapshot line is indented: what sits under a line is indented further. */
+const depth = (line: string | undefined) => (line ?? '').search(/\S/);
+const FRAME = /^\s*- iframe\b/;
+
+/**
+ * The page as the stuck check compares it: its address and what it shows, without the `[ref=…]`
+ * handles (new on every load) and without what sits inside embedded frames (ads change on their
+ * own). Two looks with the same mark mean the step between them changed nothing.
+ */
+export function pageMark(url: string, snapshot: string): string {
+  const kept: string[] = [];
+  let frame = -1;
+  for (const l of snapshot.split('\n')) {
+    if (frame >= 0 && depth(l) > frame) continue;
+    frame = FRAME.test(l) ? depth(l) : -1;
+    kept.push(l.replace(/ \[ref=[^\]]+\]/g, ''));
+  }
+  return `${url}\n${kept.join('\n')}`;
+}
+
+/** Whether a ref sits inside an embedded frame, which the page mark leaves out. */
+export function inFrame(snapshot: string, ref: string): boolean {
+  const lines = snapshot.split('\n');
+  let i = lines.findIndex((l) => l.includes(`[ref=${ref}]`));
+  for (let d = depth(lines[i]); i > 0 && d > 0; ) {
+    i--;
+    if (depth(lines[i]) >= d) continue;
+    if (FRAME.test(lines[i] ?? '')) return true;
+    d = depth(lines[i]);
+  }
+  return false;
 }
 
 // ── Store ──────────────────────────────────────────────────────────────────
@@ -492,7 +530,12 @@ async function waitForOwner(db: Db, id: string, startedAt: number): Promise<Erra
   }
 }
 
-async function loop(
+/**
+ * The steps of a run: look at the page, let the model decide one action, carry it out under
+ * code's rules, until it ends or waits on the owner. Exported for its tests, which give it a
+ * page and a model of their own.
+ */
+export async function loop(
   db: Db,
   config: Config,
   gw: GatewayClient,
@@ -511,6 +554,15 @@ async function loop(
   /** Times the owner was asked about each wall page: handed back still blocked, it stops. */
   const askedAbout = new Map<string, number>();
   let wallAsks = 0;
+  /** Steps in a row that got nowhere, and what the last step started from (to judge it). */
+  let stalled = 0;
+  let last: {
+    mark: string;
+    acts: number;
+    owner: number;
+    reload: boolean;
+    framed: boolean;
+  } | null = null;
   // A login page that changes its query each try is still the same wall.
   const pageKey = (url: string) => {
     try {
@@ -581,6 +633,33 @@ async function loop(
       );
       continue;
     }
+    // Did the last step get anywhere? Not when code carried nothing out (it refused, or the
+    // action failed), not when it only loaded the address it was already on, and not when the
+    // whole page is exactly as it was. The owner's hand on the page is always a change. The model
+    // is told, and a few such steps in a row end the errand as stuck: more of the same only uses
+    // up the steps (30 Nov: the same two notes 27 times, then "used all its steps").
+    const mark = pageMark(live.url, live.whole || snapshot);
+    if (last) {
+      const nowhere =
+        last.owner === ownerGeneration(e.id) &&
+        (live.acts === last.acts || last.reload || (!last.framed && last.mark === mark));
+      stalled = nowhere ? stalled + 1 : 0;
+      if (nowhere)
+        notes.push(
+          `The page shows nothing new after that step. Repeating it won't help: do something else, answer ${plan.shopping ? 'cart_ready' : 'done'} if the goal is met, or answer ask_owner.`,
+        );
+      last = null;
+    }
+    if (stalled >= STALL_LIMIT) {
+      // Only from running: if the owner stopped it meanwhile, their stop stands.
+      transitionErrand(db, e.id, ['running'], {
+        status: 'stopped',
+        reason: 'stuck',
+        waitingOn: null,
+        endedAt: clock.now(),
+      });
+      return;
+    }
     if (live.blocked.length)
       notes.push(`Blocked (not an allowed site): ${live.blocked.splice(0).slice(-3).join(', ')}`);
     const delimiter = newDelimiter();
@@ -617,9 +696,18 @@ async function loop(
       if (getErrand(db, e.id)?.status !== 'running') continue;
     }
 
+    const from = { acts: live.acts, owner: ownerGeneration(e.id), url: live.url };
     const outcome = await act(db, config, gw, live, e, d, snapshot, startedAt);
     notes.push(`${d.action}${d.ref ? ` ${d.ref}` : ''}: ${outcome}`);
     if (outcome === 'END') return;
+    last = {
+      mark,
+      acts: from.acts,
+      owner: from.owner,
+      reload: d.action === 'goto' && live.url === from.url,
+      // A step inside an embedded frame changes only that frame, which the mark leaves out.
+      framed: Boolean(d.ref && inFrame(snapshot, d.ref)),
+    };
   }
 }
 
@@ -732,7 +820,8 @@ async function act(
       }
       case 'cart_ready': {
         const total = cartTotal(snapshot, plan.currency);
-        if (!total) return 'no cart total is on this page; open the cart page';
+        if (!total)
+          return 'no cart total could be read on this page; open the cart page, or if this is the cart page answer ask_owner so the owner checks the total';
         const over =
           plan.budgetMinor !== null &&
           (total.currency !== plan.currency || total.minor > plan.budgetMinor);
@@ -790,27 +879,87 @@ async function act(
   }
 }
 
+const AMOUNT = /(?:[A-Z]{3}|Rs\.|[$€£₦¥₹₵])\s?\d[\d,.]*\d|\d[\d,.]*\d\s?(?:[A-Z]{3})\b/g;
+const TOTAL = /\btotal\b/i;
+
+/** The amounts written on these lines, in the plan's currency when it has one. */
+function amountsOn(lines: string[], currency: string | null): Money[] {
+  return lines.flatMap((l) =>
+    [...l.matchAll(AMOUNT)]
+      .map((m) => validateAmount(m[0], l, currency))
+      .filter((v): v is Money => v !== null && (!currency || v.currency === currency)),
+  );
+}
+
+const largest = (found: Money[]) => found.reduce((a, b) => (b.minor > a.minor ? b : a));
+
+/** Where what sits under line `i` ends: the next line that is not indented further. */
+function endOf(lines: string[], i: number): number {
+  let j = i + 1;
+  while (j < lines.length && depth(lines[j]) > depth(lines[i])) j++;
+  return j;
+}
+
 /**
- * The cart total, read by code from the page: amounts on a "Total" line or just below it
- * (tables put the figure in the next cell). The largest such figure is the grand total, so an
- * item price is never mistaken for it.
+ * A cart drawn as a table with a "Total" column: one line total per item, often with no grand
+ * total anywhere (automationexercise.com, 30 Nov: the amounts sit 14 lines under the heading,
+ * so they were never read and the errand could not end). The heading row is the one that names
+ * the column and holds no amount; the cart total is that column added up over the rows that
+ * follow it (the table body, not a footer). A table the snapshot cut short gives no sum, because
+ * items would be missing. The heading's lines come back too: "Total" there is not a label.
+ */
+function totalColumn(lines: string[], currency: string | null) {
+  const heading = new Set<number>();
+  let sum: Money | null = null;
+  for (let t = 0; t < lines.length; t++) {
+    if (!/^\s*- (table|grid|treegrid)\b/.test(lines[t] ?? '')) continue;
+    const end = endOf(lines, t);
+    let col = -1;
+    let body = 0;
+    let added: Money | null = null;
+    for (let r = t + 1; r < end; r++) {
+      // A new group of rows after the body's rows is the footer: its figures are not items.
+      if (body && /^\s*- rowgroup\b/.test(lines[r] ?? '')) break;
+      if (!/^\s*- row\b/.test(lines[r] ?? '')) continue;
+      const rowEnd = endOf(lines, r);
+      // A row's cells are the lines right under it, each with what sits under the cell.
+      const cells: string[][] = [];
+      for (let c = r + 1; c < rowEnd; c = endOf(lines, c))
+        cells.push(lines.slice(c, endOf(lines, c)));
+      if (col < 0) {
+        const k = cells.findIndex((cell) => cell.some((x) => TOTAL.test(x)));
+        if (k < 0 || amountsOn(lines.slice(r, rowEnd), null).length) continue;
+        col = k;
+        for (let h = r; h < rowEnd; h++) heading.add(h);
+        continue;
+      }
+      body++;
+      const inCell = amountsOn(cells[col] ?? [], currency);
+      if (!inCell.length) continue;
+      const line = largest(inCell);
+      if (!added) added = line;
+      else if (line.currency === added.currency)
+        added = { minor: added.minor + line.minor, currency: added.currency };
+    }
+    if (added && lines[end] !== SNAPSHOT_CUT && (!sum || added.minor > sum.minor)) sum = added;
+  }
+  return { heading, sum };
+}
+
+/**
+ * The cart total, read by code from the page. Two places hold it: amounts on a "Total" line or
+ * just below it (tables put the figure in the next cell), where the largest such figure is the
+ * grand total, so an item price is never mistaken for it; and a "Total" column added up. The
+ * larger of the two is the total, so a cart is never read as cheaper than its lines add up to.
  */
 export function cartTotal(snapshot: string, currency: string | null): Money | null {
   const lines = snapshot.split('\n');
-  const found: Money[] = [];
-  lines.forEach((l, i) => {
-    if (!/\btotal\b/i.test(l)) return;
-    for (const near of lines.slice(i, i + 8)) {
-      for (const m of near.matchAll(
-        /(?:[A-Z]{3}|Rs\.|[$€£₦¥₹₵])\s?\d[\d,.]*\d|\d[\d,.]*\d\s?(?:[A-Z]{3})\b/g,
-      )) {
-        const v = validateAmount(m[0], near, currency);
-        if (v && (!currency || v.currency === currency)) found.push(v);
-      }
-    }
-  });
-  if (!found.length) return null;
-  return found.reduce((a, b) => (b.minor > a.minor ? b : a));
+  const column = totalColumn(lines, currency);
+  const found = lines.flatMap((l, i) =>
+    TOTAL.test(l) && !column.heading.has(i) ? amountsOn(lines.slice(i, i + 8), currency) : [],
+  );
+  if (column.sum) found.push(column.sum);
+  return found.length ? largest(found) : null;
 }
 
 async function askOwner(

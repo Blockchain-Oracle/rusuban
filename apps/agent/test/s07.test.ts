@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { parseTarget } from '../src/http/watchers.ts';
 import { safeUrl } from '../src/integrations/web.ts';
 import { createWatcher, isHit, pageHash, type Reading } from '../src/modules/watchers/watchers.ts';
+import { cartPage } from './fixtures/cart-page.ts';
 import { setup } from './helpers.ts';
 
 const read = (o: Partial<Reading>): Reading => ({
@@ -198,6 +199,68 @@ test('errands: the DOM decides what needs a card, and the total is the cart tota
     'never the item price',
   );
   assert.equal(cartTotal('- cell "£9.00"', 'GBP'), null, 'no Total on the page: not ready');
+});
+
+test('errands: a cart with a Total column and no grand total is added up', async () => {
+  const { cartTotal } = await import('../src/modules/errands/errands.ts');
+  // The real page of 30 Nov: the amounts sit 14 lines under the "Total" heading.
+  assert.deepEqual(cartTotal(cartPage(), 'INR'), { minor: 50_000, currency: 'INR' });
+  assert.deepEqual(
+    cartTotal(cartPage({ load: 12, advert: 'Product subscription service' }), null),
+    { minor: 50_000, currency: 'INR' },
+    'the same on another load, and with no budget to name the currency',
+  );
+  assert.deepEqual(
+    cartTotal(cartPage({ second: true }), 'INR'),
+    { minor: 90_000, currency: 'INR' },
+    'two items: both line totals, never only the dearer one',
+  );
+  assert.equal(cartTotal(cartPage({ sign: '' }), 'INR'), null, 'bare numbers are not money');
+  assert.equal(
+    cartTotal(`${cartPage({ second: true }).split('\n').slice(0, 40).join('\n')}\n…(cut)`, 'INR'),
+    null,
+    'a table the snapshot cut short is not added up: items would be missing',
+  );
+
+  // A table with its own footer: the page's grand total (with shipping) is the total, and the
+  // footer's figures are not added to the items.
+  const table = (foot: string[]) =>
+    [
+      '- table [ref=e1]:',
+      '  - rowgroup [ref=e2]:',
+      '    - row [ref=e3]:',
+      '      - columnheader "Product" [ref=e4]',
+      '      - columnheader "Price" [ref=e5]',
+      '      - columnheader "Total" [ref=e6]',
+      '  - rowgroup [ref=e7]:',
+      '    - row [ref=e8]:',
+      '      - cell "Kettle" [ref=e9]',
+      '      - cell "£5.00" [ref=e10]',
+      '      - cell "£10.00" [ref=e11]',
+      '    - row [ref=e12]:',
+      '      - cell "Mug" [ref=e13]',
+      '      - cell "£4.00" [ref=e14]',
+      '      - cell "£4.00" [ref=e15]',
+      ...foot,
+    ].join('\n');
+  assert.deepEqual(cartTotal(table([]), 'GBP'), { minor: 1_400, currency: 'GBP' });
+  const foot = (total: string) => [
+    '  - rowgroup [ref=e16]:',
+    '    - row [ref=e17]:',
+    '      - cell "Shipping" [ref=e18]',
+    '      - cell [ref=e19]',
+    '      - cell "£3.00" [ref=e20]',
+    '    - row [ref=e21]:',
+    '      - cell "Total" [ref=e22]',
+    '      - cell [ref=e23]',
+    `      - cell "${total}" [ref=e24]`,
+  ];
+  assert.deepEqual(cartTotal(table(foot('£17.00')), 'GBP'), { minor: 1_700, currency: 'GBP' });
+  assert.deepEqual(
+    cartTotal(table(foot('£9.00')), 'GBP'),
+    { minor: 1_400, currency: 'GBP' },
+    'never cheaper than its lines add up to',
+  );
 });
 
 test('web: single-label, trailing-dot and credential URLs are refused', () => {
