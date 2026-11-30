@@ -18,7 +18,7 @@ Rusuban is a personal agent on its own computer, a Fly.io Sprite. It reads your 
 The Sprite sleeps until it's needed. Sprites connectors hold every API key, so none of them sit on it. Jev is the judge: it decides what needs you, and whether you really asked. Pinecone is the memory. Box keeps the evidence, and a record of everything sent. And Ollama writes the drafts.
 
 4 · THE PROBLEM · 0:41
-   [TechCrunch, 23 Feb 2026: "A Meta AI security researcher said an OpenClaw agent ran amok on her inbox"]
+   [TechCrunch, 23 Feb 2026: a Meta AI security researcher said a personal agent "ran amok on her inbox"]
 
 Just a quick question. Would you let an agent loose on your real inbox? In February 2026, a Meta AI security researcher asked hers to suggest what to delete. It deleted everything, and ignored her when she said stop. So we still do it all by hand: the refund we never chase, the call we keep putting off.
 

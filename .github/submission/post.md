@@ -1,6 +1,6 @@
 # The Hacksgiving post
 
-Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", tagging @flydotio. Attach the demo video (or, until it exists, a screen recording of the live page). You post it; the link goes in field 9 of the form.
+Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", tagging @flydotio. Attach the demo video, or until it exists a screen recording of the live page, or the image [post-card.png](../assets/post-card.png) (3200×1800). You post it; the link goes in field 9 of the form.
 
 ## X
 

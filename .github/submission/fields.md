@@ -34,7 +34,7 @@ https://github.com/Blockchain-Oracle/rusuban
 
 https://rusuban.xyz/demo
 
-(the stable demo link: it opens the live view now and will point at the video once it is recorded)
+(the demo page: the real app in 11 screens, the live feed of my own agent, and how to try it; the walkthrough film goes on the same page when it is recorded)
 
 ## 9. Link to your post on X, Bluesky, LinkedIn, or Reddit (the one where you tagged @flydotio)
 
@@ -58,7 +58,7 @@ Anyone can run their own with one command on a Mac: curl -fsSL https://rusuban.x
 | --- | --- |
 | Agent on a Sprite with at least one Sprites connector | Live: rusuban-agent and rusuban-workshop, 12 connectors |
 | Link to the code | Public: https://github.com/Blockchain-Oracle/rusuban |
-| Link to the demo | https://rusuban.xyz/demo, opening the live view until the video is recorded ([script](demo-script.md)) |
+| Link to the demo | https://rusuban.xyz/demo: the real app in 11 screens and the live feed; the film joins it when recorded ([script](demo-script.md)) |
 | Public post tagging @flydotio, with a short demo | Draft in [post.md](post.md); you post it |
 | The form | Text above; you submit it |
 | Web app, Rusuban Cloud trials, Android APK, docs | Live |
