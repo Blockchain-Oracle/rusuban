@@ -9,23 +9,23 @@
 </p>
 
 <h1 align="center">Rusuban · 留守番</h1>
-<p align="center">Everything that needs you, handled by your own agent.<br/>It sorts your mail, chases refunds, calls businesses, researches with quotes it checks, runs errands and writes code, and nothing leaves without your OK.</p>
+<p align="center">Everything that needs you, handled by your own agent.<br/>It calls businesses from its own number, talks with you, sorts your mail, chases refunds, runs web errands, builds spreadsheets and mini apps, researches with quotes it checks and opens pull requests. Nothing leaves without your OK.</p>
 
 <p align="center">
+  <a href="https://rusuban.xyz/demo"><b>Demo</b></a>
+  &nbsp;·&nbsp;
   <a href="https://app.rusuban.xyz/try"><b>Try it free</b></a>
   &nbsp;·&nbsp;
   <a href="https://app.rusuban.xyz"><b>Open the app</b></a>
   &nbsp;·&nbsp;
   <a href="https://rusuban.xyz/live"><b>Watch it live</b></a>
   &nbsp;·&nbsp;
-  <a href="#demo-video"><b>Demo</b></a>
-  &nbsp;·&nbsp;
   <a href="https://rusuban.xyz/docs"><b>Docs</b></a>
   &nbsp;·&nbsp;
   <a href="https://rusuban.xyz/setup"><b>Set up your own</b></a>
 </p>
 
-Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no provider API key sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. You use it from the web, an iPhone, an Android phone or the Mac. To try it without setting anything up, **Rusuban Cloud** gives you your own agent for 24 hours, no sign-up.
+Rusuban is a personal agent that lives on its own **Fly.io Sprite** and reaches every account and service through **Sprites connectors**, so no provider API key sits on the machine it runs on. It reads Gmail, Calendar, Drive, Slack and Box, lets **TypeSafe Jev** decide what needs you, remembers by meaning in **Pinecone**, keeps evidence and its own ledger in **Box**, and can think with **Ollama Cloud**, OpenAI, Anthropic or Gemini. It phones businesses from its own number, talks with you out loud, runs web errands in a browser you can watch and keeps a picture of every step, builds spreadsheets and mini apps from your data, researches with quotes it checks word for word, and turns "fix this in my repo" into a pull request. You use it from the web, an iPhone, an Android phone or the Mac. To try it without setting anything up, **Rusuban Cloud** gives you your own agent for 24 hours, no sign-up.
 
 Built for **Fly.io Hacksgiving 2026**. Jump to [how Rusuban meets the hackathon](#how-rusuban-meets-the-hackathon).
 
@@ -70,12 +70,12 @@ Money, calls, deletes, new recipients, errands, pull requests and publishing **a
 ## Demo video
 
 <p align="center">
-  <a href="https://rusuban.xyz/live">
+  <a href="https://rusuban.xyz/demo">
     <img src=".github/assets/demo-cover.png" width="960" alt="Watch Rusuban work: the live view of the developer's agent, blurred, with a play button" />
   </a>
 </p>
 
-The recorded walkthrough is on its way. Until it lands, the cover opens the real thing: the developer's own agent, working right now. Follow the proof:
+The cover opens **[the demo page](https://rusuban.xyz/demo)**: a tour of the real app, and the recorded walkthrough when it is up. Then follow the proof on the developer's own agent, working right now:
 
 1. Open **[Watch it live](https://rusuban.xyz/live)**. It shows what the agent did today, what is waiting on its owner, the money it found and its jobs, redacted by the agent itself through an allowlist ([`redact.ts`](apps/agent/src/public/redact.ts)).
 2. Email the agent at the address shown there. Jev sorts the message within minutes, the agent drafts a reply, and the reply waits for the owner's OK before it reaches you. You can watch it on the same page.
@@ -170,7 +170,11 @@ The developer's own agent has been running since 25 November 2026. On 27 Novembe
 | **Home** | Your agent's own thread: its notes as things come in, cards waiting for you, the ask box (attach a PDF or text file there); on a wide screen, what waits for you and today's tasks on the right. [The app](https://rusuban.xyz/docs/the-app) |
 | **Inbox and the brief** | What needs you, from Gmail, Calendar, Drive, Slack, Box and the agent's inbox, sorted by Jev; each item in one sentence with one next step (Write a reply, Add it to my calendar…) that starts the chat for you; a morning brief. [Brief](https://rusuban.xyz/docs/brief) |
 | **Approvals** | Every card, with Approve, Edit, Deny, allow this once, in this conversation or always. [Approvals](https://rusuban.xyz/docs/approvals) |
-| **Work** | Money back, research, calls, web errands, watchers, code tasks and live pages, with live steps. |
+| **Work** | Money back, research, calls, web errands, watchers, code tasks, live pages, papers and tables, with live steps. |
+| **Calls** | It phones a business from its own number with a fixed AI disclosure, then gives you the recording, a transcript you can seek, and a calendar card if a time was agreed. [Calls](https://rusuban.xyz/docs/calls) |
+| **Web errands and watchers** | A real browser you can watch and take over; any button that commits becomes a card, and the errand keeps a picture of every step as its receipt. Watchers tell you when a page drops in price, comes back in stock or changes. [Errands and watchers](https://rusuban.xyz/docs/errands) |
+| **Tables** | Ask to see, compare or total something and get a table with a chart you can sort and search, saved as a Google Sheet or to Box (CSV and XLSX) and read back later. Numbers from your own records are read by code, never typed by the model. [Tables](https://rusuban.xyz/docs/tables) |
+| **Papers** | Folders of papers by arXiv id, DOI, title or PDF; a reader that opens the PDF at the cited page; ask about a folder in a thread. [Papers](https://rusuban.xyz/docs/papers) |
 | **Research** | A short answer from the web and open papers in which every quote was checked word for word, with its PDF page; saved to Box. [Research](https://rusuban.xyz/docs/research) |
 | **Money back** | Refunds owed, price rises, trials about to bill and double charges, found in 90 days of mail. [Money back](https://rusuban.xyz/docs/money-back) |
 | **Live pages** | Small dashboards built from your data, shown right in the thread, run in a sandbox with no network. [Live pages](https://rusuban.xyz/docs/mini-apps) |

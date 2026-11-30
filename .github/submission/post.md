@@ -4,18 +4,27 @@ Fly.io asks for a post on X, Bluesky, LinkedIn or Reddit "with a short demo", ta
 
 ## X
 
-> I built Rusuban for #Hacksgiving: a personal agent that lives on its own @flydotio Sprite.
+> I built Rusuban for #Hacksgiving: a personal agent on its own @flydotio Sprite.
 >
-> It sorts my mail with @typesafeai's Jev, chases refunds, calls businesses, researches with quotes it checks word for word, runs errands and opens PRs. Nothing leaves without my OK.
+> It phones businesses from its own number, talks with you, sorts mail with @typesafeai Jev, chases refunds, runs web errands and opens PRs. Nothing leaves without your OK.
+>
+> https://rusuban.xyz/demo
+
+Reply 1, under your own post:
+
+> Memory in @pinecone, refund evidence and the record of everything sent in @Box, drafts by @ollama, voice and calls on @elevenlabsio. Every API key stays in a Sprites connector, never on the Sprite.
 >
 > Try your own free for a day, no sign-up: https://app.rusuban.xyz/try
 
-Reply to your own post with:
+Reply 2:
 
-> Every API key stays in a Sprites connector, never on the Sprite. Memory in @pinecone, refund evidence and research briefs in @Box, and @ollama writes the drafts.
+> Code: https://github.com/Blockchain-Oracle/rusuban
+> Docs: https://rusuban.xyz/docs
+> Watch mine work live: https://rusuban.xyz/live
 >
-> Watch mine work live and email it: https://rusuban.xyz/live
-> Set up your own in one command: https://rusuban.xyz/setup
+> cc @crtr0 @mchiang0610
+
+Each part is under 280 characters (a link counts as 23).
 
 ## LinkedIn
 
