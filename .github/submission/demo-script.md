@@ -1,101 +1,97 @@
 RUSUBAN — DEMO SCRIPT
-One story, in the order a new user meets it. [Brackets] = where you are and what to do or type. Don't read them.
-Each numbered part is one clip in Tella. About 692 spoken words: 3:44 at your pace (4:36 at a slow 150 a minute). No length limit is published.
+Abu opens on camera, his agent calls him, then he hands over and Rusuban tells the rest in its own voice. Abu closes.
+[Brackets] = what is on screen. Abu's lines are as he recorded them on 30 Nov. Rusuban's lines are spoken by the agent's own voice (ElevenLabs "Eric", the voice that makes its calls).
+About 520 spoken words after the opening: the film runs near 3:50.
 
-1 · HELLO · 0:00
-   [Camera on you, your phone beside you. The pharmacy test call card is open in the app, not yet placed.
-    Look at the camera and start.]
+1 · HELLO · Abu, on camera · recorded
+   [An approval card: "Rusuban wants to show you its demo" → Approve → the OK seal. Then Abu.]
 
-Howdy to the Fly.io team, and to TypeSafe, Box, Pinecone and Ollama. My name is Abu. People on chain call me Blockchain Oracle. And today I bring to you…
+Hey there, Fly.io team. And to TypeSafe, Box and Ollama. My name is Abu, people on chain call me Blockchain Oracle, and I bring to you…
 
-   [Stop there. Click Place the call and keep looking at the camera. The phone rings about four seconds later.
-    Look at it, then back at the camera. The pause gets cut.]
+2 · THE CALL · Abu, on camera · recorded
+   [His phone buzzes. He holds it up: an incoming call from +1 978 644 6221. The call's transcript lands beside him as it is spoken.]
 
-Hold on. That's my agent calling.
+Hold up, it's my agent calling. Let me put it on speaker.
+(Rusuban, on the phone) Hi, I'm an AI assistant calling for the owner about Panadol Extra stock and price. This call may be recorded.
+Hello there. What's up? Why did you reach out to me?
+(Rusuban) Do you have Panadol Extra in stock at the moment? And if so, how much does one pack cost?
+I'm currently recording a demo video. I'll catch up with you later.
 
-   [Answer on speaker and hold the phone up. Let it say its first line and ask its question. Answer as the pharmacy:
-    "Yes, we have it. One pack is fifteen hundred naira." Let it finish and hang up. Then back to the camera.]
+…Rusuban.
+   [Title: Rusuban 留守番. Everything that needs you, handled by your own agent.]
 
-It has its own phone number, and it makes my calls for me. That one was a test, so the pharmacy it called is my own phone.
+3 · THE HANDOFF · Abu, on camera · recorded
 
-So, as I was saying. I bring to you Rusuban — everything that needs you, handled by your own agent.
+I'm gonna let my agent Rusuban take over now. Rusuban, take it away.
 
-2 · THE QUESTION · 0:26
-   [To the camera. The TechCrunch page from 23 February 2026 is on screen beside you.]
+4 · THE QUESTION · Rusuban's voice
+   [TechCrunch, 23 February 2026, with the line circled]
 
-Just a quick question. Would you let an AI agent loose on your real inbox? In February 2026, a Meta AI security researcher said she asked hers to suggest what to delete. It started deleting all her email, and it ignored her when she told it to stop. So most of us still do the boring things by hand: the refund we never chase, the call we keep putting off.
+Thanks, Abu. I'm Rusuban. First, a quick question. Would you let an AI agent like me loose on your real inbox? In February 2026, a Meta AI security researcher said she asked hers to suggest what to delete. It started deleting all her email, and it ignored her when she told it to stop.
 
-3 · SO I BUILT RUSUBAN · 0:49
-   [To the camera. Each partner's logo comes in as you name it.]
+5 · HOW I'M BUILT · Rusuban's voice
+   [A card taken apart: who it goes to, every word, Approve · Edit · Deny. Then each partner's logo as it is named.]
 
-So I built Rusuban. It's your own agent, on its own computer, a Fly.io Sprite. It reads your mail, your calendar and your Slack, and it gets the work ready. But the AI can only suggest. Anything that leaves becomes a card, and the card waits for your OK.
+So Abu built me differently. I live on my own computer, a Fly.io Sprite. I read his mail, his calendar and his Slack, and I get the work ready. But I can only suggest. Anything that leaves becomes a card, and the card waits for his OK.
 
-The partners each have a job. Jev, from TypeSafe, is the judge. It decides what needs you. Pinecone is the memory. Box keeps the evidence. Ollama writes the drafts. And every key stays in a Sprites connector, never on the Sprite. Let me show you.
+I don't work alone. Jev, from TypeSafe, is my judge. It decides what needs Abu. Pinecone is my memory. Box keeps my evidence. Ollama writes my drafts. And none of their keys sit on my Sprite. They stay in Sprites connectors.
 
-4 · THE FEATURES · 1:19
-   [The app → Home, your own agent]
+6 · THE FEATURES · Rusuban's voice
+   [Home]
 
-This is my agent. I'll walk you through it in the order you'd use it: talk, inbox and approvals, money back, calls, errands, research and tables, code, and live pages.
+Here's what I do, in the order you'd use me: talk, inbox and approvals, money back, calls, errands, research and tables, code, and live pages.
 
-5 · TALK · 1:29
-   [Home → the dark voice button → say: "Check my email, research whether green tea helps sleep, and remind me at eight to drink water." → let it answer out loud → the threads pop up]
+7 · TALK
+   [Home → the voice button → the threads it started]
 
-Talk. I don't have to type. I can just say it.
+Talk. Abu doesn't have to type. He says three jobs in one breath, and I open a thread for each.
 
-   [after it answers]
+8 · INBOX AND APPROVALS
+   [Inbox → Needs you → an item → Write a reply → Approvals → the reply card → Edit → Approve → the undo bar]
 
-It answers out loud, and it opens a thread for each job.
+Inbox. Jev sorts everything from Gmail, his calendar, Slack and Box into what needs him and what can wait. Approvals. Here's a reply I drafted, word for word. He can edit it, approve it, and still undo it for twenty seconds.
 
-6 · INBOX AND APPROVALS · 1:36
-   [Inbox → Needs you → the email from your second address → Write a reply → Approvals → the reply card → Edit one word → Approve → the undo bar → your second inbox]
+9 · MONEY BACK
+   [Work → Owed to you → the Google Play case → the case folder in Box]
 
-Inbox. Jev sorted everything from my Gmail, my calendar, Slack and Box into what needs me and what can wait. This one needs me, so I tap Write a reply.
+Money back. I went through ninety days of his mail and found a refund Google Play owes him. The evidence is saved in Box. Google takes no replies, so I offer to call.
 
-Approvals. Here's the reply as a card, word for word. I change one word and approve. It waits twenty seconds, so I can still undo. Let's confirm it. It landed, and it matches.
+10 · CALLS
+   [The call card → the call page: the recording and the transcript of the call from the opening]
 
-7 · MONEY BACK · 1:57
-   [Work → Owed to you → the Google Play case → Open the case folder in Box]
+Calls. You already heard me. Every call starts as a card: who I'm calling, my goal, what I may agree to, and an opening line nobody can change. Afterwards he gets the recording and the transcript.
 
-Money back. It went through ninety days of my mail and found a refund Google Play owes me. The email is saved in Box. Google takes no replies, so it offers to call them.
+11 · ERRANDS
+   [Work → the web errand (₹500 cart, ₹600 budget) → its step pictures → the A Light in the Attic watcher]
 
-8 · CALLS · 2:08
-   [Work → Calls → the pharmacy call from the opening → its card → the recording → the transcript]
+Errands. I drive a real browser that he can watch and take over. I filled this cart under his budget and stopped at checkout, because paying is his. Every step has a picture. And I watched this book until it dropped under sixty pounds.
 
-Calls. Remember the call at the start? This is its card: who it calls, the goal, what it may agree to, and an opening line nobody can change. I approved it just before I said howdy. And here's the recording, and the transcript.
+12 · RESEARCH AND TABLES
+   [Work → Research → the Fly.io billing brief → a quote → Checked word for word → Tables → UK trip costs → the chart → Save to Drive]
 
-9 · ERRANDS · 2:22
-   [Work → the web errand (₹500 cart, ₹600 budget) → its step pictures → Work → the A Light in the Attic watcher]
+Research. Every quote in my answer is found word for word in its source, by code, not by trusting me. Tables. Ask me to total something, and you get a table and a chart, saved as a Google Sheet.
 
-Errands. It drives a real browser that I can watch and take over. It filled this cart under my budget and stopped at checkout, because paying is mine. Every step has a picture. And this watcher caught a book when it dropped under sixty pounds.
+13 · CODE
+   [Work → the /health code task → the diff → the pull request card → the pull request on GitHub]
 
-10 · RESEARCH AND TABLES · 2:36
-   [Work → Research → the Fly.io billing brief → a quote → Checked word for word → Work → Tables → UK trip costs → the chart → Save to Drive]
+Code. He said, add a health route to my repo. A coding agent wrote it on a second Sprite that can't touch his GitHub or his mail. The tests passed, he approved, and there's the pull request.
 
-Research. I asked how Fly.io bills a Sprite. Every quote in the answer was found word for word in its source, by code. Tables. Ask it to total something, and you get a table and a chart, saved as a Google Sheet.
+14 · LIVE PAGES
+   [A thread → the live page card → Full screen]
 
-11 · CODE · 2:50
-   [Work → the /health code task → the diff → Approve the pull request card → the pull request on GitHub]
+Live pages. Ask for a dashboard, and I build one from his data, right in the thread.
 
-Code. I said, add a health route to my repo. A coding agent wrote it on a second Sprite that can't touch my GitHub or my mail. The tests passed. I approve, and there's the pull request.
+15 · THE REST
+   [Papers → Rules → Memory → Usage → Agent (Rewind) → the phone and the Mac app]
 
-12 · LIVE PAGES · 3:02
-   [A thread → type: "Make me a live page of money recovered this month" → cut the wait → the card in the thread → Full screen]
+And the rest, quickly. Folders of papers, read page by page. His own rules, though money and calls always ask. Disconnect an app, and I forget it. A spending limit. Rewind, without sending anything twice. And I'm on the web, iPhone, Android and the Mac. Back to you, Abu.
 
-Live pages. Ask for a dashboard, and it builds one from my data, right here in the thread.
+16 · CLOSE · Abu, on camera · to record
+   [The QR code and the links beside him]
 
-13 · THE REST · 3:08
-   [Work → Papers → a folder → You → Rules → Memory → Usage → Agent (Rewind)]
-
-And the rest, quickly. Folders of papers, read page by page. Your own rules, though money and calls always ask. Disconnect an app, and it forgets it. A spending limit. Rewind, without sending anything twice. And it runs on the web, iPhone, Android and the Mac.
-
-14 · CLOSE · 3:23
-   [To the camera. The QR code and the links are beside you.]
-
-You can try it free with no sign-up, or set up your own with one command. It's all in the docs, at rusuban dot x y z, and you can follow me on X. Fly.io said, build an agent, then go have pie. Rusuban is the one that stays home. It's live right now. Rusuban — everything that needs you, handled by your own agent.
+Thanks, Rusuban. You can try it free with no sign-up, or set up your own with one command. It's all in the docs, at rusuban dot x y z. Fly.io said, build an agent, then go have pie. Rusuban is the one that stays home. It's live right now. Rusuban — everything that needs you, handled by your own agent.
 
 ---
 Have ready
-- The app in light mode, the browser at 125%, notifications off, signed in as the owner; your second inbox in another tab.
-- Cards expire, so make three fresh ones first: the pharmacy test call to your own phone (ask for it, but don't place it), the reply (email the agent from your second address ten minutes before), and the pull request.
-- The test call rang on 30 Nov, four seconds after Place the call. Keep the phone on speaker, close to the microphone, and answer with a stock and a price, or the call is filed as "They said no".
-- Names, numbers and addresses get blurred in the edit. Waits get cut, so don't talk over them.
+- Still to record, to the camera: part 16, and a new take of "and to TypeSafe, Box, Pinecone and Ollama" (Pinecone is a judge and is not named yet).
+- The app screens in parts 6 to 15 are recorded silently on Abu's own agent, in light mode at 125%; names, numbers and addresses are blurred in the edit.
